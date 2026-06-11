@@ -1,0 +1,10 @@
+services:
+  mgm-gives-fe:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mgm-gives-fe:latest
+    container_name: mgm-gives-fe-container
+    ports:
+      - "3000:80"
+    restart: unless-stopped

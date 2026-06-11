@@ -7,6 +7,32 @@ Currently, two official plugins are available:
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
 - [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
+## Run with Docker Compose
+
+Start the app:
+
+```bash
+docker compose up --build -d
+```
+
+Then open the app at:
+
+```text
+http://localhost:3000
+```
+
+To stop and remove the container later:
+
+```bash
+docker compose down
+```
+
+To rebuild after changes:
+
+```bash
+docker compose up --build -d
+```
+
 ## React Compiler
 
 The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
