@@ -7,6 +7,20 @@ pipeline {
 
     environment {
         COMPOSE_FILE = 'docker-compose.yml'
+
+        HOST_NAME = 'da-nang-internship-docker-local.dockerregistry.mgm-tp.com'
+
+        NAMESPACE = 'com.mgmtp.da-nang-internship'
+        GROUP_ID = 'com.mgmtp.gives'
+        IMAGE_NAME = 'mgm-gives-fe'
+
+        IMAGE_REPOSITORY = "${HOST_NAME}/${NAMESPACE}/${GROUP_ID}/${IMAGE_NAME}"
+        IMAGE_TAG_PREFIX = "${(env.CHANGE_BRANCH ?: env.BRANCH_NAME).replace('/', '-')}"
+
+        DOCKER_IMAGE_NAME = "${IMAGE_REPOSITORY}:${IMAGE_TAG_PREFIX}-${env.BUILD_NUMBER}"
+        LATEST_TAG = "${IMAGE_REPOSITORY}:${IMAGE_TAG_PREFIX}-latest"
+
+        REGISTRY = "https://${HOST_NAME}"
     }
 
     stages {
@@ -35,21 +49,46 @@ pipeline {
         }
 
         stage('Build') {
+            when {
+                expression { return isDeployableBranch() }
+            }
+
             steps {
-                sh "docker compose -f ${COMPOSE_FILE} build"
+                sh """
+                    docker build \
+                    -f Dockerfile \
+                    -t ${DOCKER_IMAGE_NAME} \
+                    -t ${LATEST_TAG} \
+                    .
+                """
+
+                sh "docker images | grep ${IMAGE_NAME}"
             }
         }
 
         stage('Push') {
+            when {
+                expression { return isDeployableBranch() }
+            }
+
             steps {
-                echo 'Push stage is skipped because Docker registry is not configured yet.'
+                withDockerRegistry(
+                    credentialsId: 'ci-user-artifactory-token',
+                    url: "${REGISTRY}"
+                ) {
+                    sh "docker push ${DOCKER_IMAGE_NAME}"
+                    sh "docker push ${LATEST_TAG}"
+                }
             }
         }
 
         stage('Deploy') {
+            when {
+                expression { return isDeployableBranch() }
+            }
+
             steps {
-                sh "docker compose -f ${COMPOSE_FILE} up -d"
-                sh 'docker ps'
+                echo 'Deploy stage is skipped because deployment server is not configured yet.'
             }
         }
     }
@@ -63,4 +102,15 @@ pipeline {
             echo 'Frontend CI/CD pipeline failed.'
         }
     }
+}
+
+def getCurrentBranch() {
+    return env.CHANGE_BRANCH ?: env.BRANCH_NAME
+}
+
+def isDeployableBranch() {
+    def branch = getCurrentBranch()
+    def exactBranches = ['develop', 'master']
+
+    return exactBranches.contains(branch) || branch.startsWith('release/')
 }
