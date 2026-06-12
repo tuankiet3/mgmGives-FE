@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+export const registerSchema = z
+  .object({
+    fullName: z
+      .string()
+      .min(1, 'Full name is required')
+      .min(2, 'Full name must be at least 2 characters long'),
+    phone: z
+      .string()
+      .regex(
+        /^\+?[0-9\s\-()]{7,18}$/,
+        'Phone must be a valid international number (e.g., +1 234 567 890 or 0901234567)',
+      )
+      .optional()
+      .or(z.literal('')), // Allows empty since phone is nullable
+    email: z
+      .string()
+      .min(1, 'Email address is required')
+      .email('Please enter a valid email address'),
+    password: z
+      .string()
+      .min(1, 'Password is required')
+      .regex(
+        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
+        'Password must include:\n- At least 8 characters\n- At least one uppercase letter\n- At least one number\n- At least one special character',
+      ),
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Confirm password does not match your password',
+    path: ['confirmPassword'],
+  });
+
+export type RegisterInput = z.infer<typeof registerSchema>;
