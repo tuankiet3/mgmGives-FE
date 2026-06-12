@@ -196,7 +196,11 @@ export default function RegisterPage() {
           )}
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="h-11 w-full text-base">
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
+        >
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
 
