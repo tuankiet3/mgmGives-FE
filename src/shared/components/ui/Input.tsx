@@ -22,22 +22,21 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             'flex h-11 w-full rounded-lg border bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
             {
               'border-gray-200 focus:border-brand focus:ring-brand/20': !error,
-              'border-red-500 focus:border-red-500 focus:ring-red-500/20 text-red-900 placeholder:text-red-300': error,
+              'border-red-500 focus:border-red-500 focus:ring-red-500/20 text-red-900 placeholder:text-red-300':
+                error,
               'pl-10': !!startAdornment,
               'pr-10': !!endAdornment,
             },
-            className
+            className,
           )}
           {...props}
         />
         {endAdornment && (
-          <div className="absolute right-3 flex items-center text-gray-500">
-            {endAdornment}
-          </div>
+          <div className="absolute right-3 flex items-center text-gray-500">{endAdornment}</div>
         )}
       </div>
     );
-  }
+  },
 );
 Input.displayName = 'Input';
 

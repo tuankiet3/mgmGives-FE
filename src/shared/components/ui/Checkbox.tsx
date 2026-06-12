@@ -15,7 +15,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             ref={ref}
             className={cn(
               'peer h-4 w-4 appearance-none rounded border border-gray-300 bg-white checked:border-brand checked:bg-brand focus:outline-none focus:ring-2 focus:ring-brand/20 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 transition-all',
-              className
+              className,
             )}
             {...props}
           />
@@ -25,6 +25,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             height="8"
             viewBox="0 0 10 8"
             fill="none"
+            aria-hidden="true"
             xmlns="http://www.w3.org/2000/svg"
           >
             <path
@@ -36,14 +37,10 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             />
           </svg>
         </div>
-        {label && (
-          <span className="text-sm text-gray-700 leading-snug select-none">
-            {label}
-          </span>
-        )}
+        {label && <span className="text-sm text-gray-700 leading-snug select-none">{label}</span>}
       </label>
     );
-  }
+  },
 );
 Checkbox.displayName = 'Checkbox';
 

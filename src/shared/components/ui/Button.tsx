@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { type ButtonHTMLAttributes, forwardRef } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -16,19 +16,20 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           {
             'bg-brand text-white hover:bg-blue-700': variant === 'primary',
             'bg-gray-100 text-gray-900 hover:bg-gray-200': variant === 'secondary',
-            'border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-700': variant === 'outline',
+            'border border-gray-300 bg-transparent hover:bg-gray-50 text-gray-700':
+              variant === 'outline',
             'hover:bg-gray-100 text-gray-700': variant === 'ghost',
             'text-brand hover:underline p-0 h-auto bg-transparent': variant === 'link',
             'h-9 px-3 text-xs': size === 'sm' && variant !== 'link',
             'h-11 px-4 py-2 text-sm': size === 'md' && variant !== 'link',
             'h-12 px-6 text-base': size === 'lg' && variant !== 'link',
           },
-          className
+          className,
         )}
         {...props}
       />
     );
-  }
+  },
 );
 Button.displayName = 'Button';
 

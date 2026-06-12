@@ -1,3 +1,4 @@
+// biome-ignore-all lint/a11y/noLabelWithoutControl: Shared Label supports htmlFor via props or wrapping inputs.
 import { forwardRef, type LabelHTMLAttributes } from 'react';
 import { cn } from '@/shared/utils/cn';
 
@@ -10,18 +11,16 @@ const Label = forwardRef<HTMLLabelElement, LabelProps>(
     return (
       <label
         ref={ref}
-        className={cn(
-          'block text-sm font-medium leading-none text-gray-900 mb-2',
-          className
-        )}
+        className={cn('mb-2 block text-sm font-medium leading-none text-gray-900', className)}
         {...props}
       >
         {children}
-        {required && <span className="text-red-500 ml-1">*</span>}
+        {required && <span className="ml-1 text-red-500">*</span>}
       </label>
     );
-  }
+  },
 );
+
 Label.displayName = 'Label';
 
 export { Label };
