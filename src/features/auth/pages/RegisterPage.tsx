@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Circle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { AuthLayout, VerifyEmailSent } from '@/features/auth/components/';
 import { Button, Input, Label } from '@/shared/components/ui/';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
@@ -201,7 +202,9 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{' '}
-          {/* <Link to="/login" className="font-medium text-primary hover:underline">Sign in</Link> */}
+          <Link to="/login" className="font-medium text-primary hover:underline">
+            Sign in
+          </Link>
         </p>
       </form>
     </AuthLayout>
