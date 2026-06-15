@@ -28,10 +28,10 @@ export function AuthLayout({
   }, []);
 
   return (
-    <div className="grid min-h-screen lg:h-screen w-full bg-background lg:grid-cols-2 lg:overflow-hidden">
+    <div className="grid min-h-screen w-full bg-background lg:grid-cols-2 lg:overflow-hidden">
       {/* Form side with glassmorphism style card */}
-      <div className="flex flex-col px-6 py-8 sm:px-10 overflow-y-auto justify-center items-center bg-radial from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-950">
-        <div className="w-full max-w-md">
+      <div className="flex flex-col px-6 py-8 sm:px-10 items-center bg-radial from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-950">
+        <div className="w-full max-w-md pt-10">
           {/* Logo or App Header */}
           <div className="mb-8 flex justify-center lg:justify-start">
             <Logo className="h-14 w-auto" />
