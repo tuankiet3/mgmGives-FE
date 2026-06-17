@@ -1,27 +1,28 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
-import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage';
-import LoginPage from '@/features/auth/pages/LoginPage';
-import RegisterPage from '@/features/auth/pages/RegisterPage';
-import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage';
+import { createBrowserRouter } from 'react-router-dom';
+import { authRoutes } from '@/features/auth/routes';
+import ProtectedRoute from '@/shared/components/ProtectedRoute';
+import PublicRoute from '@/shared/components/PublicRoute';
+import { ROUTES } from '@/shared/constants/routes';
+
 export const router = createBrowserRouter([
+  // Public routes (accessible only when NOT authenticated)
   {
-    path: '/',
-    element: <Navigate to="/login" replace />,
+    element: <PublicRoute />,
+    children: authRoutes,
   },
+  // Protected routes (accessible only when authenticated)
   {
-    path: '/register',
-    element: <RegisterPage />,
-  },
-  {
-    path: '/login',
-    element: <LoginPage />,
-  },
-  {
-    path: '/forgot-password',
-    element: <ForgotPasswordPage />,
-  },
-  {
-    path: '/reset-password',
-    element: <ResetPasswordPage />,
+    element: <ProtectedRoute />,
+    children: [
+      {
+        path: ROUTES.DEFAULT,
+        element: (
+          <div className="flex h-screen flex-col items-center justify-center bg-background text-foreground">
+            <h1 className="text-2xl font-bold">MGM Gives Dashboard</h1>
+            <p className="mt-2 text-muted-foreground">You are logged in</p>
+          </div>
+        ),
+      },
+    ],
   },
 ]);

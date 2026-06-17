@@ -15,15 +15,15 @@ export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
       <defs>
         {/* Heart icon gradient from royal blue to cyan */}
         <linearGradient id="logoHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#1D4ED8" /> {/* blue-700 */}
-          <stop offset="40%" stop-color="#2563EB" /> {/* blue-600 */}
-          <stop offset="100%" stop-color="#06B6D4" /> {/* cyan-500 */}
+          <stop offset="0%" stopColor="#1D4ED8" /> {/* blue-700 */}
+          <stop offset="40%" stopColor="#2563EB" /> {/* blue-600 */}
+          <stop offset="100%" stopColor="#06B6D4" /> {/* cyan-500 */}
         </linearGradient>
 
         {/* Text Gives gradient */}
         <linearGradient id="logoTextGivesGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="#2563EB" />
-          <stop offset="100%" stop-color="#06B6D4" />
+          <stop offset="0%" stopColor="#2563EB" />
+          <stop offset="100%" stopColor="#06B6D4" />
         </linearGradient>
 
         {/* Glow filter for the sparkle */}
@@ -62,8 +62,8 @@ export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
         <path
           d="M 23 35 C 23 23 33 13 45 13"
           stroke="#22D3EE"
-          stroke-width="3"
-          stroke-linecap="round"
+          strokeWidth="3"
+          strokeLinecap="round"
           opacity="0.4"
           transform="rotate(-12, 62, 48)"
         />
@@ -73,11 +73,11 @@ export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
       <text
         x="135"
         y="90"
-        font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
-        font-weight="800"
-        font-size="72"
+        fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+        fontWeight="800"
+        fontSize="72"
         fill="#1E3A8A"
-        letter-spacing="-3"
+        letterSpacing="-3"
       >
         mgm
       </text>
@@ -86,11 +86,11 @@ export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
       <text
         x="302"
         y="90"
-        font-family="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
-        font-weight="800"
-        font-size="72"
+        fontFamily="'Plus Jakarta Sans', 'Inter', system-ui, sans-serif"
+        fontWeight="800"
+        fontSize="72"
         fill="url(#logoTextGivesGrad)"
-        letter-spacing="-3"
+        letterSpacing="-3"
       >
         G&#305;ves
       </text>

@@ -6,49 +6,95 @@ import { Link } from 'react-router-dom';
 import { AuthLayout, VerifyEmailSent } from '@/features/auth/components/';
 import { Button, Input, Label } from '@/shared/components/ui/';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
-
-// export const Route = createFileRoute("/register")({
-//     head: () => ({ meta: [{ title: "Create account · mgmGives" }] }),
-//     component: RegisterPage,
-// });
+import { useRegisterMutation } from '../hooks/useRegisterMutation';
 
 export default function RegisterPage() {
-  // const navigate = useNavigate();
-  const [isRegistered, setIsRegistered] = useState(false);
-  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [resendSuccess, setResendSuccess] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  const { mutate, isPending } = useRegisterMutation({
+    onSuccess: (_data, variables) => {
+      setSubmittedEmail(variables.email);
+      setIsSubmitted(true);
+    },
+    onError: (err) => {
+      setError(err.message ?? 'Something went wrong. Please try again.');
+    },
+  });
+
+  const { mutate: resend, isPending: isResending } = useRegisterMutation({
+    onSuccess: () => {
+      setResendSuccess(true);
+      setResendError(null);
+    },
+    onError: (err) => {
+      setResendSuccess(false);
+      setResendError(err.message ?? 'Failed to resend verification email. Please try again.');
+    },
+  });
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
     watch,
+    getValues,
+    formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
     mode: 'onBlur',
     defaultValues: {
-      fullName: '',
+      fullName: 'Nguyen Nguyen',
       phone: '',
       email: '',
       password: '',
       confirmPassword: '',
     },
   });
+
   const passwordValue = watch('password', '');
   const hasMinLength = passwordValue.length >= 8;
   const hasUppercase = /[A-Z]/.test(passwordValue);
   const hasNumber = /\d/.test(passwordValue);
   const hasSpecialChar = /[^A-Za-z0-9]/.test(passwordValue);
-  const onSubmit = (data: RegisterInput) => {
-    setRegisteredEmail(data.email);
-    setIsRegistered(true);
+
+  const onSubmit = (formData: RegisterInput) => {
+    setError(null);
+    setResendSuccess(false);
+    setResendError(null);
+    mutate({
+      fullName: formData.fullName,
+      email: formData.email,
+      password: formData.password,
+    });
   };
 
-  if (isRegistered) {
+  const handleResend = () => {
+    setResendSuccess(false);
+    setResendError(null);
+    const values = getValues();
+    resend({
+      fullName: values.fullName,
+      email: values.email,
+      password: values.password,
+    });
+  };
+
+  if (isSubmitted) {
     return (
       <VerifyEmailSent
-        email={registeredEmail}
-        onResend={() => alert('Verification email resent!')}
-        onBack={() => setIsRegistered(false)}
+        email={submittedEmail}
+        onResend={handleResend}
+        onBack={() => {
+          setIsSubmitted(false);
+          setResendSuccess(false);
+          setResendError(null);
+        }}
+        isResending={isResending}
+        resendSuccess={resendSuccess}
+        resendError={resendError}
       />
     );
   }
@@ -113,53 +159,24 @@ export default function RegisterPage() {
           <div className="mt-1.5 rounded-lg border border-gray-100 bg-gray-50/50 p-2.5 space-y-1.5 text-xs dark:border-gray-800 dark:bg-gray-900/20">
             <p className="font-semibold text-muted-foreground">Password must include:</p>
             <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {/* length */}
-              <li
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasMinLength ? 'text-green-600' : 'text-muted-foreground'}`}
-              >
-                {hasMinLength ? (
-                  <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-                )}
-                At least 8 characters
-              </li>
-
-              {/* uppercase */}
-              <li
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasUppercase ? 'text-green-600' : 'text-muted-foreground'}`}
-              >
-                {hasUppercase ? (
-                  <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-                )}
-                One uppercase letter
-              </li>
-
-              {/* number */}
-              <li
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasNumber ? 'text-green-600' : 'text-muted-foreground'}`}
-              >
-                {hasNumber ? (
-                  <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-                )}
-                One number
-              </li>
-
-              {/* special character */}
-              <li
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasSpecialChar ? 'text-green-600' : 'text-muted-foreground'}`}
-              >
-                {hasSpecialChar ? (
-                  <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-                )}
-                One special character
-              </li>
+              {[
+                { met: hasMinLength, label: 'At least 8 characters' },
+                { met: hasUppercase, label: 'One uppercase letter' },
+                { met: hasNumber, label: 'One number' },
+                { met: hasSpecialChar, label: 'One special character' },
+              ].map(({ met, label }) => (
+                <li
+                  key={label}
+                  className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-green-600' : 'text-muted-foreground'}`}
+                >
+                  {met ? (
+                    <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                  ) : (
+                    <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
+                  )}
+                  {label}
+                </li>
+              ))}
             </ul>
           </div>
           <Input
@@ -170,7 +187,6 @@ export default function RegisterPage() {
             error={!!errors.password}
             {...register('password')}
           />
-
           {errors.password && (
             <p className="text-xs text-red-500 font-medium">
               {errors.password.message.includes('required')
@@ -196,12 +212,18 @@ export default function RegisterPage() {
           )}
         </div>
 
+        {error && (
+          <p className="text-sm text-red-500 font-medium text-center rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 px-3 py-2">
+            {error}
+          </p>
+        )}
+
         <Button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isPending}
           className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
         >
-          {isSubmitting ? 'Creating account...' : 'Create account'}
+          {isPending ? 'Creating account...' : 'Create account'}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">

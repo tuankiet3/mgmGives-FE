@@ -1,4 +1,5 @@
-import { ArrowLeft, Mail } from 'lucide-react';
+import { ArrowLeft, Loader2, Mail } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/shared/components/ui/index';
 import { AuthLayout } from './AuthLayout';
 
@@ -9,6 +10,9 @@ interface VerifyEmailSentProps {
   title?: string;
   subtitle?: string;
   backText?: string;
+  isResending?: boolean;
+  resendError?: string | null;
+  resendSuccess?: boolean;
 }
 
 export function VerifyEmailSent({
@@ -18,7 +22,24 @@ export function VerifyEmailSent({
   title = 'Verify your email',
   subtitle = 'We sent a verification link to your inbox.',
   backText = 'Back to registration',
+  isResending = false,
+  resendError = null,
+  resendSuccess = false,
 }: VerifyEmailSentProps) {
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (resendSuccess) {
+      setCountdown(5);
+    }
+  }, [resendSuccess]);
+
+  useEffect(() => {
+    if (countdown > 0) {
+      const timer = setTimeout(() => setCountdown((prev) => prev - 1), 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [countdown]);
   return (
     <AuthLayout title="" subtitle="">
       <div className="space-y-6">
@@ -53,8 +74,33 @@ export function VerifyEmailSent({
 
         {/* action button */}
         <div className="space-y-3 pt-2">
-          <Button onClick={onResend} className="h-11 w-full text-base font-medium">
-            Resend verification email
+          {resendSuccess && (
+            <p className="text-sm text-green-600 font-medium text-center rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 px-3 py-2">
+              Verification email resent successfully!
+            </p>
+          )}
+
+          {resendError && (
+            <p className="text-sm text-red-500 font-medium text-center rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 px-3 py-2">
+              {resendError}
+            </p>
+          )}
+
+          <Button
+            onClick={onResend}
+            disabled={isResending || countdown > 0}
+            className="h-11 w-full text-base font-medium flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {isResending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Resending...
+              </>
+            ) : countdown > 0 ? (
+              `Resend in ${countdown}s`
+            ) : (
+              'Resend verification email'
+            )}
           </Button>
         </div>
         {/* back button */}
