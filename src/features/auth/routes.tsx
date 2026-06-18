@@ -2,8 +2,8 @@ import type { RouteObject } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants/routes';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
 
+// These routes are wrapped in PublicRoute (redirect to / if already logged in)
 export const authRoutes: RouteObject[] = [
   {
     path: ROUTES.LOGIN,
@@ -12,9 +12,5 @@ export const authRoutes: RouteObject[] = [
   {
     path: ROUTES.REGISTER,
     element: <RegisterPage />,
-  },
-  {
-    path: ROUTES.VERIFY_EMAIL,
-    element: <VerifyEmailPage />,
   },
 ];

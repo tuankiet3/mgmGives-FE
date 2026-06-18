@@ -10,20 +10,6 @@ export const apiClient: AxiosInstance = axios.create({
   withCredentials: true,
 });
 
-// Attach access token to headers
-apiClient.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  },
-);
-
 //Handle global errors
 apiClient.interceptors.response.use(
   (response) => response,

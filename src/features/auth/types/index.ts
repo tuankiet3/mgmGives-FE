@@ -1,43 +1,36 @@
-export interface RegisterPayload {
+export type RegisterPayload = {
   email: string;
   fullName: string;
   password: string;
-}
+};
 
-export interface RegisterResponse {
+export type RegisterResponse = {
   success: boolean;
   code: number;
   message: string;
-}
+};
 
-export interface LoginPayload {
-  usernameOrEmail: string;
-  password: string;
-}
-
-export interface LoginResponse {
-  success: boolean;
-  message?: string;
-  data?: {
-    token: string;
-    user: {
-      id: string;
-      email: string;
-      name: string;
-      role: string;
-    };
-  };
-}
-
-export interface AuthUser {
-  id: string;
+export type LoginPayload = {
   email: string;
-  name: string;
-  role: string;
-}
+  password: string;
+};
 
-export interface VerifyEmailResponse {
+export type LoginResponse = {
+  accessToken?: string;
+  accessTokenExpiresAt?: string;
+  refreshToken?: string;
+};
+
+export type AuthUser = {
+  id: number;
+  email: string;
+  fullName: string;
+  role: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'BANNED';
+};
+
+export type VerifyEmailResponse = {
   success: boolean;
   code: number;
   message: string;
-}
+};

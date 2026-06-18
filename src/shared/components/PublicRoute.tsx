@@ -1,25 +1,20 @@
-import { Outlet } from 'react-router-dom';
-
-// import { Navigate, Outlet } from 'react-router-dom';
-// import { ROUTES } from '@/shared/constants/routes';
-// import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuthUser } from '@/features/auth/hooks';
+import { ROUTES } from '@/shared/constants/routes';
 
 const PublicRoute = () => {
-  // const { data: user, isLoading } = useAuthUser();
+  const { data: user, isLoading } = useAuthUser();
 
-  // if (isLoading) {
-  //   return (
-  //     <div className="flex h-screen items-center justify-center">
-  //       <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-  //     </div>
-  //   );
-  // }
-
-  // Mock user
-  const user = { id: 1, email: 'mock@example.com', name: 'Mock User' };
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <div className="text-muted-foreground font-medium animate-pulse text-lg">Loading...</div>
+      </div>
+    );
+  }
 
   if (user) {
-    // return <Navigate to={ROUTES.DEFAULT} replace />;
+    return <Navigate to={ROUTES.DEFAULT} replace />;
   }
 
   return <Outlet />;

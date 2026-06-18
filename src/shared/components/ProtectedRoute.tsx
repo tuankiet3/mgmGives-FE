@@ -1,20 +1,28 @@
-import { Outlet } from 'react-router-dom';
-
-// import { Navigate, Outlet } from 'react-router-dom';
-// import { ROUTES } from '@/shared/constants/routes';
-// import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuthUser } from '@/features/auth/hooks';
+import { ROUTES } from '@/shared/constants/routes';
 
 const ProtectedRoute = () => {
-  // TODO: Replace with real API call when ready
-  // const { data: user, isLoading } = useAuthUser();
+  const { data: user, isLoading } = useAuthUser();
 
-  // Mock user
-  const user = { id: 1, email: 'mock@example.com', name: 'Mock User' };
-
-  if (!user) {
-    // return <Navigate to={ROUTES.LOGIN} replace />;
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <div className="text-muted-foreground font-medium animate-pulse text-lg">Loading...</div>
+      </div>
+    );
   }
 
+  if (!user) {
+    return <Navigate to={ROUTES.LOGIN} replace />;
+  }
+
+  // Banned users are kicked out
+  if (user.status === 'BANNED') {
+    return <Navigate to={ROUTES.LOGIN} replace />;
+  }
+
+  // INACTIVE users are allowed in — dashboard shows activation banner
   return <Outlet />;
 };
 

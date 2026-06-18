@@ -3,7 +3,6 @@ import { API_ENDPOINTS } from '@/shared/constants/api';
 import type {
   AuthUser,
   LoginPayload,
-  LoginResponse,
   RegisterPayload,
   RegisterResponse,
   VerifyEmailResponse,
@@ -13,18 +12,33 @@ export const registerUser = async (payload: RegisterPayload) => {
   const response = await apiClient.post<RegisterResponse>(API_ENDPOINTS.AUTH.REGISTER, payload);
   return response.data;
 };
-export const loginUser = async (payload: LoginPayload) => {
-  const response = await apiClient.post<LoginResponse>(API_ENDPOINTS.AUTH.LOGIN, payload);
-  return response.data;
+
+export const loginUser = async (payload: LoginPayload): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.LOGIN, payload);
 };
+
+type ApiResponse<T> = {
+  success: boolean;
+  result: T;
+  message?: string;
+};
+
 export async function getCurrentUser(): Promise<AuthUser> {
-  const res = await apiClient.get<AuthUser>(API_ENDPOINTS.AUTH.ME);
-  return res.data;
+  const response = await apiClient.get<ApiResponse<AuthUser>>(API_ENDPOINTS.AUTH.ME);
+  return response.data.result;
 }
 
 export async function verifyEmail(token: string): Promise<VerifyEmailResponse> {
-  const response = await apiClient.get<VerifyEmailResponse>(
-    `${API_ENDPOINTS.AUTH.VERIFY_EMAIL}?token=${encodeURIComponent(token)}`,
-  );
+  const response = await apiClient.get<VerifyEmailResponse>(API_ENDPOINTS.AUTH.VERIFY_EMAIL, {
+    params: { token },
+  });
   return response.data;
 }
+
+export const logoutUser = async (): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
+};
+
+export const resendActivationEmail = async (): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.RESEND_ACTIVATION);
+};

@@ -2,37 +2,25 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Circle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
-import { AuthLayout, VerifyEmailSent } from '@/features/auth/components/';
+import { Link, useNavigate } from 'react-router-dom';
+import { AuthLayout } from '@/features/auth/components/';
 import { Button, Input, Label } from '@/shared/components/ui/';
+import { ROUTES } from '@/shared/constants/routes';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
 import { useRegisterMutation } from '../hooks/useRegisterMutation';
 
 export default function RegisterPage() {
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submittedEmail, setSubmittedEmail] = useState('');
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const [resendSuccess, setResendSuccess] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
 
   const { mutate, isPending } = useRegisterMutation({
     onSuccess: (_data, variables) => {
-      setSubmittedEmail(variables.email);
-      setIsSubmitted(true);
+      navigate(ROUTES.VERIFY_EMAIL_SENT, {
+        state: { email: variables.email },
+      });
     },
     onError: (err) => {
       setError(err.message ?? 'Something went wrong. Please try again.');
-    },
-  });
-
-  const { mutate: resend, isPending: isResending } = useRegisterMutation({
-    onSuccess: () => {
-      setResendSuccess(true);
-      setResendError(null);
-    },
-    onError: (err) => {
-      setResendSuccess(false);
-      setResendError(err.message ?? 'Failed to resend verification email. Please try again.');
     },
   });
 
@@ -40,7 +28,6 @@ export default function RegisterPage() {
     register,
     handleSubmit,
     watch,
-    getValues,
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
@@ -62,42 +49,12 @@ export default function RegisterPage() {
 
   const onSubmit = (formData: RegisterInput) => {
     setError(null);
-    setResendSuccess(false);
-    setResendError(null);
     mutate({
       fullName: formData.fullName,
       email: formData.email,
       password: formData.password,
     });
   };
-
-  const handleResend = () => {
-    setResendSuccess(false);
-    setResendError(null);
-    const values = getValues();
-    resend({
-      fullName: values.fullName,
-      email: values.email,
-      password: values.password,
-    });
-  };
-
-  if (isSubmitted) {
-    return (
-      <VerifyEmailSent
-        email={submittedEmail}
-        onResend={handleResend}
-        onBack={() => {
-          setIsSubmitted(false);
-          setResendSuccess(false);
-          setResendError(null);
-        }}
-        isResending={isResending}
-        resendSuccess={resendSuccess}
-        resendError={resendError}
-      />
-    );
-  }
 
   return (
     <AuthLayout
@@ -189,7 +146,7 @@ export default function RegisterPage() {
           />
           {errors.password && (
             <p className="text-xs text-red-500 font-medium">
-              {errors.password.message.includes('required')
+              {errors.password.message?.includes('required')
                 ? errors.password.message
                 : 'Please satisfy all password requirements below.'}
             </p>

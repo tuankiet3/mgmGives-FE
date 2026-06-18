@@ -1,132 +1,79 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, Input, Label } from '@/shared/components/ui/';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button } from '@/shared/components/ui/Button';
+import { Input } from '@/shared/components/ui/Input';
+import { Label } from '@/shared/components/ui/Label';
 import { type LoginInput, loginSchema } from '@/shared/utils/validate';
-import { loginMock, resendConfirmationMock } from '../api/mockAuth';
+import { useLoginMutation } from '../hooks/useLoginMutation';
 
 export function LoginForm() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [globalError, setGlobalError] = useState<string | null>(null);
-  const [globalSuccess, setGlobalSuccess] = useState<string | null>(null);
-  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
-  const [isResending, setIsResending] = useState(false);
+  const loginMutation = useLoginMutation();
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     mode: 'onBlur',
-    defaultValues: {
-      usernameOrEmail: '',
-      password: '',
-    },
+    defaultValues: { email: '', password: '' },
   });
 
-  const onSubmit = async (data: LoginInput) => {
-    setGlobalError(null);
-    setGlobalSuccess(null);
-    setUnconfirmedEmail(null);
-
-    try {
-      const result = await loginMock(data);
-      if (result.status === 'success') {
-        setGlobalSuccess('Logged in successfully! Redirecting...');
-        const redirectUrl = searchParams.get('redirect') || '/';
-        setTimeout(() => {
-          navigate(redirectUrl);
-        }, 1000);
-      } else if (result.status === 'unconfirmed') {
-        setGlobalError(result.message);
-        setUnconfirmedEmail(data.usernameOrEmail);
-      } else {
-        setGlobalError(result.message);
-      }
-    } catch (_error) {
-      setGlobalError('Something went wrong. Please try again.');
+  const onSubmit = async (formData: LoginInput) => {
+    const result = await loginMutation.mutateAsync(formData).catch(() => null);
+    if (result !== null) {
+      navigate('/');
     }
   };
 
-  const handleResendConfirmation = async () => {
-    if (!unconfirmedEmail) return;
-    setIsResending(true);
-    setGlobalError(null);
-    setGlobalSuccess(null);
-
-    try {
-      await resendConfirmationMock(unconfirmedEmail);
-      setGlobalSuccess('Confirmation email has been resent. Please check your inbox.');
-      setUnconfirmedEmail(null);
-    } catch (_error) {
-      setGlobalError('Failed to resend confirmation email. Please try again later.');
-    } finally {
-      setIsResending(false);
-    }
-  };
+  const errorMessage = loginMutation.error?.message || null;
 
   return (
     <form className="space-y-4 text-left w-full" onSubmit={handleSubmit(onSubmit)}>
-      {globalError && (
+      {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/30 dark:bg-red-950/20 dark:text-red-400"
+          className="flex items-center gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900/30 dark:bg-red-950/20 dark:text-red-400"
         >
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
-          <div className="flex-1 space-y-1.5">
-            <p className="font-medium">{globalError}</p>
-            {unconfirmedEmail && (
-              <button
-                type="button"
-                onClick={handleResendConfirmation}
-                disabled={isResending}
-                className="text-xs font-semibold text-primary underline hover:text-primary/80 disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
-              >
-                {isResending ? 'Resending...' : 'Resend confirmation email'}
-              </button>
-            )}
-          </div>
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <p className="m-0 font-medium leading-5">{errorMessage}</p>
         </div>
       )}
 
-      {globalSuccess && (
+      {loginMutation.isSuccess && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900/30 dark:bg-green-950/20 dark:text-green-400"
+          className="flex items-center gap-2.5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900/30 dark:bg-green-950/20 dark:text-green-400"
         >
-          <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" />
-          <p className="font-medium">{globalSuccess}</p>
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <p className="m-0 font-medium leading-5">Logged in successfully! Redirecting...</p>
         </div>
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="usernameOrEmail" required>
-          Username or Email
-        </Label>
+        <Label htmlFor="email">Email</Label>
         <Input
-          id="usernameOrEmail"
+          id="email"
           type="text"
           className="h-11"
           placeholder="e.g. confirmed@mgm-tp.com"
-          error={!!errors.usernameOrEmail}
-          aria-invalid={!!errors.usernameOrEmail}
-          aria-describedby={errors.usernameOrEmail ? 'usernameOrEmail-error' : undefined}
-          {...register('usernameOrEmail')}
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? 'email-error' : undefined}
+          {...register('email')}
         />
-        {errors.usernameOrEmail && (
-          <p id="usernameOrEmail-error" className="text-xs text-red-500 font-medium">
-            {errors.usernameOrEmail.message}
+        {errors.email && (
+          <p id="email-error" className="text-xs text-red-500 font-medium">
+            {errors.email.message}
           </p>
         )}
       </div>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password" required className="mb-0">
+          <Label htmlFor="password" className="mb-0">
             Password
           </Label>
           <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">
@@ -138,7 +85,6 @@ export function LoginForm() {
           type="password"
           className="h-11"
           placeholder="••••••••"
-          error={!!errors.password}
           aria-invalid={!!errors.password}
           aria-describedby={errors.password ? 'password-error' : undefined}
           {...register('password')}
@@ -152,10 +98,10 @@ export function LoginForm() {
 
       <Button
         type="submit"
-        disabled={isSubmitting}
+        disabled={loginMutation.isPending}
         className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
       >
-        {isSubmitting ? 'Logging in...' : 'Log in'}
+        {loginMutation.isPending ? 'Logging in...' : 'Log in'}
       </Button>
 
       <p className="text-center text-sm text-muted-foreground mt-4">

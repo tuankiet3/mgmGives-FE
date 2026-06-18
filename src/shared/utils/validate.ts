@@ -4,10 +4,12 @@ export const registerSchema = z
   .object({
     fullName: z
       .string()
+      .trim()
       .min(1, 'Full name is required')
       .min(2, 'Full name must be at least 2 characters long'),
     phone: z
       .string()
+      .trim()
       .regex(
         /^\+?[0-9\s\-()]{7,18}$/,
         'Phone must be a valid international number (e.g., +1 234 567 890 or 0901234567)',
@@ -16,6 +18,8 @@ export const registerSchema = z
       .or(z.literal('')), // Allows empty since phone is nullable
     email: z
       .string()
+      .trim()
+      .toLowerCase()
       .min(1, 'Email address is required')
       .email('Please enter a valid email address'),
     password: z
@@ -35,7 +39,13 @@ export const registerSchema = z
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
-  usernameOrEmail: z.string().min(1, 'Username or Email is required'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, 'Email is required')
+    .email('Please enter a valid email address'),
+
   password: z.string().min(1, 'Password is required'),
 });
 

@@ -1,4 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
@@ -7,7 +9,16 @@ import { useVerifyEmail } from '../hooks/useVerifyEmail';
 
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { verifyState } = useVerifyEmail();
+
+  useEffect(() => {
+    if (verifyState === 'success') {
+      queryClient.invalidateQueries({ queryKey: ['authUser'] });
+      const timer = setTimeout(() => navigate(ROUTES.DEFAULT), 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [verifyState, navigate, queryClient]);
 
   const config = {
     loading: {
@@ -20,7 +31,7 @@ export default function VerifyEmailPage() {
       icon: <CheckCircle2 className="h-8 w-8" />,
       iconClass: 'bg-green-500/10 text-green-500',
       title: 'Email verified!',
-      description: 'Your account is now active. You can log in and start using MGM Gives.',
+      description: 'Your account is now active. Redirecting you to home...',
     },
     error: {
       icon: <XCircle className="h-8 w-8" />,
@@ -49,12 +60,7 @@ export default function VerifyEmailPage() {
         </div>
 
         {verifyState === 'success' && (
-          <Button
-            className="h-11 w-full max-w-xs text-base font-medium"
-            onClick={() => navigate(ROUTES.LOGIN)}
-          >
-            Go to Login
-          </Button>
+          <p className="text-sm text-muted-foreground animate-pulse">Redirecting to home…</p>
         )}
 
         {verifyState === 'error' && (

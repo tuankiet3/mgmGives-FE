@@ -5,5 +5,6 @@ export const API_ENDPOINTS = {
     LOGOUT: 'auth/logout',
     ME: 'auth/me',
     VERIFY_EMAIL: 'auth/verify',
+    RESEND_ACTIVATION: 'auth/resend-activation',
   },
 };
