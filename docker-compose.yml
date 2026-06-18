@@ -1,10 +1,32 @@
 services:
-  mgm-gives-fe:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: mgm-gives-fe:develop-latest
-    container_name: mgm-gives-fe-container
+  mgm-gives-fe-development:
+    image: da-nang-internship-docker-local.dockerregistry.mgm-tp.com/com.mgmtp.da-nang-internship/com.mgmtp.gives/mgm-gives-fe:develop-latest
+    container_name: mgm-gives-fe-development
+    restart: unless-stopped
     ports:
       - "3000:80"
+    profiles:
+      - development
+
+  mgm-gives-fe-staging:
+    image: da-nang-internship-docker-local.dockerregistry.mgm-tp.com/com.mgmtp.da-nang-internship/com.mgmtp.gives/mgm-gives-fe:release-latest
+    container_name: mgm-gives-fe-staging
     restart: unless-stopped
+    ports:
+      - "3001:80"
+    profiles:
+      - staging
+
+  mgm-gives-fe-production:
+    image: da-nang-internship-docker-local.dockerregistry.mgm-tp.com/com.mgmtp.da-nang-internship/com.mgmtp.gives/mgm-gives-fe:master-latest
+    container_name: mgm-gives-fe-production
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    profiles:
+      - production
+
+networks:
+  default:
+    name: mgm-gives-network
+    external: true
