@@ -10,4 +10,8 @@ export const API_ENDPOINTS = {
   ADMIN_CATEGORIES: {
     BASE: 'admin/categories',
   },
+  CATEGORY: {
+    LIST: 'categories',
+    SUGGEST: 'categories/suggestions',
+  },
 };
