@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getCategories } from '../api';
 import type { AdminCategoryResponse, CategoryStatus } from '../types';
@@ -8,6 +8,7 @@ export function useCategoryQuery() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<CategoryStatus | 'All'>('All');
 
   const [currentPage, setCurrentPage] = useState(0);
@@ -15,11 +16,27 @@ export function useCategoryQuery() {
   const [totalElements, setTotalElements] = useState(0);
   const pageSize = 10;
 
+  const requestCountRef = useRef(0);
+
+  // Debounce search query to avoid spamming backend on every keystroke
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setCurrentPage(0); // Reset page index on search criteria change
+    }, 300);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [searchQuery]);
+
   const fetchData = useCallback(async () => {
+    const currentRequest = ++requestCountRef.current;
     setIsLoading(true);
     try {
       const params: {
         statuses?: string;
+        search?: string;
         page?: number;
         size?: number;
         sort?: string;
@@ -28,10 +45,23 @@ export function useCategoryQuery() {
         size: pageSize,
         sort: 'id,asc',
       };
-      if (statusFilter !== 'All') {
+
+      // Exclude HIDDEN categories when "All" is selected to preserve page pagination
+      if (statusFilter === 'All') {
+        params.statuses = 'APPROVED,PENDING,REJECTED';
+      } else {
         params.statuses = statusFilter;
       }
+
+      if (debouncedSearch.trim()) {
+        params.search = debouncedSearch.trim();
+      }
+
       const response = await getCategories(params);
+
+      // If a newer request has started, discard this response
+      if (currentRequest !== requestCountRef.current) return;
+
       if (response.success && response.result) {
         setCategories(response.result.content);
         setTotalPages(response.result.totalPages);
@@ -40,29 +70,19 @@ export function useCategoryQuery() {
         toast.error(response.message || 'Failed to fetch categories');
       }
     } catch (error) {
+      if (currentRequest !== requestCountRef.current) return;
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Failed to fetch categories');
     } finally {
-      setIsLoading(false);
+      if (currentRequest === requestCountRef.current) {
+        setIsLoading(false);
+      }
     }
-  }, [currentPage, statusFilter]);
+  }, [currentPage, statusFilter, debouncedSearch]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  const filteredCategories = useMemo(() => {
-    return categories.filter((c) => {
-      const matchesText =
-        searchQuery === '' ||
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.description.toLowerCase().includes(searchQuery.toLowerCase());
-
-      const matchesStatus = statusFilter === 'All' ? c.status !== 'HIDDEN' : true;
-
-      return matchesText && matchesStatus;
-    });
-  }, [categories, searchQuery, statusFilter]);
 
   const handleStatusFilterChange = (status: CategoryStatus | 'All') => {
     setStatusFilter(status);
@@ -70,7 +90,7 @@ export function useCategoryQuery() {
   };
 
   return {
-    categories: filteredCategories,
+    categories,
     isLoading,
     searchQuery,
     setSearchQuery,

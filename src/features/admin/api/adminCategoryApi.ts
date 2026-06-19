@@ -10,6 +10,7 @@ import type {
 
 export interface GetCategoriesParams {
   statuses?: string;
+  search?: string;
   page?: number;
   size?: number;
   sort?: string;
