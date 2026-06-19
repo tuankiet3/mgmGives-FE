@@ -5,6 +5,7 @@ import TempDashboard from '@/features/auth/pages/TempDashboard';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
+import { ProfilePage } from '@/features/profile';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
 import { ROUTES } from '@/shared/constants/routes';
@@ -36,6 +37,10 @@ export const router = createBrowserRouter([
       {
         path: ROUTES.DEFAULT,
         element: <TempDashboard />,
+      },
+      {
+        path: ROUTES.PROFILE,
+        element: <ProfilePage />,
       },
     ],
   },

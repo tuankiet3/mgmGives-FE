@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router-dom';
+import { ProfilePage } from '@/features/profile';
 import AdminLayout from './components/AdminLayout';
 import CategoriesPage from './pages/CategoriesPage';
 
@@ -14,6 +15,10 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'categories',
         element: <CategoriesPage />,
+      },
+      {
+        path: 'profile',
+        element: <ProfilePage isAdminRoute />,
       },
     ],
   },

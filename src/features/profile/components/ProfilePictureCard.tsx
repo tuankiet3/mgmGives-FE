@@ -1,0 +1,136 @@
+import { Shield, Trash2, Upload } from 'lucide-react';
+import { useRef } from 'react';
+import { Button } from '@/shared/components/ui/Button';
+
+interface ProfilePictureCardProps {
+  fullName?: string;
+  email?: string;
+  role?: string;
+  avatarUrl?: string | null;
+  previewUrl?: string | null;
+  onFileSelect: (file: File) => void;
+  onRemove: () => void;
+}
+
+function getInitials(name?: string): string {
+  if (!name) return '?';
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first) return '?';
+  if (parts.length === 1) return first.charAt(0).toUpperCase();
+  return (first.charAt(0) + (last?.charAt(0) ?? '')).toUpperCase();
+}
+
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
+
+export default function ProfilePictureCard({
+  fullName,
+  email,
+  role,
+  avatarUrl,
+  previewUrl,
+  onFileSelect,
+  onRemove,
+}: ProfilePictureCardProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const initials = getInitials(fullName);
+
+  // Use preview first, then avatar from API
+  const displayUrl = previewUrl ?? avatarUrl;
+
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      return;
+    }
+
+    onFileSelect(file);
+
+    // Reset input so the same file can be selected again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-6 flex flex-col items-center">
+      {/* Section title */}
+      <div className="w-full mb-6">
+        <h2 className="text-base font-semibold text-foreground">Profile picture</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">PNG or JPG, max 2MB.</p>
+      </div>
+
+      {/* Hidden file input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".png,.jpg,.jpeg"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+
+      {/* Avatar */}
+      <div className="mb-4">
+        {displayUrl ? (
+          <img
+            src={displayUrl}
+            alt={fullName ?? 'User avatar'}
+            className="h-28 w-28 rounded-full object-cover ring-4 ring-primary/10"
+          />
+        ) : (
+          <div className="h-28 w-28 rounded-full bg-linear-to-br from-blue-400 to-blue-600 flex items-center justify-center ring-4 ring-primary/10">
+            <span className="text-3xl font-bold text-white select-none">{initials}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Upload / Remove */}
+      <Button
+        variant="outline"
+        size="default"
+        className="w-full max-w-[200px] mb-2 cursor-pointer"
+        type="button"
+        onClick={handleUploadClick}
+      >
+        <Upload className="h-4 w-4" />
+        Upload new photo
+      </Button>
+      {displayUrl && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive hover:text-destructive/80 transition-colors cursor-pointer"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          Remove
+        </button>
+      )}
+
+      {/* Divider */}
+      <div className="w-full border-t border-border my-5" />
+
+      {/* Name / Email / Role */}
+      <div className="text-center space-y-1">
+        <p className="text-sm font-semibold text-foreground">{fullName || '—'}</p>
+        <p className="text-sm text-muted-foreground">{email || '—'}</p>
+        {role && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground mt-1">
+            <Shield className="h-3.5 w-3.5" />
+            {role.charAt(0).toUpperCase() + role.slice(1).toLowerCase()}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
