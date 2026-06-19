@@ -40,7 +40,13 @@ pipeline {
 
         stage('Biome Check') {
             steps {
-                sh 'npm run check'
+                sh 'npm run biome:check'
+            }
+        }
+
+        stage('Type Check') {
+            steps {
+                sh 'npm run type-check'
             }
         }
 

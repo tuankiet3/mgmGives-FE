@@ -105,12 +105,13 @@ export const updateCategoryMock = (
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       const index = mockCategories.findIndex((c) => c.id === id);
-      if (index === -1) {
+      const category = mockCategories[index];
+      if (index === -1 || !category) {
         reject(new Error('Category not found'));
         return;
       }
-      const updated = {
-        ...mockCategories[index],
+      const updated: AdminCategoryResponse = {
+        ...category,
         name: payload.name,
         description: payload.description || '',
         status: payload.status,
@@ -128,11 +129,12 @@ export const deleteCategoryMock = (id: number): Promise<ApiResponse<void>> => {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
       const index = mockCategories.findIndex((c) => c.id === id);
-      if (index === -1) {
+      const category = mockCategories[index];
+      if (index === -1 || !category) {
         reject(new Error('Category not found'));
         return;
       }
-      mockCategories[index].status = 'HIDDEN';
+      category.status = 'HIDDEN';
       resolve({
         success: true,
         result: undefined,
