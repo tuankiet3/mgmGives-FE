@@ -2,9 +2,11 @@ import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import type {
   AuthUser,
+  ForgotPasswordPayload,
   LoginPayload,
   RegisterPayload,
   RegisterResponse,
+  ResetPasswordPayload,
   VerifyEmailResponse,
 } from '../types';
 
@@ -41,4 +43,12 @@ export const logoutUser = async (): Promise<void> => {
 
 export const resendActivationEmail = async (): Promise<void> => {
   await apiClient.post(API_ENDPOINTS.AUTH.RESEND_ACTIVATION);
+};
+
+export const forgotPassword = async (payload: ForgotPasswordPayload): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, payload);
+};
+
+export const resetPassword = async (payload: ResetPasswordPayload): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.RESET_PASSWORD, payload);
 };

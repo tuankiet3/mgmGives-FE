@@ -6,6 +6,8 @@ export const API_ENDPOINTS = {
     ME: 'auth/me',
     VERIFY_EMAIL: 'auth/verify',
     RESEND_ACTIVATION: 'auth/resend-activation',
+    FORGOT_PASSWORD: 'auth/forgot-password',
+    RESET_PASSWORD: 'auth/reset-password',
   },
   ADMIN_CATEGORIES: {
     BASE: 'admin/categories',

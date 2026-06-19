@@ -34,3 +34,13 @@ export type VerifyEmailResponse = {
   code: number;
   message: string;
 };
+
+export type ForgotPasswordPayload = {
+  email: string;
+};
+
+export type ResetPasswordPayload = {
+  token: string;
+  newPassword: string;
+  confirmNewPassword: string;
+};

@@ -1,53 +1,74 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Mail } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { z } from 'zod';
 
 import { Button, Input, Label } from '@/shared/components/ui/';
+import { type ForgotPasswordInput, forgotPasswordSchema } from '@/shared/utils/validate';
+import { useForgotPasswordMutation } from '../hooks/useForgotPasswordMutation';
+
+const COOLDOWN_SECONDS = 5;
 
 export function ForgotPasswordForm() {
-  const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState('');
-  const [isSent, setIsSent] = useState(false);
+  const forgotPasswordMutation = useForgotPasswordMutation();
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const handleSubmit = (event: { preventDefault(): void }) => {
-    event.preventDefault();
-    if (!z.email().safeParse(email).success) {
-      setEmailError('Please enter a valid email address.');
-      return;
-    }
-    setEmailError('');
-    setIsSent(true);
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const startCooldown = () => {
+    setCooldown(COOLDOWN_SECONDS);
+    timerRef.current = setInterval(() => {
+      setCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
   };
 
-  if (isSent) {
-    return (
-      <div className="w-full rounded-2xl border border-green-200 bg-green-50 p-8 text-center">
-        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-full border-4 border-green-500 text-green-600">
-          <CheckCircle2 className="h-7 w-7" />
-        </div>
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ForgotPasswordInput>({
+    resolver: zodResolver(forgotPasswordSchema),
+    mode: 'onBlur',
+    defaultValues: { email: '' },
+  });
 
-        <h2 className="mb-3 text-2xl font-bold text-foreground">Check your inbox</h2>
+  const onSubmit = async (formData: ForgotPasswordInput) => {
+    // Always show success banner regardless of whether the email exists —
+    // prevents leaking which emails are registered in the system.
+    await forgotPasswordMutation.mutateAsync(formData).catch(() => null);
+    setIsSubmitted(true);
+    startCooldown();
+  };
 
-        <p className="mb-7 text-muted-foreground">
-          We sent a reset link to <span className="font-semibold text-foreground">{email}</span>.
-          The link expires in 1 hour.
-        </p>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 w-full text-base font-semibold"
-          asChild
-        >
-          <Link to="/login">← Back to sign in</Link>
-        </Button>
-      </div>
-    );
-  }
+  const isDisabled = forgotPasswordMutation.isPending || cooldown > 0;
 
   return (
-    <form className="w-full space-y-4 text-left" onSubmit={handleSubmit}>
+    <form className="w-full space-y-4 text-left" onSubmit={handleSubmit(onSubmit)}>
+      {isSubmitted && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-900/30 dark:bg-green-950/20 dark:text-green-400"
+        >
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <p className="m-0 font-medium leading-5">
+            If this email is registered, a reset link has been sent. Please check your inbox.
+          </p>
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="email" required>
           Corporate email
@@ -59,22 +80,28 @@ export function ForgotPasswordForm() {
           className="h-11"
           placeholder="bao.nguyen@mgm-tp.com"
           startAdornment={<Mail />}
-          error={!!emailError}
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            if (emailError) setEmailError('');
-          }}
-          required
+          error={!!errors.email}
+          aria-invalid={!!errors.email}
+          aria-describedby={errors.email ? 'email-error' : undefined}
+          {...register('email')}
         />
-        {emailError && <p className="text-xs text-red-500 font-medium">{emailError}</p>}
+        {errors.email && (
+          <p id="email-error" className="text-xs text-red-500 font-medium">
+            {errors.email.message}
+          </p>
+        )}
       </div>
 
       <Button
         type="submit"
-        className="h-11 w-full cursor-pointer bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] text-base font-semibold shadow-md transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98]"
+        disabled={isDisabled}
+        className="h-11 w-full cursor-pointer bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] text-base font-semibold shadow-md transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        Send reset link
+        {forgotPasswordMutation.isPending
+          ? 'Sending...'
+          : cooldown > 0
+            ? `Resend in ${cooldown}s`
+            : 'Send reset link'}
       </Button>
 
       <p className="mt-4 text-center text-sm text-muted-foreground">
