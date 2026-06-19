@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { adminRoutes } from '@/features/admin/router';
+import { RegisterPage } from '@/features/auth';
 import TempDashboard from '@/features/auth/pages/TempDashboard';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
@@ -24,7 +25,10 @@ export const router = createBrowserRouter([
     element: <PublicRoute />,
     children: authRoutes,
   },
-
+  {
+    path: '/register',
+    element: <RegisterPage />,
+  },
   // Protected routes (accessible only when authenticated)
   {
     element: <ProtectedRoute />,

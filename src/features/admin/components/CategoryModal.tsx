@@ -7,10 +7,12 @@ import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 
+import type { AdminCategoryResponse } from '../types';
+
 const categorySchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name is too long'),
   description: z.string().optional(),
-  status: z.enum(['Approved', 'Pending', 'Rejected', 'Hidden']),
+  status: z.enum(['APPROVED', 'PENDING', 'REJECTED', 'HIDDEN']),
 });
 
 type CategoryFormValues = z.infer<typeof categorySchema>;
@@ -18,12 +20,7 @@ type CategoryFormValues = z.infer<typeof categorySchema>;
 interface CategoryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  category?: {
-    id: string;
-    name: string;
-    description?: string;
-    status: 'Approved' | 'Pending' | 'Rejected' | 'Hidden';
-  } | null;
+  category?: AdminCategoryResponse | null;
   onSave: (data: CategoryFormValues) => void;
 }
 
@@ -38,7 +35,7 @@ export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryMod
     defaultValues: {
       name: '',
       description: '',
-      status: 'Approved',
+      status: 'APPROVED',
     },
   });
 
@@ -53,7 +50,7 @@ export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryMod
       reset({
         name: '',
         description: '',
-        status: 'Approved',
+        status: 'APPROVED',
       });
     }
   }, [category, reset]);
@@ -102,10 +99,10 @@ export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryMod
               {...register('status')}
               className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
             >
-              <option value="Approved">Approved</option>
-              <option value="Pending">Pending</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Hidden">Hidden</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PENDING">Pending</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="HIDDEN">Hidden</option>
             </select>
           </div>
         )}

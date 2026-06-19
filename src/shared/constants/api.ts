@@ -7,4 +7,7 @@ export const API_ENDPOINTS = {
     VERIFY_EMAIL: 'auth/verify',
     RESEND_ACTIVATION: 'auth/resend-activation',
   },
+  ADMIN_CATEGORIES: {
+    BASE: 'admin/categories',
+  },
 };

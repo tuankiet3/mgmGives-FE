@@ -1,7 +1,5 @@
 import { Check, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
-import { CategoryModal } from '@/features/admin';
+import { useState } from 'react';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
@@ -14,155 +12,65 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { CategoryModal } from '../components/CategoryModal';
+import { useCategoryMutations } from '../hooks/useCategoryMutations';
+import { useCategoryQuery } from '../hooks/useCategoryQuery';
+import type { AdminCategoryResponse, CategoryStatus } from '../types';
 
-type CategoryStatus = 'Approved' | 'Pending' | 'Rejected' | 'Hidden';
-
-interface Category {
-  id: string;
-  name: string;
-  description: string;
-  campaignsCount: number;
-  status: CategoryStatus;
-}
-
-const mockCategories: Category[] = [
-  {
-    id: '1',
-    name: 'Education',
-    description: 'Books, scholarships, school supplies, mentoring.',
-    campaignsCount: 8,
-    status: 'Approved',
-  },
-  {
-    id: '2',
-    name: 'Health',
-    description: 'Medical treatment, health camps, equipment.',
-    campaignsCount: 5,
-    status: 'Approved',
-  },
-  {
-    id: '3',
-    name: 'Environment',
-    description: 'Reforestation, cleanups, climate action.',
-    campaignsCount: 6,
-    status: 'Pending',
-  },
-  {
-    id: '4',
-    name: 'Community',
-    description: 'Local outreach, shelters, family support.',
-    campaignsCount: 11,
-    status: 'Approved',
-  },
-  {
-    id: '5',
-    name: 'Disaster Relief',
-    description: 'Emergency response for floods, storms, fires.',
-    campaignsCount: 3,
-    status: 'Rejected',
-  },
-];
+const STATUS_LABELS: Record<CategoryStatus, string> = {
+  APPROVED: 'Approved',
+  PENDING: 'Pending',
+  REJECTED: 'Rejected',
+  HIDDEN: 'Hidden',
+};
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const {
+    categories,
+    isLoading,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalElements,
+    pageSize,
+    refetch,
+  } = useCategoryQuery();
 
-  // Search and Filter State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<CategoryStatus | 'All'>('All');
+  const { handleApprove, handleReject, handleRestore, handleDeleteConfirm, handleSaveCategory } =
+    useCategoryMutations({ onSuccess: refetch });
 
-  // Modals State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-
-  const [categoryToDelete, setCategoryToDelete] = useState<Category | null>(null);
-
-  const filteredCategories = useMemo(() => {
-    return categories.filter((c) => {
-      // 1. Text Search (Name + Description)
-      const matchesText =
-        searchQuery === '' ||
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.description.toLowerCase().includes(searchQuery.toLowerCase());
-
-      // 2. Status Select Filter (Exclude 'Hidden' categories by default)
-      const matchesStatus =
-        statusFilter === 'All' ? c.status !== 'Hidden' : c.status === statusFilter;
-
-      return matchesText && matchesStatus;
-    });
-  }, [categories, searchQuery, statusFilter]);
+  const [editingCategory, setEditingCategory] = useState<AdminCategoryResponse | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<AdminCategoryResponse | null>(null);
 
   const handleOpenAdd = () => {
     setEditingCategory(null);
     setIsModalOpen(true);
   };
 
-  const handleOpenEdit = (category: Category) => {
+  const handleOpenEdit = (category: AdminCategoryResponse) => {
     setEditingCategory(category);
     setIsModalOpen(true);
   };
 
-  const handleDeleteConfirm = () => {
-    if (categoryToDelete) {
-      setCategories(
-        categories.map((c) => (c.id === categoryToDelete.id ? { ...c, status: 'Hidden' } : c)),
-      );
-      toast.success('Category deleted successfully');
-      setCategoryToDelete(null);
-    }
-  };
-
-  const handleRestoreCategory = (id: string) => {
-    setCategories(categories.map((c) => (c.id === id ? { ...c, status: 'Approved' } : c)));
-    toast.success('Category restored successfully');
-  };
-
-  const handleApproveCategory = (id: string) => {
-    setCategories(categories.map((c) => (c.id === id ? { ...c, status: 'Approved' } : c)));
-    toast.success('Category approved successfully');
-  };
-
-  const handleRejectCategory = (id: string) => {
-    setCategories(categories.map((c) => (c.id === id ? { ...c, status: 'Rejected' } : c)));
-    toast.success('Category rejected successfully');
-  };
-
-  const handleSaveCategory = (data: {
-    name: string;
-    description?: string;
-    status: CategoryStatus;
-  }) => {
-    if (editingCategory) {
-      setCategories(
-        categories.map((c) =>
-          c.id === editingCategory.id
-            ? { ...c, name: data.name, description: data.description || '', status: data.status }
-            : c,
-        ),
-      );
-      toast.success('Category updated successfully');
-    } else {
-      const newCategory: Category = {
-        id: Math.random().toString(36).substr(2, 9),
-        name: data.name,
-        description: data.description || '',
-        campaignsCount: 0,
-        status: data.status,
-      };
-      setCategories([...categories, newCategory]);
-      toast.success('Category created successfully');
-    }
+  const closeAddEdit = () => {
+    setIsModalOpen(false);
+    setEditingCategory(null);
   };
 
   const getStatusBadgeVariant = (status: CategoryStatus) => {
     switch (status) {
-      case 'Approved':
+      case 'APPROVED':
         return 'success';
-      case 'Pending':
+      case 'PENDING':
         return 'warning';
-      case 'Rejected':
+      case 'REJECTED':
         return 'destructive';
-      case 'Hidden':
+      case 'HIDDEN':
         return 'secondary';
       default:
         return 'default';
@@ -220,10 +128,10 @@ export default function CategoriesPage() {
             className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
           >
             <option value="All">All Statuses</option>
-            <option value="Approved">Approved</option>
-            <option value="Pending">Pending</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Hidden">Hidden (Deleted)</option>
+            <option value="APPROVED">Approved</option>
+            <option value="PENDING">Pending</option>
+            <option value="REJECTED">Rejected</option>
+            <option value="HIDDEN">Hidden</option>
           </select>
         </div>
       </div>
@@ -241,8 +149,14 @@ export default function CategoriesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredCategories.length > 0 ? (
-              filteredCategories.map((category) => (
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={5} className="h-48 text-center text-gray-500">
+                  Loading categories...
+                </TableCell>
+              </TableRow>
+            ) : categories.length > 0 ? (
+              categories.map((category) => (
                 <TableRow key={category.id}>
                   <TableCell className="font-medium text-gray-900">{category.name}</TableCell>
                   <TableCell className="text-gray-500">
@@ -254,32 +168,32 @@ export default function CategoriesPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-center text-gray-500 font-medium">
-                    {category.campaignsCount}
+                    {category.campaignsCount ?? 0}
                   </TableCell>
                   <TableCell>
                     <Badge variant={getStatusBadgeVariant(category.status)}>
-                      {category.status}
+                      {STATUS_LABELS[category.status]}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      {category.status === 'Hidden' ? (
+                      {category.status === 'HIDDEN' ? (
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleRestoreCategory(category.id)}
+                          onClick={() => handleRestore(category)}
                           title="Restore Category"
                         >
                           <RotateCcw className="h-4 w-4 text-blue-600 hover:text-blue-700" />
                         </Button>
                       ) : (
                         <>
-                          {category.status === 'Pending' && (
+                          {category.status === 'PENDING' && (
                             <>
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleApproveCategory(category.id)}
+                                onClick={() => handleApprove(category)}
                                 title="Approve Category"
                               >
                                 <Check className="h-4 w-4 text-emerald-600 hover:text-emerald-700" />
@@ -287,7 +201,7 @@ export default function CategoriesPage() {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleRejectCategory(category.id)}
+                                onClick={() => handleReject(category)}
                                 title="Reject Category"
                               >
                                 <X className="h-4 w-4 text-rose-600 hover:text-rose-700" />
@@ -348,12 +262,68 @@ export default function CategoriesPage() {
         </Table>
       </div>
 
+      {/* Pagination Controls */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between border border-gray-200 bg-white px-4 py-3 sm:px-6 rounded-lg shadow-sm">
+          <div className="flex flex-1 justify-between sm:hidden">
+            <Button
+              onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 0))}
+              disabled={currentPage === 0}
+              variant="outline"
+              size="sm"
+            >
+              Previous
+            </Button>
+            <Button
+              onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1))}
+              disabled={currentPage === totalPages - 1}
+              variant="outline"
+              size="sm"
+            >
+              Next
+            </Button>
+          </div>
+          <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm text-gray-700">
+                Showing <span className="font-medium">{currentPage * pageSize + 1}</span> to{' '}
+                <span className="font-medium">
+                  {Math.min((currentPage + 1) * pageSize, totalElements)}
+                </span>{' '}
+                of <span className="font-medium">{totalElements}</span> results
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 0))}
+                disabled={currentPage === 0}
+                variant="outline"
+                size="sm"
+              >
+                Previous
+              </Button>
+              <span className="text-sm text-gray-700 font-medium">
+                Page {currentPage + 1} of {totalPages}
+              </span>
+              <Button
+                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1))}
+                disabled={currentPage === totalPages - 1}
+                variant="outline"
+                size="sm"
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Add/Edit Modal */}
       <CategoryModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={closeAddEdit}
         category={editingCategory}
-        onSave={handleSaveCategory}
+        onSave={(data) => handleSaveCategory(editingCategory, data)}
       />
 
       {/* Delete Confirmation Modal */}
@@ -374,7 +344,16 @@ export default function CategoriesPage() {
           <Button type="button" variant="outline" onClick={() => setCategoryToDelete(null)}>
             Cancel
           </Button>
-          <Button type="button" variant="destructive" onClick={handleDeleteConfirm}>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={async () => {
+              if (categoryToDelete) {
+                await handleDeleteConfirm(categoryToDelete.id);
+                setCategoryToDelete(null);
+              }
+            }}
+          >
             Delete
           </Button>
         </div>
