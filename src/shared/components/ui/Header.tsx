@@ -1,0 +1,163 @@
+import { Bell, HelpCircle, LogOut, Search, Settings, User } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
+import { Input } from './Input';
+
+interface HeaderProps {
+  isAdmin?: boolean;
+}
+
+export default function Header({ isAdmin = false }: HeaderProps) {
+  const { data: user } = useAuthUser();
+  const logoutMutation = useLogoutMutation();
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const getInitials = (name?: string) => {
+    if (!name) return 'U';
+    const parts = name.trim().split(/\s+/);
+    const first = parts[0] ?? '';
+    const last = parts[parts.length - 1] ?? '';
+    if (parts.length === 1) return first.charAt(0).toUpperCase();
+    return (first.charAt(0) + last.charAt(0)).toUpperCase();
+  };
+
+  const formatRole = (role?: string) => {
+    if (!role) return '';
+    return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
+  };
+
+  return (
+    <header className="h-16 flex items-center justify-between px-8 border-b bg-white shrink-0 z-30">
+      {/* Left Search Bar */}
+      <div className="max-w-md w-full relative">
+        <Input
+          type="text"
+          placeholder={
+            isAdmin ? 'Search users, campaigns, donations...' : 'Search campaigns, announcements...'
+          }
+          startAdornment={<Search className="h-4 w-4 text-gray-400" />}
+          className="w-full bg-gray-50 border-gray-200 rounded-full h-10"
+        />
+      </div>
+
+      {/* Right User Actions */}
+      <div className="flex items-center gap-6 ml-4">
+        {/* Notification Bell */}
+        <button
+          type="button"
+          className="relative text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+        >
+          <Bell className="h-5 w-5" />
+          <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white"></span>
+        </button>
+
+        {/* Profile Dropdown Trigger */}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            type="button"
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            className="flex items-center gap-3 hover:opacity-90 transition-opacity focus:outline-none cursor-pointer"
+          >
+            <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold text-sm">
+              {getInitials(user?.fullName)}
+            </div>
+            <div className="hidden md:block text-left">
+              <div className="text-sm font-semibold text-gray-900 leading-none">
+                {user?.fullName}
+              </div>
+              <div className="text-xs text-gray-500 mt-1.5 leading-none">
+                {formatRole(user?.role)}
+              </div>
+            </div>
+          </button>
+
+          {/* Dropdown Menu */}
+          {isDropdownOpen && (
+            <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl border border-gray-100 shadow-lg py-2 z-50">
+              {/* User Identity Section */}
+              <div className="px-4 py-2 border-b border-gray-100">
+                <div className="text-sm font-semibold text-gray-900">{user?.fullName}</div>
+                <div className="text-xs text-gray-500 truncate mt-0.5">{user?.email}</div>
+              </div>
+
+              {/* Navigation Options */}
+              <div className="mt-1">
+                {isAdmin ? (
+                  <>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center cursor-pointer"
+                    >
+                      Admin profile
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <Settings className="h-4 w-4 text-gray-400" />
+                      Edit profile
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <HelpCircle className="h-4 w-4 text-gray-400" />
+                      Help & Support
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <User className="h-4 w-4 text-gray-400" />
+                      Profile
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <Settings className="h-4 w-4 text-gray-400" />
+                      Settings
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <HelpCircle className="h-4 w-4 text-gray-400" />
+                      Help & Support
+                    </button>
+                  </>
+                )}
+
+                <div className="border-t border-gray-100 my-1"></div>
+
+                <button
+                  type="button"
+                  onClick={() => logoutMutation.mutate()}
+                  disabled={logoutMutation.isPending}
+                  className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <LogOut className="h-4 w-4 text-red-500" />
+                  {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -8,6 +8,7 @@ import { authRoutes } from '@/features/auth/routes';
 import { ProfilePage } from '@/features/profile';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
+import UserLayout from '@/shared/components/UserLayout';
 import { ROUTES } from '@/shared/constants/routes';
 
 export const router = createBrowserRouter([
@@ -35,12 +36,17 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       {
-        path: ROUTES.DEFAULT,
-        element: <TempDashboard />,
-      },
-      {
-        path: ROUTES.PROFILE,
-        element: <ProfilePage />,
+        element: <UserLayout />,
+        children: [
+          {
+            path: ROUTES.DEFAULT,
+            element: <TempDashboard />,
+          },
+          {
+            path: ROUTES.PROFILE,
+            element: <ProfilePage />,
+          },
+        ],
       },
     ],
   },

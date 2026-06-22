@@ -1,16 +1,7 @@
-import {
-  AlertTriangle,
-  AtSign,
-  CheckCircle2,
-  Loader2,
-  LogOut,
-  Mail,
-  Shield,
-  User,
-} from 'lucide-react';
+import { AlertTriangle, AtSign, CheckCircle2, Loader2, Mail, Shield, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/shared/components/ui/Button';
-import { useAuthUser, useLogoutMutation, useResendActivationMutation } from '../hooks';
+import { useAuthUser, useResendActivationMutation } from '../hooks';
 
 const STATUS_CONFIG = {
   ACTIVE: {
@@ -32,7 +23,6 @@ const STATUS_CONFIG = {
 
 export default function TempDashboard() {
   const { data: user } = useAuthUser();
-  const logoutMutation = useLogoutMutation();
   const [resendSuccess, setResendSuccess] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(0);
@@ -61,25 +51,6 @@ export default function TempDashboard() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Top nav */}
-      <header className="border-b border-border/50 px-6 py-4 flex items-center justify-between bg-card/50 backdrop-blur-sm">
-        <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary to-[oklch(0.5_0.22_265)] flex items-center justify-center">
-            <span className="text-white font-bold text-sm">M</span>
-          </div>
-          <span className="font-bold text-lg tracking-tight">MGM Gives</span>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => logoutMutation.mutate()}
-          disabled={logoutMutation.isPending}
-          className="flex items-center gap-1.5 cursor-pointer"
-        >
-          <LogOut className="h-4 w-4" />
-          {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
-        </Button>
-      </header>
-
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12 gap-5">
         {/* Inactive banner */}
         {isInactive && (

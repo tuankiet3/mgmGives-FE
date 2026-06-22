@@ -10,6 +10,7 @@ import {
 import { NavLink, Outlet } from 'react-router-dom';
 // import { Input } from '@/shared/components/ui/Input';
 import { Toaster } from 'sonner';
+import { Header } from '@/shared/components/ui';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Logo } from '@/shared/components/ui/Logo';
 import { cn } from '@/shared/utils/cn';
@@ -96,45 +97,7 @@ export default function AdminLayout() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        {/*<header className="h-16 flex items-center justify-between px-8 border-b bg-white shrink-0">*/}
-        {/*  <div className="flex items-center gap-8 flex-1">*/}
-        {/*    <div>*/}
-        {/*      <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider">*/}
-        {/*        Platform Settings*/}
-        {/*      </div>*/}
-        {/*      <div className="text-lg font-semibold text-gray-900 leading-tight">System Admin</div>*/}
-        {/*    </div>*/}
-        {/*    <div className="max-w-md w-full relative">*/}
-        {/*      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">*/}
-        {/*        <Search className="h-4 w-4 text-gray-400" />*/}
-        {/*      </div>*/}
-        {/*      <Input*/}
-        {/*        type="text"*/}
-        {/*        placeholder="Search users, campaigns, donations..."*/}
-        {/*        className="pl-10 w-full bg-gray-50 border-gray-200 rounded-full h-10"*/}
-        {/*      />*/}
-        {/*    </div>*/}
-        {/*  </div>*/}
-
-        {/*  <div className="flex items-center gap-6 ml-4">*/}
-        {/*    <button*/}
-        {/*      type="button"*/}
-        {/*      className="relative text-gray-400 hover:text-gray-600 transition-colors"*/}
-        {/*    >*/}
-        {/*      <Bell className="h-5 w-5" />*/}
-        {/*      <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white"></span>*/}
-        {/*    </button>*/}
-        {/*    <div className="flex items-center gap-3">*/}
-        {/*      <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold text-sm">*/}
-        {/*        BN*/}
-        {/*      </div>*/}
-        {/*      <div className="hidden md:block">*/}
-        {/*        <div className="text-sm font-semibold text-gray-900">Bao Nguyen</div>*/}
-        {/*        <div className="text-xs text-gray-500">Admin</div>*/}
-        {/*      </div>*/}
-        {/*    </div>*/}
-        {/*  </div>*/}
-        {/*</header>*/}
+        <Header isAdmin={true} />
 
         {/* Page Content */}
         <main className="flex-1 overflow-auto p-8">
