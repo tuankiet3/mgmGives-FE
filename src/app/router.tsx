@@ -1,15 +1,21 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { adminRoutes } from '@/features/admin/router';
 import { RegisterPage } from '@/features/auth';
-import TempDashboard from '@/features/auth/pages/TempDashboard';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
 import { ProfilePage } from '@/features/profile';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
-import UserLayout from '@/shared/components/UserLayout';
 import { ROUTES } from '@/shared/constants/routes';
+import { AppLayout } from '@/shared/layouts';
+import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
+import BrowseCampaignsPage from '@/shared/layouts/BrowseCampaignsPage';
+import DashboardPage from '@/shared/layouts/DashboardPage';
+import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
+import MyCampaignsPage from '@/shared/layouts/MyCampaignsPage';
+import NotificationsPage from '@/shared/layouts/NotificationsPage';
+import SettingsPage from '@/shared/layouts/SettingsPage';
 
 export const router = createBrowserRouter([
   // Unguarded: accessible by anyone (logged-in or not)
@@ -31,25 +37,57 @@ export const router = createBrowserRouter([
     path: '/register',
     element: <RegisterPage />,
   },
-  // Protected routes (accessible only when authenticated)
+
+  // Protected routes — wrapped in AppLayout (Sidebar + Header)
   {
     element: <ProtectedRoute />,
     children: [
       {
-        element: <UserLayout />,
+        element: <AppLayout />,
         children: [
           {
-            path: ROUTES.DEFAULT,
-            element: <TempDashboard />,
+            // Redirect root → /dashboard
+            path: '/',
+            element: <Navigate to={ROUTES.DASHBOARD} replace />,
+          },
+          {
+            path: ROUTES.DASHBOARD,
+            element: <DashboardPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGNS,
+            element: <BrowseCampaignsPage />,
+          },
+          {
+            path: ROUTES.MY_CAMPAIGNS,
+            element: <MyCampaignsPage />,
+          },
+          {
+            path: ROUTES.ANNOUNCEMENTS,
+            element: <AnnouncementsPage />,
+          },
+          {
+            path: ROUTES.NOTIFICATIONS,
+            element: <NotificationsPage />,
           },
           {
             path: ROUTES.PROFILE,
             element: <ProfilePage />,
           },
+          {
+            path: ROUTES.SETTINGS,
+            element: <SettingsPage />,
+          },
+          {
+            path: ROUTES.HELP_SUPPORT,
+            element: <HelpSupportPage />,
+          },
         ],
       },
     ],
   },
+
+  // Admin routes — wrapped in AdminAppLayout (AdminSidebar + Header)
   {
     element: <ProtectedRoute />,
     children: adminRoutes,

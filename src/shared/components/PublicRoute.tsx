@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
+import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
 
 const PublicRoute = () => {
@@ -14,6 +15,9 @@ const PublicRoute = () => {
   }
 
   if (user) {
+    if (user.role === ROLES.ADMIN || user.role === ROLES.CAMPAIGN_ADMIN) {
+      return <Navigate to={ROUTES.ADMIN} replace />;
+    }
     return <Navigate to={ROUTES.DEFAULT} replace />;
   }
 

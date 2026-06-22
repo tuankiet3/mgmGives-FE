@@ -1,10 +1,27 @@
 export const ROUTES = {
-  DEFAULT: '/',
+  DEFAULT: '/dashboard',
   LOGIN: '/login',
-  PROFILE: '/profile',
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',
   RESET_PASSWORD: '/reset-password',
   VERIFY_EMAIL: '/verify-email',
   VERIFY_EMAIL_SENT: '/verify-email-sent',
+
+  // User routes
+  DASHBOARD: '/dashboard',
+  CAMPAIGNS: '/campaigns',
+  MY_CAMPAIGNS: '/my-campaigns',
+  ANNOUNCEMENTS: '/announcements',
+  NOTIFICATIONS: '/notifications',
+  PROFILE: '/profile',
+  SETTINGS: '/settings',
+  HELP_SUPPORT: '/help-support',
+
+  // Admin routes
+  ADMIN: '/admin',
+  ADMIN_USERS: '/admin/users',
+  ADMIN_CATEGORIES: '/admin/categories',
+  ADMIN_CAMPAIGNS: '/admin/campaigns',
+  ADMIN_REPORTS: '/admin/reports',
+  ADMIN_PROFILE: '/admin/profile',
 };

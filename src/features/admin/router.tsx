@@ -1,20 +1,38 @@
 import type { RouteObject } from 'react-router-dom';
 import { ProfilePage } from '@/features/profile';
-import AdminLayout from './components/AdminLayout';
-import CategoriesPage from './pages/CategoriesPage';
+import { AdminAppLayout } from '@/shared/layouts';
+import {
+  AdminCampaignsPage,
+  AdminDashboardPage,
+  AdminReportsPage,
+  AdminUsersPage,
+  CategoriesPage,
+} from './pages';
 
 export const adminRoutes: RouteObject[] = [
   {
     path: '/admin',
-    element: <AdminLayout />,
+    element: <AdminAppLayout />,
     children: [
       {
         index: true,
-        element: <h1>Admin Dashboard</h1>,
+        element: <AdminDashboardPage />,
+      },
+      {
+        path: 'users',
+        element: <AdminUsersPage />,
       },
       {
         path: 'categories',
         element: <CategoriesPage />,
+      },
+      {
+        path: 'campaigns',
+        element: <AdminCampaignsPage />,
+      },
+      {
+        path: 'reports',
+        element: <AdminReportsPage />,
       },
       {
         path: 'profile',

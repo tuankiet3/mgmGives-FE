@@ -1,0 +1,86 @@
+import { Compass, LayoutDashboard, Megaphone, Plus, Sparkles, Star } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Logo } from '@/shared/components/ui/Logo';
+import { ROUTES } from '@/shared/constants/routes';
+import { cn } from '@/shared/utils/cn';
+
+const navItems = [
+  { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard },
+  { label: 'Browse Campaigns', to: ROUTES.CAMPAIGNS, icon: Compass },
+  { label: 'My Campaigns', to: ROUTES.MY_CAMPAIGNS, icon: Star },
+  { label: 'Announcements', to: ROUTES.ANNOUNCEMENTS, icon: Megaphone },
+];
+
+export default function Sidebar() {
+  const navigate = useNavigate();
+
+  return (
+    <aside
+      className="w-64 flex flex-col bg-white border-r border-border h-full shrink-0"
+      aria-label="Main navigation"
+    >
+      {/* Logo Area */}
+      <div className="h-16 flex items-center px-5 border-b border-border shrink-0">
+        <Link
+          to={ROUTES.DASHBOARD}
+          className="flex flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
+          aria-label="Go to Dashboard"
+        >
+          <Logo className="h-7 w-auto" />
+          <span className="text-[10px] text-gray-400 font-medium tracking-wider uppercase pl-0.5">
+            Charity Platform
+          </span>
+        </Link>
+      </div>
+
+      {/* Navigation Menu */}
+      <nav className="flex-1 px-3 py-4 overflow-y-auto" aria-label="Sidebar navigation">
+        <ul className="space-y-0.5">
+          {navItems.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
+                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
+                  )
+                }
+                aria-label={item.label}
+              >
+                <item.icon className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {/* Bottom CTA Card */}
+      <div className="px-3 pb-4 shrink-0">
+        <div className="relative rounded-xl overflow-hidden bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 p-4 shadow-lg shadow-blue-200/60">
+          {/* Glow effect */}
+          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
+          {/* Sparkle icon */}
+          <div className="flex items-center gap-1.5 mb-2">
+            <Sparkles className="h-4 w-4 text-white/80" aria-hidden="true" />
+            <span className="text-xs font-medium text-white/80">Make an impact today</span>
+          </div>
+          <p className="text-sm font-bold text-white mb-3 leading-snug">Start your own campaign</p>
+          <button
+            id="sidebar-new-campaign-btn"
+            type="button"
+            onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+            className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white text-blue-600 text-sm font-semibold hover:bg-blue-50 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 shadow-sm"
+            aria-label="Create new campaign"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New Campaign
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}

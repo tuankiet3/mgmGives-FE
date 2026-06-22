@@ -54,7 +54,7 @@
         "noExplicitAny": "warn"
       },
       "style": {
-        "useImportType": "warn",
+        "useImportType": "error",
         "useConst": "error"
       },
       "complexity": {
