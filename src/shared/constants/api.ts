@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
     RESEND_ACTIVATION: 'auth/resend-activation',
     FORGOT_PASSWORD: 'auth/forgot-password',
     RESET_PASSWORD: 'auth/reset-password',
+    REFRESH: 'auth/refresh',
   },
   ADMIN_CATEGORIES: {
     BASE: 'admin/categories',
