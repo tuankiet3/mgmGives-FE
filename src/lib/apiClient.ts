@@ -5,11 +5,6 @@ import { ROUTES } from '@/shared/constants/routes';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
-interface FailedRequest {
-  resolve: (value: unknown) => void;
-  reject: (reason: unknown) => void;
-}
-
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_URL,
   headers: {
@@ -18,19 +13,7 @@ export const apiClient: AxiosInstance = axios.create({
   withCredentials: true,
 });
 
-let isRefreshing = false;
-let failedQueue: FailedRequest[] = [];
-
-const processQueue = (error: Error | null) => {
-  for (const prom of failedQueue) {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(null);
-    }
-  }
-  failedQueue = [];
-};
+let refreshPromise: Promise<void> | null = null;
 
 const handleLogoutRedirect = () => {
   queryClient.setQueryData(['authUser'], null);
@@ -41,7 +24,20 @@ const handleLogoutRedirect = () => {
 
 interface CustomAxiosRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
+  skipAuthRefresh?: boolean;
 }
+
+const getRefreshPromise = (): Promise<void> => {
+  if (!refreshPromise) {
+    refreshPromise = apiClient
+      .get(API_ENDPOINTS.AUTH.REFRESH)
+      .then(() => undefined)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+};
 
 //Handle global errors and token refresh
 apiClient.interceptors.response.use(
@@ -53,44 +49,26 @@ apiClient.interceptors.response.use(
     if (
       (error.response?.status === 401 || error.response?.status === 403) &&
       originalRequest &&
-      !originalRequest._retry
+      !originalRequest._retry &&
+      !originalRequest.skipAuthRefresh
     ) {
-      // If the error comes from the refresh endpoint itself, we must not retry
-      if (originalRequest.url?.includes(API_ENDPOINTS.AUTH.REFRESH)) {
-        isRefreshing = false;
-        handleLogoutRedirect();
+      // Errors from the auth endpoints themselves must never trigger a refresh
+      if (
+        originalRequest.url?.includes(API_ENDPOINTS.AUTH.REFRESH) ||
+        originalRequest.url?.includes(API_ENDPOINTS.AUTH.LOGIN)
+      ) {
         return Promise.reject(error.response?.data ?? error);
       }
 
       originalRequest._retry = true;
 
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then(() => {
-            return apiClient(originalRequest);
-          })
-          .catch((err) => {
-            return Promise.reject(err);
-          });
-      }
-
-      isRefreshing = true;
-
       try {
-        await apiClient.get(API_ENDPOINTS.AUTH.REFRESH);
-        processQueue(null);
+        await getRefreshPromise();
         return apiClient(originalRequest);
       } catch (refreshError) {
-        const errorData =
-          refreshError instanceof Error ? refreshError : new Error('Refresh failed');
-        processQueue(errorData);
         handleLogoutRedirect();
         const axiosError = refreshError as { response?: { data?: unknown } };
         return Promise.reject(axiosError.response?.data ?? refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 
