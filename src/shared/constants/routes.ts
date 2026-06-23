@@ -1,5 +1,6 @@
 export const ROUTES = {
-  DEFAULT: '/dashboard',
+  // Auth routes
+  DEFAULT: '/',
   LOGIN: '/login',
   REGISTER: '/register',
   FORGOT_PASSWORD: '/forgot-password',
@@ -24,4 +25,4 @@ export const ROUTES = {
   ADMIN_CAMPAIGNS: '/admin/campaigns',
   ADMIN_REPORTS: '/admin/reports',
   ADMIN_PROFILE: '/admin/profile',
-};
+} as const;

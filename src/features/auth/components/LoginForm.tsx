@@ -5,11 +5,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+import { ROUTES } from '@/shared/constants/routes';
 import { type LoginInput, loginSchema } from '@/shared/utils/validate';
+import { useAuthUser } from '../hooks';
 import { useLoginMutation } from '../hooks/useLoginMutation';
 
 export function LoginForm() {
   const navigate = useNavigate();
+  const { refetch: refetchUser } = useAuthUser();
   const loginMutation = useLoginMutation();
 
   const {
@@ -25,7 +28,8 @@ export function LoginForm() {
   const onSubmit = async (formData: LoginInput) => {
     const result = await loginMutation.mutateAsync(formData).catch(() => null);
     if (result !== null) {
-      navigate('/');
+      const { data: user } = await refetchUser();
+      navigate(user?.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DEFAULT);
     }
   };
 

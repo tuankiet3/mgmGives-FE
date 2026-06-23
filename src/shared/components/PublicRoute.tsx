@@ -3,6 +3,8 @@ import { useAuthUser } from '@/features/auth/hooks';
 import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
 
+// PublicRoute: accessible by anyone, regardless of auth state.
+// Use this for pages like email verification that must work when logged in or not.
 const PublicRoute = () => {
   const { data: user, isLoading } = useAuthUser();
 

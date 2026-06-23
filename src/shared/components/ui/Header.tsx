@@ -1,6 +1,8 @@
 import { Bell, HelpCircle, LogOut, Search, Settings, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
+import { ROUTES } from '@/shared/constants/routes';
 import { Input } from './Input';
 
 interface HeaderProps {
@@ -105,50 +107,49 @@ export default function Header({ isAdmin = false }: HeaderProps) {
                   <>
                     {isAdmin ? (
                       <>
-                        <button
-                          type="button"
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center cursor-pointer"
-                        >
-                          Admin profile
-                        </button>
-                        <button
-                          type="button"
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <Settings className="h-4 w-4 text-gray-400" />
-                          Edit profile
-                        </button>
-                        <button
-                          type="button"
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <HelpCircle className="h-4 w-4 text-gray-400" />
-                          Help & Support
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
+                        <Link
+                          to={ROUTES.ADMIN_PROFILE}
+                          onClick={() => setIsDropdownOpen(false)}
                           className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                         >
                           <User className="h-4 w-4 text-gray-400" />
                           Profile
-                        </button>
-                        <button
-                          type="button"
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <Settings className="h-4 w-4 text-gray-400" />
-                          Settings
-                        </button>
-                        <button
-                          type="button"
+                        </Link>
+                        <Link
+                          to={ROUTES.HELP_SUPPORT}
+                          onClick={() => setIsDropdownOpen(false)}
                           className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                         >
                           <HelpCircle className="h-4 w-4 text-gray-400" />
                           Help & Support
-                        </button>
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          to={ROUTES.PROFILE}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <User className="h-4 w-4 text-gray-400" />
+                          Profile
+                        </Link>
+                        <Link
+                          to={ROUTES.SETTINGS}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <Settings className="h-4 w-4 text-gray-400" />
+                          Settings
+                        </Link>
+                        <Link
+                          to={ROUTES.HELP_SUPPORT}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <HelpCircle className="h-4 w-4 text-gray-400" />
+                          Help & Support
+                        </Link>
                       </>
                     )}
                     <div className="border-t border-gray-100 my-1"></div>

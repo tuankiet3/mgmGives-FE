@@ -5,7 +5,6 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 
-// These routes are wrapped in PublicRoute (redirect to / if already logged in)
 export const authRoutes: RouteObject[] = [
   {
     path: ROUTES.LOGIN,

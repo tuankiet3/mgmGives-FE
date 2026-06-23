@@ -5,6 +5,7 @@ import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
 import { ProfilePage } from '@/features/profile';
+import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
 import { ROUTES } from '@/shared/constants/routes';
@@ -18,19 +19,18 @@ import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
 
 export const router = createBrowserRouter([
-  // Unguarded: accessible by anyone (logged-in or not)
-  {
-    path: ROUTES.VERIFY_EMAIL,
-    element: <VerifyEmailPage />,
-  },
-  {
-    path: ROUTES.VERIFY_EMAIL_SENT,
-    element: <VerifyEmailSentPage />,
-  },
-
-  // Public routes (accessible only when NOT authenticated)
+  // Public routes: accessible by anyone
   {
     element: <PublicRoute />,
+    children: [
+      { path: ROUTES.VERIFY_EMAIL, element: <VerifyEmailPage /> },
+      { path: ROUTES.VERIFY_EMAIL_SENT, element: <VerifyEmailSentPage /> },
+    ],
+  },
+
+  // Guest routes: redirect authenticated users to their home page
+  {
+    element: <GuestRoute />,
     children: authRoutes,
   },
   {
@@ -39,6 +39,8 @@ export const router = createBrowserRouter([
   },
 
   // Protected routes — wrapped in AppLayout (Sidebar + Header)
+
+  // Protected routes: require authentication
   {
     element: <ProtectedRoute />,
     children: [
@@ -87,9 +89,11 @@ export const router = createBrowserRouter([
     ],
   },
 
+  // Admin-only routes: require authentication + ADMIN role
+
   // Admin routes — wrapped in AdminAppLayout (AdminSidebar + Header)
   {
-    element: <ProtectedRoute />,
+    element: <ProtectedRoute adminOnly />,
     children: adminRoutes,
   },
 ]);
