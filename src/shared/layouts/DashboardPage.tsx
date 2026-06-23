@@ -1,6 +1,14 @@
 import { LayoutDashboard } from 'lucide-react';
+import { useAuthUser } from '@/features/auth/hooks';
+import { TempDashboard } from '@/features/auth/pages';
 
 export default function DashboardPage() {
+  const { data: user } = useAuthUser();
+
+  if (user?.status === 'INACTIVE') {
+    return <TempDashboard />;
+  }
+
   return (
     <div>
       <div className="mb-6">

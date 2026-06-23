@@ -1,9 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
 import { ROUTES } from '@/shared/constants/routes';
 
 const ProtectedRoute = () => {
   const { data: user, isLoading } = useAuthUser();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -22,7 +23,11 @@ const ProtectedRoute = () => {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
-  // INACTIVE users are allowed in — dashboard shows activation banner
+  // INACTIVE users can only access the default dashboard page
+  if (user.status === 'INACTIVE' && location.pathname !== ROUTES.DASHBOARD) {
+    return <Navigate to={ROUTES.DASHBOARD} replace />;
+  }
+
   return <Outlet />;
 };
 

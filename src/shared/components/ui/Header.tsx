@@ -37,30 +37,38 @@ export default function Header({ isAdmin = false }: HeaderProps) {
     return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
   };
 
+  const isInactive = user?.status === 'INACTIVE';
+
   return (
     <header className="h-16 flex items-center justify-between px-8 border-b bg-white shrink-0 z-30">
       {/* Left Search Bar */}
-      <div className="max-w-md w-full relative">
-        <Input
-          type="text"
-          placeholder={
-            isAdmin ? 'Search users, campaigns, donations...' : 'Search campaigns, announcements...'
-          }
-          startAdornment={<Search className="h-4 w-4 text-gray-400" />}
-          className="w-full bg-gray-50 border-gray-200 rounded-full h-10"
-        />
-      </div>
+      {!isInactive && (
+        <div className="max-w-md w-full relative">
+          <Input
+            type="text"
+            placeholder={
+              isAdmin
+                ? 'Search users, campaigns, donations...'
+                : 'Search campaigns, announcements...'
+            }
+            startAdornment={<Search className="h-4 w-4 text-gray-400" />}
+            className="w-full bg-gray-50 border-gray-200 rounded-full h-10"
+          />
+        </div>
+      )}
 
       {/* Right User Actions */}
-      <div className="flex items-center gap-6 ml-4">
+      <div className={`flex items-center gap-6 ${isInactive ? 'ml-auto' : 'ml-4'}`}>
         {/* Notification Bell */}
-        <button
-          type="button"
-          className="relative text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white"></span>
-        </button>
+        {!isInactive && (
+          <button
+            type="button"
+            className="relative text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+          >
+            <Bell className="h-5 w-5" />
+            <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white"></span>
+          </button>
+        )}
 
         {/* Profile Dropdown Trigger */}
         <div className="relative" ref={dropdownRef}>
@@ -93,56 +101,59 @@ export default function Header({ isAdmin = false }: HeaderProps) {
 
               {/* Navigation Options */}
               <div className="mt-1">
-                {isAdmin ? (
+                {!isInactive ? (
                   <>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center cursor-pointer"
-                    >
-                      Admin profile
-                    </button>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <Settings className="h-4 w-4 text-gray-400" />
-                      Edit profile
-                    </button>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <HelpCircle className="h-4 w-4 text-gray-400" />
-                      Help & Support
-                    </button>
+                    {isAdmin ? (
+                      <>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center cursor-pointer"
+                        >
+                          Admin profile
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <Settings className="h-4 w-4 text-gray-400" />
+                          Edit profile
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <HelpCircle className="h-4 w-4 text-gray-400" />
+                          Help & Support
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <User className="h-4 w-4 text-gray-400" />
+                          Profile
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <Settings className="h-4 w-4 text-gray-400" />
+                          Settings
+                        </button>
+                        <button
+                          type="button"
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <HelpCircle className="h-4 w-4 text-gray-400" />
+                          Help & Support
+                        </button>
+                      </>
+                    )}
+                    <div className="border-t border-gray-100 my-1"></div>
                   </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <User className="h-4 w-4 text-gray-400" />
-                      Profile
-                    </button>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <Settings className="h-4 w-4 text-gray-400" />
-                      Settings
-                    </button>
-                    <button
-                      type="button"
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <HelpCircle className="h-4 w-4 text-gray-400" />
-                      Help & Support
-                    </button>
-                  </>
-                )}
-
-                <div className="border-t border-gray-100 my-1"></div>
+                ) : null}
 
                 <button
                   type="button"
