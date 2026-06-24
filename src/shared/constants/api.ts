@@ -9,6 +9,8 @@ export const API_ENDPOINTS = {
     FORGOT_PASSWORD: 'auth/forgot-password',
     RESET_PASSWORD: 'auth/reset-password',
     REFRESH: 'auth/refresh',
+    UPDATE_PROFILE: 'auth/profile',
+    CHANGE_PASSWORD: 'auth/change-password',
   },
   ADMIN_CATEGORIES: {
     BASE: 'admin/categories',

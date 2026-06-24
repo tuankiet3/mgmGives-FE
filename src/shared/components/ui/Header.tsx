@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
 import { ROUTES } from '@/shared/constants/routes';
+import { getAvatarUrl } from '@/shared/utils/media';
 import { Input } from './Input';
 
 interface HeaderProps {
@@ -79,9 +80,17 @@ export default function Header({ isAdmin = false }: HeaderProps) {
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
             className="flex items-center gap-3 hover:opacity-90 transition-opacity focus:outline-none cursor-pointer"
           >
-            <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold text-sm">
-              {getInitials(user?.fullName)}
-            </div>
+            {user?.avatarUrl ? (
+              <img
+                src={getAvatarUrl(user.avatarUrl) || undefined}
+                alt={user.fullName ?? 'User avatar'}
+                className="h-9 w-9 rounded-full object-cover"
+              />
+            ) : (
+              <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold text-sm">
+                {getInitials(user?.fullName)}
+              </div>
+            )}
             <div className="hidden md:block text-left">
               <div className="text-sm font-semibold text-gray-900 leading-none">
                 {user?.fullName}

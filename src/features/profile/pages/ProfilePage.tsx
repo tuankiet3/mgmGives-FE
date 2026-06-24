@@ -1,7 +1,6 @@
-import { Save } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
-import { Button } from '@/shared/components/ui/Button';
 import { ROLES } from '@/shared/constants/role';
+import { getAvatarUrl } from '@/shared/utils/media';
 import {
   PasswordSecuritySection,
   PersonalInfoSection,
@@ -20,15 +19,20 @@ export default function ProfilePage({ isAdminRoute = false }: ProfilePageProps) 
   const {
     user,
     isLoading,
+    isSavingInfo,
+    isSavingPassword,
+    isUploadingAvatar,
+    isInfoModified,
+    isPasswordModified,
     isError,
     refetch,
-    form,
-    avatarPreview,
+    infoForm,
+    passwordForm,
     handleFileSelect,
-    handleAvatarRemove,
-    handleCancel,
-    handleSave,
-    updateField,
+    handleCancelInfo,
+    handleCancelPassword,
+    handleSaveInfo,
+    handleSavePassword,
   } = useProfileForm();
 
   // Loading state
@@ -55,7 +59,7 @@ export default function ProfilePage({ isAdminRoute = false }: ProfilePageProps) 
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl mx-auto pb-12">
       {/* Page header */}
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-foreground tracking-tight">Profile</h1>
@@ -70,47 +74,31 @@ export default function ProfilePage({ isAdminRoute = false }: ProfilePageProps) 
           fullName={user?.fullName}
           email={user?.email}
           role={user?.role}
-          previewUrl={avatarPreview}
+          avatarUrl={getAvatarUrl(user?.avatarUrl)}
+          isUploading={isUploadingAvatar}
           onFileSelect={handleFileSelect}
-          onRemove={handleAvatarRemove}
         />
         <PersonalInfoSection
-          fullName={form.fullName}
-          email={form.email}
-          phone={form.phone}
-          onFullNameChange={(v) => updateField('fullName', v)}
-          onEmailChange={(v) => updateField('email', v)}
-          onPhoneChange={(v) => updateField('phone', v)}
+          register={infoForm.register}
+          errors={infoForm.formState.errors}
+          email={user?.email ?? ''}
+          onSave={handleSaveInfo}
+          onCancel={handleCancelInfo}
+          isSaving={isSavingInfo}
+          isModified={isInfoModified}
         />
       </div>
 
       {/* Password & Security */}
       <div className="mb-6">
         <PasswordSecuritySection
-          currentPassword={form.currentPassword}
-          newPassword={form.newPassword}
-          confirmPassword={form.confirmPassword}
-          onCurrentPasswordChange={(v) => updateField('currentPassword', v)}
-          onNewPasswordChange={(v) => updateField('newPassword', v)}
-          onConfirmPasswordChange={(v) => updateField('confirmPassword', v)}
+          register={passwordForm.register}
+          errors={passwordForm.formState.errors}
+          onSave={handleSavePassword}
+          onCancel={handleCancelPassword}
+          isSaving={isSavingPassword}
+          isModified={isPasswordModified}
         />
-      </div>
-
-      {/* Footer actions */}
-      <div className="flex justify-end gap-3 pt-2 pb-8">
-        <Button
-          variant="outline"
-          size="lg"
-          onClick={handleCancel}
-          type="button"
-          className="cursor-pointer"
-        >
-          Cancel
-        </Button>
-        <Button size="lg" onClick={handleSave} type="button" className="cursor-pointer">
-          <Save className="h-4 w-4" />
-          Save changes
-        </Button>
       </div>
     </div>
   );

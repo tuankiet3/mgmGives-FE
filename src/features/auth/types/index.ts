@@ -25,6 +25,8 @@ export type AuthUser = {
   id: number;
   email: string;
   fullName: string;
+  phone?: string;
+  avatarUrl?: string | null;
   role: string;
   status: 'ACTIVE' | 'INACTIVE' | 'BANNED';
 };
@@ -43,4 +45,15 @@ export type ResetPasswordPayload = {
   token: string;
   newPassword: string;
   confirmNewPassword: string;
+};
+
+export type UpdateProfilePayload = {
+  fullName: string;
+  phone: string;
+};
+
+export type ChangePasswordPayload = {
+  currentPassword?: string;
+  newPassword?: string;
+  confirmPassword?: string;
 };

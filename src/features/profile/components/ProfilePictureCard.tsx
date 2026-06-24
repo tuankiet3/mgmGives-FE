@@ -1,5 +1,6 @@
-import { Shield, Trash2, Upload } from 'lucide-react';
+import { Loader2, Shield, Upload } from 'lucide-react';
 import { useRef } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
 
 interface ProfilePictureCardProps {
@@ -7,9 +8,8 @@ interface ProfilePictureCardProps {
   email?: string;
   role?: string;
   avatarUrl?: string | null;
-  previewUrl?: string | null;
+  isUploading?: boolean;
   onFileSelect: (file: File) => void;
-  onRemove: () => void;
 }
 
 function getInitials(name?: string): string {
@@ -22,23 +22,22 @@ function getInitials(name?: string): string {
   return (first.charAt(0) + (last?.charAt(0) ?? '')).toUpperCase();
 }
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
-const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 
 export default function ProfilePictureCard({
   fullName,
   email,
   role,
   avatarUrl,
-  previewUrl,
+  isUploading = false,
   onFileSelect,
-  onRemove,
 }: ProfilePictureCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initials = getInitials(fullName);
 
-  // Use preview first, then avatar from API
-  const displayUrl = previewUrl ?? avatarUrl;
+  const displayUrl = avatarUrl;
+  const isLoading = isUploading;
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
@@ -49,9 +48,11 @@ export default function ProfilePictureCard({
     if (!file) return;
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
+      toast.error('Only PNG, JPG, JPEG, and WEBP files are allowed.');
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
+      toast.error('File size must be less than 5MB.');
       return;
     }
 
@@ -68,54 +69,64 @@ export default function ProfilePictureCard({
       {/* Section title */}
       <div className="w-full mb-6">
         <h2 className="text-base font-semibold text-foreground">Profile picture</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">PNG or JPG, max 2MB.</p>
+        <p className="text-sm text-muted-foreground mt-0.5">PNG, JPG or WEBP, max 5MB.</p>
       </div>
 
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".png,.jpg,.jpeg"
+        accept=".png,.jpg,.jpeg,.webp"
         className="hidden"
         onChange={handleFileChange}
+        disabled={isLoading}
       />
 
       {/* Avatar */}
-      <div className="mb-4">
+      <div className="mb-4 relative">
         {displayUrl ? (
           <img
             src={displayUrl}
             alt={fullName ?? 'User avatar'}
-            className="h-28 w-28 rounded-full object-cover ring-4 ring-primary/10"
+            className={`h-28 w-28 rounded-full object-cover ring-4 ring-primary/10 transition-opacity ${
+              isLoading ? 'opacity-40' : 'opacity-100'
+            }`}
           />
         ) : (
           <div className="h-28 w-28 rounded-full bg-linear-to-br from-blue-400 to-blue-600 flex items-center justify-center ring-4 ring-primary/10">
             <span className="text-3xl font-bold text-white select-none">{initials}</span>
           </div>
         )}
+
+        {/* Loading Overlay */}
+        {isLoading && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/5 rounded-full">
+            <Loader2 className="h-8 w-8 text-primary animate-spin" />
+          </div>
+        )}
       </div>
 
-      {/* Upload / Remove */}
+      {/* Upload button */}
       <Button
         variant="outline"
         size="default"
         className="w-full max-w-[200px] mb-2 cursor-pointer"
         type="button"
         onClick={handleUploadClick}
+        disabled={isLoading}
       >
-        <Upload className="h-4 w-4" />
-        Upload new photo
+        {isUploading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Uploading...
+          </>
+        ) : (
+          <>
+            <Upload className="h-4 w-4" />
+            Upload new photo
+          </>
+        )}
       </Button>
-      {displayUrl && (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-destructive hover:text-destructive/80 transition-colors cursor-pointer"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          Remove
-        </button>
-      )}
 
       {/* Divider */}
       <div className="w-full border-t border-border my-5" />

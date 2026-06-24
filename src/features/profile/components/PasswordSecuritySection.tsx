@@ -1,24 +1,27 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Save } from 'lucide-react';
 import { useState } from 'react';
+import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+import type { ChangePasswordInput } from '@/shared/utils/validate';
 
 interface PasswordSecuritySectionProps {
-  currentPassword: string;
-  newPassword: string;
-  confirmPassword: string;
-  onCurrentPasswordChange: (value: string) => void;
-  onNewPasswordChange: (value: string) => void;
-  onConfirmPasswordChange: (value: string) => void;
+  register: UseFormRegister<ChangePasswordInput>;
+  errors: FieldErrors<ChangePasswordInput>;
+  onSave: () => void;
+  onCancel: () => void;
+  isSaving: boolean;
+  isModified: boolean;
 }
 
 export default function PasswordSecuritySection({
-  currentPassword,
-  newPassword,
-  confirmPassword,
-  onCurrentPasswordChange,
-  onNewPasswordChange,
-  onConfirmPasswordChange,
+  register,
+  errors,
+  onSave,
+  onCancel,
+  isSaving,
+  isModified,
 }: PasswordSecuritySectionProps) {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -36,7 +39,7 @@ export default function PasswordSecuritySection({
   );
 
   return (
-    <div className="rounded-xl border border-border bg-card p-6">
+    <form onSubmit={onSave} className="rounded-xl border border-border bg-card p-6">
       {/* Section header */}
       <div className="mb-6">
         <h2 className="text-base font-semibold text-foreground">Password & security</h2>
@@ -45,43 +48,87 @@ export default function PasswordSecuritySection({
       {/* Password fields */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <Label htmlFor="profile-current-password">Current password</Label>
+          <Label htmlFor="profile-current-password" required>
+            Current password
+          </Label>
           <Input
             id="profile-current-password"
             type={showCurrent ? 'text' : 'password'}
-            value={currentPassword}
-            onChange={(e) => onCurrentPasswordChange(e.target.value)}
             placeholder="••••••••"
+            error={!!errors.currentPassword}
             endAdornment={
               <EyeToggle show={showCurrent} onToggle={() => setShowCurrent(!showCurrent)} />
             }
+            {...register('currentPassword')}
           />
+          {errors.currentPassword && (
+            <p className="text-xs text-red-500 font-medium mt-1">
+              {errors.currentPassword.message}
+            </p>
+          )}
         </div>
         <div>
-          <Label htmlFor="profile-new-password">New password</Label>
+          <Label htmlFor="profile-new-password" required>
+            New password
+          </Label>
           <Input
             id="profile-new-password"
             type={showNew ? 'text' : 'password'}
-            value={newPassword}
-            onChange={(e) => onNewPasswordChange(e.target.value)}
             placeholder="••••••••"
+            error={!!errors.newPassword}
             endAdornment={<EyeToggle show={showNew} onToggle={() => setShowNew(!showNew)} />}
+            {...register('newPassword')}
           />
+          {errors.newPassword && (
+            <p className="text-xs text-red-500 font-medium mt-1 whitespace-pre-line">
+              {errors.newPassword.message}
+            </p>
+          )}
         </div>
         <div>
-          <Label htmlFor="profile-confirm-password">Confirm</Label>
+          <Label htmlFor="profile-confirm-password" required>
+            Confirm
+          </Label>
           <Input
             id="profile-confirm-password"
             type={showConfirm ? 'text' : 'password'}
-            value={confirmPassword}
-            onChange={(e) => onConfirmPasswordChange(e.target.value)}
             placeholder="••••••••"
+            error={!!errors.confirmPassword}
             endAdornment={
               <EyeToggle show={showConfirm} onToggle={() => setShowConfirm(!showConfirm)} />
             }
+            {...register('confirmPassword')}
           />
+          {errors.confirmPassword && (
+            <p className="text-xs text-red-500 font-medium mt-1">
+              {errors.confirmPassword.message}
+            </p>
+          )}
         </div>
       </div>
-    </div>
+
+      {/* Section Actions */}
+      <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-border">
+        <Button
+          variant="outline"
+          size="default"
+          onClick={onCancel}
+          type="button"
+          disabled={isSaving || !isModified}
+          className="cursor-pointer"
+        >
+          Cancel
+        </Button>
+        <Button
+          size="default"
+          type="submit"
+          disabled={isSaving || !isModified}
+          className="cursor-pointer"
+        >
+          <Save className="h-4 w-4" />
+          {isSaving ? 'Updating...' : 'Update password'}
+        </Button>
+      </div>
+    </form>
   );
 }
