@@ -4,6 +4,7 @@ import { RegisterPage } from '@/features/auth';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
+import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
 import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
@@ -63,6 +64,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.MY_CAMPAIGNS,
             element: <MyCampaignsPage />,
+          },
+          {
+            path: ROUTES.FOLLOWED_CAMPAIGNS,
+            element: <FollowedCampaignsPage />,
           },
           {
             path: ROUTES.ANNOUNCEMENTS,

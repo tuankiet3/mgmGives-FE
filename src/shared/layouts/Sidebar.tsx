@@ -1,4 +1,4 @@
-import { Compass, LayoutDashboard, Megaphone, Plus, Sparkles, Star } from 'lucide-react';
+import { Compass, Heart, LayoutDashboard, Megaphone, Plus, Sparkles, Star } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Logo } from '@/shared/components/ui/Logo';
 import { ROUTES } from '@/shared/constants/routes';
@@ -8,6 +8,7 @@ const navItems = [
   { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard },
   { label: 'Browse Campaigns', to: ROUTES.CAMPAIGNS, icon: Compass },
   { label: 'My Campaigns', to: ROUTES.MY_CAMPAIGNS, icon: Star },
+  { label: 'Followed Campaigns', to: ROUTES.FOLLOWED_CAMPAIGNS, icon: Heart },
   { label: 'Announcements', to: ROUTES.ANNOUNCEMENTS, icon: Megaphone },
 ];
 
