@@ -1,6 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { adminRoutes } from '@/features/admin/router';
-import { RegisterPage } from '@/features/auth';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
@@ -37,12 +36,7 @@ export const router = createBrowserRouter([
     element: <GuestRoute />,
     children: authRoutes,
   },
-  {
-    path: '/register',
-    element: <RegisterPage />,
-  },
 
-  // Protected routes — wrapped in AppLayout (Sidebar + Header)
   // Protected routes: require authentication
   {
     element: <ProtectedRoute />,
