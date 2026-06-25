@@ -1,0 +1,274 @@
+import { AlertTriangle, Calendar, DollarSign, Edit3, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { useAuthUser } from '@/features/auth/hooks';
+import { Badge } from '@/shared/components/ui/Badge';
+import { Button } from '@/shared/components/ui/Button';
+import { CampaignModal } from '../components/CampaignModal';
+import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
+import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
+
+const STATUS_CONFIG: Record<
+  CampaignStatus,
+  {
+    label: string;
+    variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning';
+  }
+> = {
+  DRAFT: { label: 'Draft', variant: 'secondary' },
+  PENDING: { label: 'Pending Review', variant: 'warning' },
+  APPROVED: { label: 'Approved', variant: 'success' },
+  IN_PROGRESS: { label: 'Active', variant: 'default' },
+  REJECTED: { label: 'Rejected', variant: 'destructive' },
+  COMPLETED: { label: 'Completed', variant: 'success' },
+};
+
+const PRIORITY_CONFIG: Record<
+  CampaignPriority,
+  {
+    label: string;
+    variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning';
+  }
+> = {
+  LOW: { label: 'Low', variant: 'secondary' },
+  NORMAL: { label: 'Normal', variant: 'outline' },
+  HIGH: { label: 'High', variant: 'warning' },
+  URGENT: { label: 'Urgent', variant: 'destructive' },
+};
+
+export default function MyCampaignsPage() {
+  const { data: user } = useAuthUser();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<CampaignResponse | null>(null);
+
+  const {
+    data: pageData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useCampaignsQuery({ userId: user?.id }, { enabled: !!user?.id });
+  const deleteCampaignMutation = useDeleteCampaignMutation();
+
+  const campaigns = pageData?.content || [];
+
+  const handleOpenCreateModal = () => {
+    setEditingCampaign(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (campaign: CampaignResponse) => {
+    setEditingCampaign(campaign);
+    setIsModalOpen(true);
+  };
+
+  const handleDeleteDraft = (id: number) => {
+    if (window.confirm('Are you sure you want to delete this draft campaign?')) {
+      deleteCampaignMutation.mutate(id, {
+        onSuccess: () => {
+          toast.success('Draft campaign deleted successfully!');
+          refetch();
+        },
+        onError: (err) => {
+          toast.error(err.message || 'Failed to delete draft campaign');
+        },
+      });
+    }
+  };
+
+  const formatCurrency = (value?: number | null) => {
+    if (value === undefined || value === null) return 'Not set';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+  };
+
+  const formatDate = (dateStr?: string | null) => {
+    if (!dateStr) return 'Not set';
+    return new Date(dateStr).toLocaleDateString('vi-VN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Area */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">My Campaigns</h1>
+          <p className="text-sm text-gray-500 mt-1">
+            Manage your campaign ideas, view draft states, and submit proposals for review.
+          </p>
+        </div>
+        <Button
+          onClick={handleOpenCreateModal}
+          className="flex items-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="h-4.5 w-4.5" />
+          Create Campaign Idea
+        </Button>
+      </div>
+
+      {/* Campaign Listing */}
+      {isLoading ? (
+        <div className="flex items-center justify-center h-64">
+          <p className="text-gray-400">Loading your campaigns...</p>
+        </div>
+      ) : isError ? (
+        <div className="flex flex-col items-center justify-center h-80 bg-red-50/50 border border-red-100 rounded-2xl p-8 text-center space-y-4">
+          <AlertTriangle className="h-12 w-12 text-red-500" />
+          <h2 className="text-lg font-semibold text-red-900">Failed to load campaigns</h2>
+          <p className="text-sm text-red-600 max-w-sm leading-relaxed">
+            {error?.message || 'Something went wrong while fetching your campaigns.'}
+          </p>
+          <Button onClick={() => refetch()} variant="outline" className="cursor-pointer">
+            Retry
+          </Button>
+        </div>
+      ) : campaigns.length === 0 ? (
+        <div className="flex flex-col items-center justify-center h-80 bg-white border border-dashed border-gray-200 rounded-2xl p-8 text-center">
+          <CompassIcon className="h-12 w-12 text-gray-400 mb-4" />
+          <h2 className="text-lg font-semibold text-gray-900">No campaigns found</h2>
+          <p className="text-sm text-gray-500 max-w-sm mt-1 mb-6">
+            You haven't submitted any campaign ideas yet. Propose a cause you care about to start
+            making a real impact.
+          </p>
+          <Button onClick={handleOpenCreateModal}>Propose a Campaign</Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {campaigns.map((c) => {
+            const cfg = STATUS_CONFIG[c.status];
+            return (
+              <div
+                key={c.id}
+                className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col h-full"
+              >
+                {/* Header Info */}
+                <div className="p-5 flex-1 space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <h3 className="font-bold text-gray-900 text-base leading-snug line-clamp-2">
+                      {c.title}
+                    </h3>
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <Badge variant={cfg.variant}>{cfg.label}</Badge>
+                      <Badge variant={PRIORITY_CONFIG[c.priority].variant}>
+                        {PRIORITY_CONFIG[c.priority].label}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {c.description && (
+                    <p className="text-sm text-gray-500 line-clamp-3 leading-relaxed">
+                      {c.description}
+                    </p>
+                  )}
+
+                  {/* Details Grid */}
+                  <div className="space-y-2 pt-2 text-xs text-gray-600 border-t border-gray-50">
+                    <div className="flex items-center gap-1.5">
+                      <DollarSign className="h-4 w-4 text-gray-400 shrink-0" />
+                      <span>{formatCurrency(c.target)}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Calendar className="h-4 w-4 text-gray-400 shrink-0" />
+                      <span>
+                        {formatDate(c.startDate)} - {formatDate(c.endDate)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Categories Row */}
+                  {c.categories && c.categories.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {c.categories.map((cat) => (
+                        <span
+                          key={cat.id}
+                          className="bg-gray-100 text-gray-700 text-[10px] font-medium px-2 py-0.5 rounded"
+                        >
+                          {cat.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Rejection Alert Banner */}
+                  {c.status === 'REJECTED' && c.rejectionReason && (
+                    <div className="flex items-start gap-2 bg-red-50/50 border border-red-100 rounded-xl p-3 text-xs text-red-700 mt-2">
+                      <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold">Rejection Feedback:</p>
+                        <p className="leading-relaxed italic">"{c.rejectionReason}"</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Footer Controls (Only edit/delete drafts or rejected ideas) */}
+                <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
+                  <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
+                  <div className="flex items-center gap-2">
+                    {/* Delete button (DRAFT status only) */}
+                    {c.status === 'DRAFT' && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteDraft(c.id)}
+                        disabled={deleteCampaignMutation.isPending}
+                        className="p-2 text-gray-400 hover:text-red-600 transition-colors rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                        title="Delete Draft"
+                      >
+                        <Trash2 className="h-4.5 w-4.5" />
+                      </button>
+                    )}
+
+                    {/* Edit button (DRAFT or REJECTED only) */}
+                    {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenEditModal(c)}
+                        className="flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        Edit / Submit
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Campaign Creation / Editing Modal */}
+      <CampaignModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        campaign={editingCampaign}
+        onSuccess={refetch}
+      />
+    </div>
+  );
+}
+
+function CompassIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <title>Compass</title>
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  );
+}

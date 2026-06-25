@@ -19,4 +19,7 @@ export const API_ENDPOINTS = {
     LIST: 'categories',
     SUGGEST: 'categories/suggestions',
   },
+  CAMPAIGN: {
+    BASE: 'campaigns',
+  },
 };

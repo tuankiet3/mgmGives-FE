@@ -3,6 +3,7 @@ import { adminRoutes } from '@/features/admin/router';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
+import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
 import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
 import { ProfilePage } from '@/features/profile';
@@ -17,7 +18,6 @@ import CampaignDetailPage from '@/shared/layouts/CampaignDetailPage';
 import CampaignDonationPage from '@/shared/layouts/CampaignDonationPage';
 import DashboardPage from '@/shared/layouts/DashboardPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
-import MyCampaignsPage from '@/shared/layouts/MyCampaignsPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
 

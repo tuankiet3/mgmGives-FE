@@ -1,10 +1,10 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
+import type { ApiResponse } from '@/shared/types';
 import type {
   AdminCategoryResponse,
   AdminCreateCategoryRequest,
   AdminUpdateCategoryRequest,
-  ApiResponse,
   PageResponse,
 } from '../types';
 

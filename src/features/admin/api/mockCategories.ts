@@ -1,8 +1,8 @@
+import type { ApiResponse } from '@/shared/types';
 import type {
   AdminCategoryResponse,
   AdminCreateCategoryRequest,
   AdminUpdateCategoryRequest,
-  ApiResponse,
   PageResponse,
 } from '../../admin/types';
 

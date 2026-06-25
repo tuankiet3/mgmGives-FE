@@ -19,15 +19,6 @@ export interface AdminUpdateCategoryRequest {
   status: CategoryStatus;
 }
 
-export interface ApiResponse<T> {
-  success: boolean;
-  code?: number;
-  message?: string;
-  result: T;
-  timestamp?: string;
-  path?: string;
-}
-
 export interface PageResponse<T> {
   content: T[];
   page: number;

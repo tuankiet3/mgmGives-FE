@@ -1,17 +1,4 @@
 /**
- * Generic API response wrapper matching the backend ApiResponse<T> shape.
- * All backend endpoints return this envelope.
- */
-export interface ApiResponse<T> {
-  success: boolean;
-  code?: number;
-  message?: string;
-  result: T;
-  timestamp?: string;
-  path?: string;
-}
-
-/**
  * Represents a single category returned from the public-facing API.
  *
  * Important: Does NOT include `status` — that is internal backend workflow data

@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
-import type { ApiResponse, Category, SuggestCategoryRequest } from '../types';
+import type { ApiResponse } from '@/shared/types';
+import type { Category, SuggestCategoryRequest } from '../types';
 
 /**
  * Fetches all categories with APPROVED status, sorted alphabetically by name.
