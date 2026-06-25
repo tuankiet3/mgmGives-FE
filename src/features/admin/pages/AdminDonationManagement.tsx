@@ -28,10 +28,7 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     label: 'Confirmed',
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
-  REJECTED: {
-    label: 'Rejected',
-    className: 'bg-red-100 text-red-800 hover:bg-red-100 font-semibold border-0',
-  },
+
   FAILED: {
     label: 'Failed',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
@@ -151,7 +148,6 @@ export default function AdminDonationManagement() {
           <option value="">All Statuses</option>
           <option value="PENDING">Pending</option>
           <option value="CONFIRMED">Confirmed</option>
-          <option value="REJECTED">Rejected</option>
           <option value="FAILED">Failed</option>
         </select>
 
@@ -281,14 +277,6 @@ export default function AdminDonationManagement() {
                           {donation.status === 'CONFIRMED' && donation.confirmedByName && (
                             <span className="text-[10px] text-gray-400">
                               By: {donation.confirmedByName}
-                            </span>
-                          )}
-                          {donation.status === 'REJECTED' && donation.rejectReason && (
-                            <span
-                              className="text-[10px] text-red-600 max-w-[120px] truncate"
-                              title={donation.rejectReason}
-                            >
-                              Reason: {donation.rejectReason}
                             </span>
                           )}
                         </div>

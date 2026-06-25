@@ -1,7 +1,7 @@
 import apiClient from '@/lib/apiClient';
 
 export type DonationType = 'MONEY' | 'GOODS';
-export type DonationStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED' | 'FAILED';
+export type DonationStatus = 'PENDING' | 'CONFIRMED' | 'FAILED';
 
 export interface DonationPayload {
   campaignId: number;
@@ -149,6 +149,15 @@ export async function simulateVNPayCallback(
 ): Promise<StandardApiResponse<DonationResponseData>> {
   const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
     `/donations/vnpay/callback/${donationId}`,
+  );
+  return response.data;
+}
+
+export async function cancelVNPayDonation(
+  donationId: number,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
+    `/donations/vnpay/cancel/${donationId}`,
   );
   return response.data;
 }
