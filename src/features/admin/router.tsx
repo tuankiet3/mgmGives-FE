@@ -8,6 +8,7 @@ import {
   AdminUsersPage,
   CategoriesPage,
 } from './pages';
+import AdminDonationManagement from './pages/AdminDonationManagement';
 
 export const adminRoutes: RouteObject[] = [
   {
@@ -25,6 +26,10 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'categories',
         element: <CategoriesPage />,
+      },
+      {
+        path: 'donations',
+        element: <AdminDonationManagement />,
       },
       {
         path: 'campaigns',

@@ -14,7 +14,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             type="checkbox"
             ref={ref}
             className={cn(
-              'peer h-4 w-4 appearance-none rounded border border-gray-300 bg-white checked:border-brand checked:bg-brand focus:outline-none focus:ring-2 focus:ring-brand/20 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 transition-all',
+              'peer h-4 w-4 appearance-none rounded border border-gray-300 bg-white checked:border-primary checked:bg-primary hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 transition-all',
               className,
             )}
             {...props}

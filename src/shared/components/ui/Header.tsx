@@ -1,4 +1,4 @@
-import { Bell, HelpCircle, LogOut, Search, Settings, User } from 'lucide-react';
+import { Bell, Gift, HelpCircle, LogOut, Search, Settings, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
@@ -135,6 +135,14 @@ export default function Header({ isAdmin = false }: HeaderProps) {
                       </>
                     ) : (
                       <>
+                        <Link
+                          to={ROUTES.MY_DONATIONS}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <Gift className="h-4 w-4 text-gray-400" />
+                          My Donations
+                        </Link>
                         <Link
                           to={ROUTES.PROFILE}
                           onClick={() => setIsDropdownOpen(false)}

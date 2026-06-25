@@ -5,6 +5,7 @@ import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
 import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
+import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
 import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
@@ -13,6 +14,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
 import BrowseCampaignsPage from '@/shared/layouts/BrowseCampaignsPage';
+import CampaignDetailPage from '@/shared/layouts/CampaignDetailPage';
 import DashboardPage from '@/shared/layouts/DashboardPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
 import MyCampaignsPage from '@/shared/layouts/MyCampaignsPage';
@@ -40,8 +42,6 @@ export const router = createBrowserRouter([
   },
 
   // Protected routes — wrapped in AppLayout (Sidebar + Header)
-
-  // Protected routes: require authentication
   {
     element: <ProtectedRoute />,
     children: [
@@ -60,6 +60,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.CAMPAIGNS,
             element: <BrowseCampaignsPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGN_DETAIL,
+            element: <CampaignDetailPage />,
           },
           {
             path: ROUTES.MY_CAMPAIGNS,
@@ -89,14 +93,16 @@ export const router = createBrowserRouter([
             path: ROUTES.HELP_SUPPORT,
             element: <HelpSupportPage />,
           },
+          {
+            path: ROUTES.MY_DONATIONS,
+            element: <MyDonationsPage />,
+          },
         ],
       },
     ],
   },
 
   // Admin-only routes: require authentication + ADMIN role
-
-  // Admin routes — wrapped in AdminAppLayout (AdminSidebar + Header)
   {
     element: <ProtectedRoute adminOnly />,
     children: adminRoutes,

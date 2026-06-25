@@ -18,6 +18,8 @@ export const ROUTES = {
   PROFILE: '/profile',
   SETTINGS: '/settings',
   HELP_SUPPORT: '/help-support',
+  MY_DONATIONS: '/my-donations',
+  CAMPAIGN_DETAIL: '/campaigns/:id',
 
   // Admin routes
   ADMIN: '/admin',
