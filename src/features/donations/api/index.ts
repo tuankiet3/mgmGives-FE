@@ -10,6 +10,23 @@ export interface DonationPayload {
   goodsDescription?: string;
   anonymous: boolean;
   transactionId?: string;
+  message?: string;
+  goodsCategory?: string;
+  deliveryMethod?: string;
+}
+
+export interface VNPayPayload {
+  campaignId: number;
+  amount: number;
+  anonymous: boolean;
+  message?: string;
+}
+
+export interface VNPayResponseData {
+  donationId: number;
+  qrCodeUrl: string;
+  amount: number;
+  transactionId: string;
 }
 
 export interface DonationResponseData {
@@ -24,6 +41,10 @@ export interface DonationResponseData {
   status: DonationStatus;
   transactionId: string;
   rejectReason?: string;
+  message?: string;
+  isMessageHidden?: boolean;
+  goodsCategory?: string;
+  deliveryMethod?: string;
   createdAt: string;
 }
 
@@ -113,13 +134,33 @@ export async function confirmDonation(
   return response.data;
 }
 
-export async function rejectDonation(
+export async function createVNPayDonation(
+  payload: VNPayPayload,
+): Promise<StandardApiResponse<VNPayResponseData>> {
+  const response = await apiClient.post<StandardApiResponse<VNPayResponseData>>(
+    '/donations/vnpay/create',
+    payload,
+  );
+  return response.data;
+}
+
+export async function simulateVNPayCallback(
+  donationId: number,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
+    `/donations/vnpay/callback/${donationId}`,
+  );
+  return response.data;
+}
+
+export async function hideDonationMessage(
   id: number,
-  reason: string,
-): Promise<StandardApiResponse<DonationAdminResponseData>> {
-  const response = await apiClient.patch<StandardApiResponse<DonationAdminResponseData>>(
-    `/admin/donations/${id}/reject`,
-    { reason },
+  hidden: boolean,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/message/hide`,
+    null,
+    { params: { hidden } },
   );
   return response.data;
 }

@@ -3,13 +3,20 @@ import { useEffect, useRef } from 'react';
 import SockJS from 'sockjs-client';
 import { toast } from 'sonner';
 
-// biome-ignore lint/suspicious/noExplicitAny: WebSocket message data can be any payload structure
-export function useWebSocket(userId: number | undefined, onMessageReceived?: (data: any) => void) {
+export function useWebSocket(
+  // biome-ignore lint/suspicious/noExplicitAny: WebSocket message data can be any payload structure
+  onMessageReceived?: (data: any) => void, // eslint-disable-line @typescript-eslint/no-explicit-any
+  topic?: string,
+) {
   const stompClientRef = useRef<Client | null>(null);
+  const onMessageReceivedRef = useRef(onMessageReceived);
+
+  // Keep ref updated with latest callback
+  useEffect(() => {
+    onMessageReceivedRef.current = onMessageReceived;
+  }, [onMessageReceived]);
 
   useEffect(() => {
-    if (!userId) return;
-
     const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
     const socketUrl = apiBaseUrl.replace('/api', '/ws');
 
@@ -21,7 +28,7 @@ export function useWebSocket(userId: number | undefined, onMessageReceived?: (da
       heartbeatOutgoing: 4000,
       onConnect: () => {
         console.log('Connected to WebSocket server');
-        stompClient.subscribe(`/topic/donations/${userId}`, (message) => {
+        stompClient.subscribe('/user/queue/donations', (message) => {
           try {
             const data = JSON.parse(message.body);
             console.log('Received WebSocket message:', data);
@@ -35,13 +42,27 @@ export function useWebSocket(userId: number | undefined, onMessageReceived?: (da
               toast.info(data.message || 'Donation update received.');
             }
 
-            if (onMessageReceived) {
-              onMessageReceived(data);
+            if (onMessageReceivedRef.current) {
+              onMessageReceivedRef.current(data);
             }
           } catch (error) {
             console.error('Error parsing WS message:', error);
           }
         });
+
+        if (topic) {
+          stompClient.subscribe(topic, (message) => {
+            try {
+              const data = JSON.parse(message.body);
+              console.log(`Received WebSocket message on ${topic}:`, data);
+              if (onMessageReceivedRef.current) {
+                onMessageReceivedRef.current(data);
+              }
+            } catch (error) {
+              console.error('Error parsing WS message:', error);
+            }
+          });
+        }
       },
       onStompError: (frame) => {
         console.error('Broker error:', frame.headers.message);
@@ -57,7 +78,5 @@ export function useWebSocket(userId: number | undefined, onMessageReceived?: (da
         console.log('Disconnected from WebSocket');
       }
     };
-  }, [userId, onMessageReceived]);
-
-  return stompClientRef.current;
+  }, [topic]);
 }

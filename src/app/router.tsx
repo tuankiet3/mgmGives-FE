@@ -15,6 +15,7 @@ import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
 import BrowseCampaignsPage from '@/shared/layouts/BrowseCampaignsPage';
 import CampaignDetailPage from '@/shared/layouts/CampaignDetailPage';
+import CampaignDonationPage from '@/shared/layouts/CampaignDonationPage';
 import DashboardPage from '@/shared/layouts/DashboardPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
 import MyCampaignsPage from '@/shared/layouts/MyCampaignsPage';
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
   },
 
   // Protected routes — wrapped in AppLayout (Sidebar + Header)
+  // Protected routes: require authentication
   {
     element: <ProtectedRoute />,
     children: [
@@ -64,6 +66,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.CAMPAIGN_DETAIL,
             element: <CampaignDetailPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGN_DONATE,
+            element: <CampaignDonationPage />,
           },
           {
             path: ROUTES.MY_CAMPAIGNS,

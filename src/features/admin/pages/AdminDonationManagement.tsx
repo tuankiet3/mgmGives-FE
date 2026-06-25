@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { Check, Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -7,12 +7,9 @@ import {
   type DonationStatus,
   type DonationType,
   getAdminDonations,
-  rejectDonation,
 } from '@/features/donations/api';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { Dialog } from '@/shared/components/ui/Dialog';
-import { Label } from '@/shared/components/ui/Label';
 import {
   Table,
   TableBody,
@@ -47,10 +44,6 @@ export default function AdminDonationManagement() {
   const [typeFilter, setTypeFilter] = useState<DonationType | ''>('');
   const [page, setPage] = useState(0);
   const [size] = useState(10);
-
-  // Rejection modal state
-  const [rejectingDonationId, setRejectingDonationId] = useState<number | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
 
   // Fetch admin donations
   const {
@@ -91,42 +84,8 @@ export default function AdminDonationManagement() {
     },
   });
 
-  // Reject Mutation
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason: string }) => rejectDonation(id, reason),
-    onSuccess: (res) => {
-      if (res.success) {
-        toast.success('Donation rejected successfully!');
-        setRejectingDonationId(null);
-        setRejectReason('');
-        queryClient.invalidateQueries({ queryKey: ['adminDonations'] });
-      } else {
-        toast.error(res.message || 'Failed to reject donation.');
-      }
-    },
-    onError: (err) => {
-      const errMsg = err instanceof Error ? err.message : 'Error occurred while rejecting.';
-      toast.error(errMsg);
-    },
-  });
-
   const handleConfirm = (id: number) => {
     confirmMutation.mutate(id);
-  };
-
-  const openRejectModal = (id: number) => {
-    setRejectingDonationId(id);
-    setRejectReason('');
-  };
-
-  const handleRejectSubmit = () => {
-    if (!rejectReason.trim()) {
-      toast.error('Please enter a rejection reason.');
-      return;
-    }
-    if (rejectingDonationId !== null) {
-      rejectMutation.mutate({ id: rejectingDonationId, reason: rejectReason });
-    }
   };
 
   const formatDate = (dateStr: string) => {
@@ -207,7 +166,7 @@ export default function AdminDonationManagement() {
         >
           <option value="">All Types</option>
           <option value="MONEY">Money</option>
-          <option value="GOODS">Goods / Items</option>
+          <option value="GOODS">Goods</option>
         </select>
 
         <span className="text-xs text-gray-400 ml-auto">Found {totalElements} contributions</span>
@@ -346,15 +305,6 @@ export default function AdminDonationManagement() {
                             >
                               <Check className="h-4 w-4" />
                             </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openRejectModal(donation.id)}
-                              className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200 cursor-pointer"
-                              title="Reject Donation"
-                            >
-                              <X className="h-4 w-4" />
-                            </Button>
                           </div>
                         ) : (
                           <span className="text-xs text-gray-400">—</span>
@@ -395,45 +345,6 @@ export default function AdminDonationManagement() {
           )}
         </div>
       )}
-
-      {/* Reject Reason Dialog */}
-      <Dialog
-        isOpen={rejectingDonationId !== null}
-        onClose={() => setRejectingDonationId(null)}
-        title="Reject Contribution"
-      >
-        <div className="space-y-4 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="reason">
-              Reason for Rejection <span className="text-red-500">*</span>
-            </Label>
-            <textarea
-              id="reason"
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g. Invalid transaction reference, shipping tracking code doesn't exist..."
-              className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-4 border-t mt-6">
-            <Button
-              variant="outline"
-              onClick={() => setRejectingDonationId(null)}
-              disabled={rejectMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleRejectSubmit}
-              disabled={rejectMutation.isPending}
-              className="bg-red-600 hover:bg-red-700 text-white"
-            >
-              {rejectMutation.isPending ? 'Rejecting...' : 'Confirm Reject'}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
     </div>
   );
 }

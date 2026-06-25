@@ -14,7 +14,6 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useAuthUser } from '@/features/auth/hooks';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
@@ -46,7 +45,6 @@ const PAGE_SIZE = 10;
 
 export default function MyDonationsPage() {
   const queryClient = useQueryClient();
-  const { data: user } = useAuthUser();
 
   // ── Search & filter state (client-side only) ───────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,7 +65,7 @@ export default function MyDonationsPage() {
   });
 
   // ── Enable Real-time update via WebSocket ──────────────────────────────────
-  useWebSocket(user?.id, () => {
+  useWebSocket(() => {
     console.log('Real-time update triggered. Refetching donations...');
     queryClient.invalidateQueries({ queryKey: ['myDonations'] });
   });

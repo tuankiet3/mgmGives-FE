@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import * as z from 'zod';
@@ -48,7 +47,7 @@ export function DonationModal({
     formState: { errors, isSubmitting },
   } = useForm<DonationFormValues>({
     // biome-ignore lint/suspicious/noExplicitAny: zodResolver type mismatch with react-hook-form
-    resolver: zodResolver(donationSchema) as any,
+    resolver: zodResolver(donationSchema) as any, // eslint-disable-line @typescript-eslint/no-explicit-any
     defaultValues: {
       donationType: 'MONEY',
       amount: undefined,
@@ -59,10 +58,8 @@ export function DonationModal({
   });
 
   const donationType = watch('donationType');
-
-  // ── Controlled display string for the amount field ──────────────────────────
-  // Kept separate from react-hook-form to avoid conflict between vi-VN formatting and parseFloat
-  const [amountDisplay, setAmountDisplay] = useState('');
+  const amount = watch('amount');
+  const displayAmount = amount ? new Intl.NumberFormat('vi-VN').format(Number(amount)) : '';
 
   const onSubmit = async (data: DonationFormValues) => {
     if (data.donationType === 'MONEY' && !data.amount) {
@@ -87,11 +84,17 @@ export function DonationModal({
         transactionId: data.transactionId,
       };
 
-      const res = await createDonation(payload);
+      let res = await createDonation(payload);
+      if (typeof res === 'string') {
+        try {
+          res = JSON.parse(res);
+        } catch (e) {
+          console.error('Failed to parse donation response:', e);
+        }
+      }
       if (res.success) {
         toast.success(res.message || 'Donation submitted successfully!');
         reset();
-        setAmountDisplay('');
         if (onSuccess) onSuccess(data.amount);
         onClose();
       } else {
@@ -158,22 +161,14 @@ export function DonationModal({
             <Input
               id="amount"
               type="text"
-              inputMode="numeric"
               placeholder="e.g. 50.000, 100.000, 200.000"
-              value={amountDisplay}
+              {...register('amount')}
+              value={displayAmount}
               onChange={(e) => {
-                const raw = e.target.value;
-                // Strip everything except digits (removes vi-VN thousand separators: . and ,)
-                const digitsOnly = raw.replace(/[^0-9]/g, '');
-                if (digitsOnly === '') {
-                  setAmountDisplay('');
-                  setValue('amount', undefined, { shouldValidate: true });
-                } else {
-                  const numericValue = parseInt(digitsOnly, 10);
-                  // Re-format with vi-VN locale for display (dot as thousand separator)
-                  setAmountDisplay(new Intl.NumberFormat('vi-VN').format(numericValue));
-                  setValue('amount', numericValue, { shouldValidate: true });
-                }
+                const cleanValue = e.target.value.replace(/\D/g, '');
+                setValue('amount', cleanValue === '' ? undefined : Number(cleanValue), {
+                  shouldValidate: true,
+                });
               }}
               className={errors.amount ? 'border-red-500' : ''}
             />
@@ -184,10 +179,7 @@ export function DonationModal({
                 <button
                   key={amt}
                   type="button"
-                  onClick={() => {
-                    setValue('amount', amt, { shouldValidate: true });
-                    setAmountDisplay(new Intl.NumberFormat('vi-VN').format(amt));
-                  }}
+                  onClick={() => setValue('amount', amt)}
                   className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                 >
                   {new Intl.NumberFormat('vi-VN').format(amt)} đ
