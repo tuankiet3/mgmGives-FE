@@ -20,6 +20,9 @@ export const API_ENDPOINTS = {
     APPROVE: (id: number) => `admin/campaigns/${id}/approve`,
     REJECT: (id: number) => `admin/campaigns/${id}/reject`,
   },
+  ADMIN_USERS: {
+    BASE: 'admin/users',
+  },
   CATEGORY: {
     LIST: 'categories',
     SUGGEST: 'categories/suggestions',

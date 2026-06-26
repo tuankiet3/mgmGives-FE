@@ -237,7 +237,7 @@ export function CampaignModal({ isOpen, onClose, campaign, onSuccess }: Campaign
               control={control}
               name="priority"
               render={({ field }) => (
-                <Select onValueChange={field.onChange} value={field.value}>
+                <Select onValueChange={field.onChange} value={field.value} modal={false}>
                   <SelectTrigger
                     id="priority"
                     className="h-11 w-full bg-white border border-gray-200 rounded-lg"
