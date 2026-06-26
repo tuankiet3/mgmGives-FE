@@ -76,7 +76,7 @@ export default function AdminDonationManagement() {
       }
     },
     onError: (err) => {
-      const errMsg = err instanceof Error ? err.message : 'Error occurred while confirming.';
+      const errMsg = (err as { message?: string })?.message || 'Error occurred while confirming.';
       toast.error(errMsg);
     },
   });

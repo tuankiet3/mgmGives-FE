@@ -173,7 +173,9 @@ export default function CampaignDonationPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Something went wrong. Please try again.');
+      const errMsg =
+        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
+      toast.error(errMsg);
     } finally {
       setIsSubmittingVNPay(false);
     }
@@ -199,7 +201,8 @@ export default function CampaignDonationPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Error during simulation.');
+      const errMsg = (err as { message?: string })?.message || 'Error during simulation.';
+      toast.error(errMsg);
     } finally {
       setIsSimulating(false);
     }
@@ -225,7 +228,8 @@ export default function CampaignDonationPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Error during cancellation.');
+      const errMsg = (err as { message?: string })?.message || 'Error during cancellation.';
+      toast.error(errMsg);
     } finally {
       setIsCancelling(false);
     }
@@ -272,7 +276,9 @@ export default function CampaignDonationPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Something went wrong. Please try again.');
+      const errMsg =
+        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
+      toast.error(errMsg);
     } finally {
       setIsSubmittingGoods(false);
     }

@@ -102,7 +102,8 @@ export function DonationModal({
       }
     } catch (err) {
       console.error(err);
-      const errMsg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+      const errMsg =
+        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
       toast.error(errMsg);
     }
   };
