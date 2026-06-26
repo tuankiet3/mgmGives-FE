@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type UseMutationOptions,
   type UseQueryOptions,
   useMutation,
@@ -13,7 +14,11 @@ export const useCampaignsQuery = (
 ) => {
   return useQuery<PageResponse<CampaignResponse>, Error>({
     queryKey: ['campaigns', params],
-    queryFn: () => campaignApi.getCampaigns(params),
+    queryFn: async () => {
+      const res = await campaignApi.getCampaigns(params);
+      return res.result;
+    },
+    placeholderData: keepPreviousData,
     ...options,
   });
 };

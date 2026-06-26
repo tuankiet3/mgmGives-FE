@@ -104,18 +104,19 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         setActiveId(campaign.id);
 
         // Find categories on the campaign that are not in the approved list (e.g. suggested/pending categories)
-        const extraCats = campaign.categories.filter(
+        const extraCats = (campaign.categories || []).filter(
           (cc) => !approvedCategories.some((ac) => ac.id === cc.id),
         );
         setSuggestedCategories((prev) => {
-          const combined = [...prev, ...extraCats];
+          const newCats = extraCats.map((c) => ({ ...c, description: c.description || null }));
+          const combined = [...prev, ...newCats];
           return combined.filter((c, idx, self) => self.findIndex((x) => x.id === c.id) === idx);
         });
 
         reset({
           title: campaign.title,
           description: campaign.description || '',
-          categories: campaign.categories.map((c) => c.id),
+          categories: (campaign.categories || []).map((c) => c.id),
           acceptsMoney: campaign.acceptsMoney,
           acceptsGoods: campaign.acceptsGoods,
           target: campaign.target || '',
@@ -269,7 +270,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
               reset({
                 title: updated.title,
                 description: updated.description || '',
-                categories: updated.categories.map((c) => c.id),
+                categories: (updated.categories || []).map((c) => c.id),
                 acceptsMoney: updated.acceptsMoney,
                 acceptsGoods: updated.acceptsGoods,
                 target: updated.target || '',

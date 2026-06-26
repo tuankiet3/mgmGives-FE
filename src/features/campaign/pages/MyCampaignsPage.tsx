@@ -152,8 +152,10 @@ export default function MyCampaignsPage() {
                     </h3>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
                       <Badge variant={cfg.variant}>{cfg.label}</Badge>
-                      <Badge variant={PRIORITY_CONFIG[c.priority].variant}>
-                        {PRIORITY_CONFIG[c.priority].label}
+                      <Badge
+                        variant={PRIORITY_CONFIG[c.priority || 'NORMAL']?.variant || 'secondary'}
+                      >
+                        {PRIORITY_CONFIG[c.priority || 'NORMAL']?.label || 'Normal'}
                       </Badge>
                     </div>
                   </div>

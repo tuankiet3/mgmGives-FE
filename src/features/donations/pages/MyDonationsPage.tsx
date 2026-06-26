@@ -78,7 +78,7 @@ export default function MyDonationsPage() {
       const matchesSearch =
         searchQuery.trim() === '' ||
         d.campaignName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (d.transactionId && d.transactionId.toLowerCase().includes(searchQuery.toLowerCase()));
+        d.transactionId?.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesType = filterType === '' || d.type === filterType;
       const matchesAnonymous = !filterAnonymous || d.isAnonymous;

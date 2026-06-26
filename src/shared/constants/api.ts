@@ -29,5 +29,8 @@ export const API_ENDPOINTS = {
   },
   CAMPAIGN: {
     BASE: 'campaigns',
+    MEDIA: 'media',
+    MEDIA_CAMPAIGN: 'media/campaign',
+    MEDIA_COVER: 'media/campaign/cover',
   },
 };

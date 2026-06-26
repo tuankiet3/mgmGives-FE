@@ -19,11 +19,10 @@ import {
   Utensils,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { type Campaign, getCampaign } from '@/features/campaigns/api';
 import {
   cancelVNPayDonation,
   createDonation,
@@ -37,6 +36,7 @@ import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 import { useWebSocket } from '@/shared/hooks';
+import { useCampaignDetails } from '../hooks/useCampaignDetails';
 
 const QUICK_AMOUNTS = [50000, 100000, 200000, 500000];
 
@@ -47,8 +47,8 @@ export default function CampaignDonationPage() {
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser();
 
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: response, isLoading: loading } = useCampaignDetails(id || '');
+  const campaign = response?.result;
   const [activeTab, setActiveTab] = useState<'MONEY' | 'GOODS'>('MONEY');
 
   // Money (VNPay) Form States
@@ -86,30 +86,11 @@ export default function CampaignDonationPage() {
       setIsConfirmed(true);
       queryClient.invalidateQueries({ queryKey: ['myDonations'] });
       queryClient.invalidateQueries({ queryKey: ['adminDonations'] });
+      if (id) {
+        queryClient.invalidateQueries({ queryKey: ['campaign', id] });
+      }
     }
   });
-
-  useEffect(() => {
-    const fetchCampaignData = async () => {
-      try {
-        setLoading(true);
-        const res = await getCampaign(campaignId);
-        if (res.success) {
-          setCampaign(res.result);
-        } else {
-          toast.error(res.message || 'Failed to load campaign.');
-        }
-      } catch (err) {
-        console.error(err);
-        toast.error('Failed to load campaign details.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (campaignId) {
-      fetchCampaignData();
-    }
-  }, [campaignId]);
 
   const formatVND = (value: number) => {
     return new Intl.NumberFormat('vi-VN', {
@@ -305,7 +286,9 @@ export default function CampaignDonationPage() {
     );
   }
 
-  const isClosed = campaign.status === 'COMPLETED' || new Date(campaign.endDate) < new Date();
+  const isClosed =
+    campaign.status === 'COMPLETED' ||
+    (campaign.endDate && new Date(campaign.endDate) < new Date());
 
   if (isClosed) {
     return (
@@ -369,7 +352,9 @@ export default function CampaignDonationPage() {
               <Calendar className="h-3.5 w-3.5 text-gray-400" />
               <span>
                 Ends on:{' '}
-                <span className="font-semibold text-gray-700">{formatDate(campaign.endDate)}</span>
+                <span className="font-semibold text-gray-700">
+                  {campaign.endDate ? formatDate(campaign.endDate) : 'N/A'}
+                </span>
               </span>
             </div>
           </div>

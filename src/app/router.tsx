@@ -3,6 +3,7 @@ import { adminRoutes } from '@/features/admin/router';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
+import { BrowseCampaignPage, CampaignDetailPage, CampaignDonationPage } from '@/features/campaign';
 import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
 import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
@@ -13,9 +14,6 @@ import PublicRoute from '@/shared/components/PublicRoute';
 import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
-import BrowseCampaignsPage from '@/shared/layouts/BrowseCampaignsPage';
-import CampaignDetailPage from '@/shared/layouts/CampaignDetailPage';
-import CampaignDonationPage from '@/shared/layouts/CampaignDonationPage';
 import DashboardPage from '@/shared/layouts/DashboardPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
@@ -55,7 +53,7 @@ export const router = createBrowserRouter([
           },
           {
             path: ROUTES.CAMPAIGNS,
-            element: <BrowseCampaignsPage />,
+            element: <BrowseCampaignPage />,
           },
           {
             path: ROUTES.CAMPAIGN_DETAIL,

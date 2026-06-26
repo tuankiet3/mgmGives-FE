@@ -1,0 +1,171 @@
+import { Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Badge } from '@/shared/components/ui/Badge';
+import { Button } from '@/shared/components/ui/Button';
+import { formatCurrency } from '@/shared/utils/currency';
+import { getMediaUrl } from '../api';
+import { useCampaignCoverMedia } from '../hooks/useCampaignQuery';
+import type { Campaign } from '../types';
+
+interface CampaignCardProps {
+  campaign: Campaign;
+}
+
+export function CampaignCard({ campaign }: CampaignCardProps) {
+  const navigate = useNavigate();
+
+  const { title, description, coverImage, category, status, priority, donorsCount, endDate } =
+    campaign;
+
+  const campaignData = campaign as unknown as Record<string, unknown>;
+  const targetGoal =
+    (campaignData.goalAmount as number) ||
+    (campaignData.targetAmount as number) ||
+    (campaignData.target as number) ||
+    0;
+  const currentRaised =
+    (campaignData.currentRaised as number) ||
+    (campaignData.raisedAmount as number) ||
+    (campaignData.currentAmount as number) ||
+    (campaignData.raised as number) ||
+    0;
+
+  const { data: coverMedia } = useCampaignCoverMedia(Number(campaign.id));
+  const coverImageFilename = coverMedia?.mediaUrl || coverMedia?.url;
+  const displayImage = coverImageFilename
+    ? getMediaUrl(coverImageFilename.split('/').pop() || '')
+    : coverImage;
+
+  const progressPercentage = targetGoal > 0 ? Math.min((currentRaised / targetGoal) * 100, 100) : 0;
+
+  const getStatusBadge = () => {
+    switch (status) {
+      case 'APPROVED':
+        return <Badge variant="success">Approved</Badge>;
+      case 'IN_PROGRESS':
+        return <Badge variant="default">In Progress</Badge>;
+      case 'COMPLETED':
+        return <Badge variant="secondary">Completed</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const getDaysLeftText = () => {
+    if (status === 'COMPLETED') {
+      return 'Ended';
+    }
+    const diffTime = new Date(endDate).getTime() - Date.now();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) {
+      return 'Ended';
+    }
+    return `${diffDays} days left`;
+  };
+
+  const getPriorityBadgeProps = (p: string) => {
+    switch (p) {
+      case 'URGENT':
+        return { variant: 'destructive' as const };
+      case 'HIGH':
+        return { variant: 'warning' as const };
+      case 'NORMAL':
+        return { variant: 'success' as const };
+      default:
+        return { variant: 'secondary' as const };
+    }
+  };
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: using div as card is standard
+    <div
+      role="button"
+      tabIndex={0}
+      className="flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
+      onClick={() => navigate(`/campaigns/${campaign.id}`)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          navigate(`/campaigns/${campaign.id}`);
+        }
+      }}
+    >
+      <div className="relative aspect-video w-full overflow-hidden">
+        <img
+          src={displayImage}
+          alt={title}
+          className="h-full w-full object-cover transition-transform hover:scale-105"
+        />
+        <div className="absolute left-3 top-3">{getStatusBadge()}</div>
+        {priority && (
+          <div className="absolute right-3 top-3">
+            <Badge {...getPriorityBadgeProps(priority)} className="shadow-sm backdrop-blur-sm">
+              {priority}
+            </Badge>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+          {category}
+        </div>
+
+        <h3 className="mb-2 line-clamp-1 text-xl font-semibold tracking-tight text-foreground">
+          {title}
+        </h3>
+
+        <p className="mb-4 line-clamp-2 flex-1 text-sm text-muted-foreground">{description}</p>
+
+        <div className="mt-auto space-y-3">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-sm font-medium">
+              <span className="text-emerald-600 font-semibold">
+                {formatCurrency(currentRaised)}
+              </span>
+              <span className="text-muted-foreground font-normal">
+                of {formatCurrency(targetGoal)}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className="h-full bg-primary transition-all duration-500 ease-in-out"
+                style={{ width: `${progressPercentage}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pt-0.5">
+              <div className="flex items-center gap-1">
+                <Users className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                <span>{donorsCount} donors</span>
+              </div>
+              <span>{getDaysLeftText()}</span>
+            </div>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/campaigns/${campaign.id}`);
+              }}
+            >
+              View details
+            </Button>
+            {getDaysLeftText() !== 'Ended' && (
+              <Button
+                variant="default"
+                className="flex-1"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate(`/campaigns/${campaign.id}/donate`);
+                }}
+              >
+                Donate
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

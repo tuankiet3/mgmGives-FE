@@ -1,7 +1,14 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import type { ApiResponse } from '@/shared/types';
-import type { CampaignPriority, CampaignRequest, CampaignResponse, CampaignStatus } from '../types';
+import type {
+  CampaignMediaResponse,
+  CampaignPriority,
+  CampaignQueryParams,
+  CampaignRequest,
+  CampaignResponse,
+  CampaignStatus,
+} from '../types';
 
 export interface PageResponse<T> {
   content: T[];
@@ -47,13 +54,13 @@ export const deleteCampaign = async (id: number): Promise<void> => {
 };
 
 export const getCampaigns = async (
-  params?: GetCampaignsParams,
-): Promise<PageResponse<CampaignResponse>> => {
+  params?: CampaignQueryParams,
+): Promise<ApiResponse<PageResponse<CampaignResponse>>> => {
   const response = await apiClient.get<ApiResponse<PageResponse<CampaignResponse>>>(
     API_ENDPOINTS.CAMPAIGN.BASE,
     { params },
   );
-  return response.data.result;
+  return response.data;
 };
 
 export const getCampaignById = async (id: number): Promise<CampaignResponse> => {
@@ -63,10 +70,54 @@ export const getCampaignById = async (id: number): Promise<CampaignResponse> => 
   return response.data.result;
 };
 
+export const getCampaign = async (id: string | number): Promise<ApiResponse<CampaignResponse>> => {
+  const response = await apiClient.get<ApiResponse<CampaignResponse>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${id}`,
+  );
+  return response.data;
+};
+
+export const getCampaignMedia = async (
+  campaignId: number,
+): Promise<ApiResponse<CampaignMediaResponse[]>> => {
+  const response = await apiClient.get<ApiResponse<CampaignMediaResponse[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.MEDIA_CAMPAIGN}/${campaignId}`,
+  );
+  return response.data;
+};
+
+export const getCampaignCoverMedia = async (
+  campaignId: number,
+): Promise<ApiResponse<CampaignMediaResponse>> => {
+  const response = await apiClient.get<ApiResponse<CampaignMediaResponse>>(
+    `${API_ENDPOINTS.CAMPAIGN.MEDIA_COVER}/${campaignId}`,
+  );
+  return response.data;
+};
+
+export const getMediaUrl = (filename: string): string => {
+  const baseUrl = import.meta.env.VITE_API_URL;
+  return `${baseUrl}/${API_ENDPOINTS.CAMPAIGN.MEDIA}/${filename}`;
+};
+
+export const followCampaign = async (campaignId: number): Promise<void> => {
+  await apiClient.post(`/campaigns/followed/${campaignId}`);
+};
+
+export const unfollowCampaign = async (campaignId: number): Promise<void> => {
+  await apiClient.delete(`/campaigns/followed/${campaignId}`);
+};
+
 export const campaignApi = {
   createCampaign,
   updateCampaign,
   deleteCampaign,
   getCampaigns,
   getCampaignById,
+  getCampaign,
+  getCampaignMedia,
+  getCampaignCoverMedia,
+  getMediaUrl,
+  followCampaign,
+  unfollowCampaign,
 };

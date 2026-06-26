@@ -1,0 +1,118 @@
+import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import type { Category } from '@/features/category';
+import { Checkbox } from '@/shared/components/ui/Checkbox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/Select';
+
+export type SortOption = 'newest' | 'ending_soon';
+
+interface CampaignFiltersProps {
+  categories: Category[];
+  selectedCategoryIds: number[];
+  onCategoryChange: (categoryIds: number[]) => void;
+  status: string;
+  onStatusChange: (status: string) => void;
+  priority: string;
+  onPriorityChange: (priority: string) => void;
+  sortBy: SortOption;
+  onSortChange: (sort: SortOption) => void;
+}
+
+export function CampaignFilters({
+  categories,
+  selectedCategoryIds,
+  onCategoryChange,
+  status,
+  onStatusChange,
+  priority,
+  onPriorityChange,
+  sortBy,
+  onSortChange,
+}: CampaignFiltersProps) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto">
+      <div className="w-full sm:w-[180px] relative z-10">
+        <Listbox value={selectedCategoryIds} onChange={onCategoryChange} multiple>
+          <ListboxButton className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+            <span className="block truncate text-left">
+              {selectedCategoryIds.length === 0
+                ? 'All categories'
+                : selectedCategoryIds.length === 1
+                  ? categories.find((c) => c.id === selectedCategoryIds[0])?.name || '1 category'
+                  : `${selectedCategoryIds.length} categories`}
+            </span>
+            <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
+          </ListboxButton>
+          <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover shadow-md outline-none animate-in fade-in-80">
+            {categories.map((category) => {
+              const isSelected = selectedCategoryIds.includes(category.id);
+              return (
+                <ListboxOption
+                  key={category.id}
+                  value={category.id}
+                  className="relative flex w-full cursor-pointer select-none items-center py-2 px-3 text-sm outline-none hover:bg-accent hover:text-accent-foreground ui-active:bg-accent ui-active:text-accent-foreground transition-colors"
+                >
+                  <div className="pointer-events-none flex items-center w-full">
+                    <Checkbox
+                      checked={isSelected}
+                      readOnly
+                      tabIndex={-1}
+                      label={<span className="truncate">{category.name}</span>}
+                    />
+                  </div>
+                </ListboxOption>
+              );
+            })}
+          </ListboxOptions>
+        </Listbox>
+      </div>
+
+      <div className="w-full sm:w-[140px]">
+        <Select value={status} onValueChange={onStatusChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All statuses</SelectItem>
+            <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+            <SelectItem value="COMPLETED">Completed</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="w-full sm:w-[140px]">
+        <Select value={priority} onValueChange={onPriorityChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="Priority" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All priorities</SelectItem>
+            <SelectItem value="LOW">Low</SelectItem>
+            <SelectItem value="NORMAL">Normal</SelectItem>
+            <SelectItem value="HIGH">High</SelectItem>
+            <SelectItem value="URGENT">Urgent</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="w-full sm:w-[140px]">
+        <Select value={sortBy} onValueChange={(val) => onSortChange(val as SortOption)}>
+          <SelectTrigger className="flex items-center justify-center gap-2 font-medium">
+            <SlidersHorizontal className="h-4 w-4 opacity-75 shrink-0" />
+            <span className="truncate">More filters</span>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest</SelectItem>
+            <SelectItem value="ending_soon">Ending Soon</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+}
