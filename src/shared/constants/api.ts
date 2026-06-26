@@ -15,6 +15,11 @@ export const API_ENDPOINTS = {
   ADMIN_CATEGORIES: {
     BASE: 'admin/categories',
   },
+  ADMIN_CAMPAIGNS: {
+    BASE: 'admin/campaigns',
+    APPROVE: (id: number) => `admin/campaigns/${id}/approve`,
+    REJECT: (id: number) => `admin/campaigns/${id}/reject`,
+  },
   CATEGORY: {
     LIST: 'categories',
     SUGGEST: 'categories/suggestions',
