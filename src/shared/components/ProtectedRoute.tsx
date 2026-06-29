@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
+import { NotificationSocketProvider } from '@/features/notification/components/NotificationSocketProvider.tsx';
 import { ROUTES } from '@/shared/constants/routes';
 
 type ProtectedRouteProps = {
@@ -22,23 +23,23 @@ const ProtectedRoute = ({ adminOnly = false }: ProtectedRouteProps) => {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
-  // Banned users are kicked out
   if (user.status === 'BANNED') {
     return <Navigate to={ROUTES.LOGIN} replace />;
   }
 
-  // Admin-only routes: non-admin users are redirected to default
   if (adminOnly && user.role !== 'ADMIN') {
     return <Navigate to={ROUTES.DEFAULT} replace />;
   }
 
-  // INACTIVE users are allowed in — dashboard shows activation banner
-  // INACTIVE users can only access the default dashboard page
   if (user.status === 'INACTIVE' && location.pathname !== ROUTES.DASHBOARD) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;
   }
 
-  return <Outlet />;
+  return (
+    <NotificationSocketProvider>
+      <Outlet />
+    </NotificationSocketProvider>
+  );
 };
 
 export default ProtectedRoute;
