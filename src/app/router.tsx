@@ -4,6 +4,7 @@ import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
 import { BrowseCampaignPage, CampaignDetailPage, CampaignDonationPage } from '@/features/campaign';
+import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
 import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
 import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
@@ -66,6 +67,14 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.MY_CAMPAIGNS,
             element: <MyCampaignsPage />,
+          },
+          {
+            path: ROUTES.CREATE_CAMPAIGN,
+            element: <CampaignFormPage />,
+          },
+          {
+            path: ROUTES.EDIT_CAMPAIGN,
+            element: <CampaignFormPage />,
           },
           {
             path: ROUTES.FOLLOWED_CAMPAIGNS,

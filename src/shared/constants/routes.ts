@@ -12,6 +12,8 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   CAMPAIGNS: '/campaigns',
   MY_CAMPAIGNS: '/my-campaigns',
+  CREATE_CAMPAIGN: '/my-campaigns/new',
+  EDIT_CAMPAIGN: '/my-campaigns/:id/edit',
   FOLLOWED_CAMPAIGNS: '/followed-campaigns',
   ANNOUNCEMENTS: '/announcements',
   NOTIFICATIONS: '/notifications',

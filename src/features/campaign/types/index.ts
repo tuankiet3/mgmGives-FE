@@ -1,3 +1,5 @@
+import type { Category } from '@/features/category';
+
 export type CampaignStatus =
   | 'DRAFT'
   | 'PENDING'
@@ -24,6 +26,13 @@ export interface Campaign {
 
 export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 
+export interface CampaignMedia {
+  id: number;
+  url: string;
+  mediaType: string;
+  isCover: boolean;
+}
+
 export interface CampaignResponse {
   id: number;
   title: string;
@@ -39,7 +48,6 @@ export interface CampaignResponse {
   priority?: CampaignPriority;
   categoryId?: number;
   categoryName?: string;
-  categories?: { id: number; name: string; description?: string | null }[];
   startDate: string | null;
   endDate: string | null;
   acceptsMoney: boolean;
@@ -47,6 +55,10 @@ export interface CampaignResponse {
   rejectionReason: string | null;
   creatorId: number;
   creatorName: string;
+  categories: Category[];
+  media?: CampaignMedia[];
+  coverImageUrl: string | null;
+  isEditable: boolean;
   createdAt: string;
   dueDate?: string;
   donorsCount?: number;

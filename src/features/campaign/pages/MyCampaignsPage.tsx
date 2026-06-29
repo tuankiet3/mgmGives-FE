@@ -1,10 +1,10 @@
 import { AlertTriangle, Calendar, DollarSign, Edit3, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { CampaignModal } from '../components/CampaignModal';
+import { ROUTES } from '@/shared/constants/routes';
 import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
 import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
 
@@ -38,8 +38,7 @@ const PRIORITY_CONFIG: Record<
 
 export default function MyCampaignsPage() {
   const { data: user } = useAuthUser();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCampaign, setEditingCampaign] = useState<CampaignResponse | null>(null);
+  const navigate = useNavigate();
 
   const {
     data: pageData,
@@ -53,13 +52,11 @@ export default function MyCampaignsPage() {
   const campaigns = pageData?.content || [];
 
   const handleOpenCreateModal = () => {
-    setEditingCampaign(null);
-    setIsModalOpen(true);
+    navigate(ROUTES.CREATE_CAMPAIGN);
   };
 
   const handleOpenEditModal = (campaign: CampaignResponse) => {
-    setEditingCampaign(campaign);
-    setIsModalOpen(true);
+    navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)));
   };
 
   const handleDeleteDraft = (id: number) => {
@@ -144,6 +141,15 @@ export default function MyCampaignsPage() {
                 key={c.id}
                 className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col h-full"
               >
+                {c.coverImageUrl && (
+                  <div className="h-40 w-full overflow-hidden border-b border-gray-50 bg-gray-50">
+                    <img
+                      src={`${import.meta.env.VITE_API_URL}/media/${c.coverImageUrl}`}
+                      alt={c.title}
+                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
+                    />
+                  </div>
+                )}
                 {/* Header Info */}
                 <div className="p-5 flex-1 space-y-4">
                   <div className="flex items-start justify-between gap-4">
@@ -210,21 +216,21 @@ export default function MyCampaignsPage() {
                 <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
                   <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
                   <div className="flex items-center gap-2">
-                    {/* Delete button (DRAFT status only) */}
-                    {c.status === 'DRAFT' && (
+                    {/* Delete button (now based on isEditable) */}
+                    {c.isEditable && (
                       <button
                         type="button"
                         onClick={() => handleDeleteDraft(c.id)}
                         disabled={deleteCampaignMutation.isPending}
                         className="p-2 text-gray-400 hover:text-red-600 transition-colors rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer"
-                        title="Delete Draft"
+                        title="Delete Campaign"
                       >
                         <Trash2 className="h-4.5 w-4.5" />
                       </button>
                     )}
 
-                    {/* Edit button (DRAFT or REJECTED only) */}
-                    {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                    {/* Edit button (based on isEditable) */}
+                    {c.isEditable && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -242,14 +248,6 @@ export default function MyCampaignsPage() {
           })}
         </div>
       )}
-
-      {/* Campaign Creation / Editing Modal */}
-      <CampaignModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        campaign={editingCampaign}
-        onSuccess={refetch}
-      />
     </div>
   );
 }

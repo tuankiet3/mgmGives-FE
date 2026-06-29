@@ -106,7 +106,9 @@
   }
 
   html,
-  body {
+  body,
+  #root {
+    height: 100%;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }

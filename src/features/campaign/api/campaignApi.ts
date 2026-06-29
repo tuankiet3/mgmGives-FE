@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import type { ApiResponse } from '@/shared/types';
 import type {
+  CampaignMedia,
   CampaignMediaResponse,
   CampaignPriority,
   CampaignQueryParams,
@@ -101,11 +102,36 @@ export const getMediaUrl = (filename: string): string => {
 };
 
 export const followCampaign = async (campaignId: number): Promise<void> => {
-  await apiClient.post(`/campaigns/followed/${campaignId}`);
+  await apiClient.post(`campaigns/followed/${campaignId}`);
 };
 
 export const unfollowCampaign = async (campaignId: number): Promise<void> => {
-  await apiClient.delete(`/campaigns/followed/${campaignId}`);
+  await apiClient.delete(`campaigns/followed/${campaignId}`);
+};
+
+export const uploadCampaignMedia = async (
+  campaignId: number,
+  file: File,
+  isCover = false,
+): Promise<CampaignMedia> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('campaignId', campaignId.toString());
+  formData.append('isCover', isCover.toString());
+  const response = await apiClient.post<ApiResponse<CampaignMedia>>(
+    'media/upload/campaign',
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
+  );
+  return response.data.result;
+};
+
+export const deleteCampaignMedia = async (mediaId: number): Promise<void> => {
+  await apiClient.delete<ApiResponse<void>>(`media/${mediaId}/campaign`);
 };
 
 export const campaignApi = {
@@ -120,4 +146,6 @@ export const campaignApi = {
   getMediaUrl,
   followCampaign,
   unfollowCampaign,
+  uploadCampaignMedia,
+  deleteCampaignMedia,
 };

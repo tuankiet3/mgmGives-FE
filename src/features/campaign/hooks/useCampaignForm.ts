@@ -7,7 +7,8 @@ import * as z from 'zod';
 import { useCategories } from '@/features/category/hooks/useCategories';
 import { useSuggestCategoryMutation } from '@/features/category/hooks/useSuggestCategoryMutation';
 import type { Category } from '@/features/category/types';
-import type { CampaignRequest, CampaignResponse } from '../types';
+import { campaignApi } from '../api/campaignApi';
+import type { CampaignMedia, CampaignRequest, CampaignResponse } from '../types';
 import { useCreateCampaignMutation, useUpdateCampaignMutation } from './useCampaigns';
 
 export const campaignSchema = z
@@ -18,7 +19,22 @@ export const campaignSchema = z
     acceptsMoney: z.boolean(),
     acceptsGoods: z.boolean(),
     target: z.string().or(z.number()).optional().nullable(),
-    startDate: z.string().optional().nullable(),
+    startDate: z
+      .string()
+      .optional()
+      .nullable()
+      .refine(
+        (val) => {
+          if (!val) return true;
+          const today = new Date();
+          const year = today.getFullYear();
+          const month = String(today.getMonth() + 1).padStart(2, '0');
+          const day = String(today.getDate()).padStart(2, '0');
+          const todayStr = `${year}-${month}-${day}`;
+          return val >= todayStr;
+        },
+        { message: 'Start date cannot be in the past' },
+      ),
     endDate: z.string().optional().nullable(),
     priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
   })
@@ -46,11 +62,10 @@ interface UseCampaignFormProps {
 
 export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCampaignFormProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [categorySearch, setCategorySearch] = useState('');
-  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [submittingType, setSubmittingType] = useState<'DRAFT' | 'PENDING' | null>(null);
   const [suggestedCategories, setSuggestedCategories] = useState<Category[]>([]);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<CampaignMedia[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
   const lastOpenedRef = useRef<boolean>(false);
   const lastCampaignIdRef = useRef<number | null | undefined>(undefined);
 
@@ -63,6 +78,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     register,
     handleSubmit,
     reset,
+    getValues,
     setValue,
     watch,
     setError,
@@ -138,23 +154,31 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           priority: 'NORMAL',
         });
       }
-      setCategorySearch('');
-      setIsCategoryDropdownOpen(false);
       setSubmittingType(null);
     }
   }, [isOpen, campaign, approvedCategories, reset]);
 
-  // Handle clicking outside the category multiselect dropdown
+  // Fetch campaign details to get media list when activeId changes
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsCategoryDropdownOpen(false);
-      }
+    if (activeId) {
+      campaignApi
+        .getCampaignById(activeId)
+        .then((detail) => {
+          if (detail.media) {
+            setUploadedMedia(detail.media);
+          } else {
+            setUploadedMedia([]);
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to fetch campaign details for media:', err);
+        });
+    } else {
+      setUploadedMedia([]);
     }
-    // Using pointerdown handles mouse and touch inputs cleanly
-    document.addEventListener('pointerdown', handleClickOutside);
-    return () => document.removeEventListener('pointerdown', handleClickOutside);
-  }, []);
+  }, [activeId]);
+
+  // Click-outside handler removed because it is managed inside the Combobox component now
 
   const handleToggleCategory = (id: number) => {
     if (selectedCategoryIds.includes(id)) {
@@ -168,8 +192,8 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     clearErrors('categories');
   };
 
-  const handleSuggestCategory = () => {
-    const trimmed = categorySearch.trim();
+  const handleSuggestCategory = (name: string) => {
+    const trimmed = name.trim();
     if (!trimmed) return;
 
     // Check case-insensitive duplicate in current options
@@ -190,13 +214,65 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           setSuggestedCategories((prev) => [...prev, newCat]);
           setValue('categories', [...selectedCategoryIds, newCat.id]);
           clearErrors('categories');
-          setCategorySearch('');
         },
         onError: (err) => {
           toast.error(err.message || 'Failed to suggest category');
         },
       },
     );
+  };
+
+  const handleMediaUpload = async (file: File, mediaType: 'image' | 'video') => {
+    setIsUploading(true);
+    try {
+      let currentCampaignId = activeId;
+      const currentValues = getValues();
+      const payload: CampaignRequest = {
+        title:
+          currentValues.title?.trim() ||
+          `Draft Campaign - ${new Date().toISOString().slice(0, 10)}`,
+        description: currentValues.description || null,
+        categories: currentValues.categories || [],
+        acceptsMoney: currentValues.acceptsMoney,
+        acceptsGoods: currentValues.acceptsGoods,
+        target: currentValues.target ? Number(currentValues.target) : null,
+        startDate: currentValues.startDate ? `${currentValues.startDate}T00:00:00` : null,
+        endDate: currentValues.endDate ? `${currentValues.endDate}T23:59:59` : null,
+        priority: currentValues.priority || 'NORMAL',
+        status: 'DRAFT',
+      };
+
+      if (!currentCampaignId) {
+        const createdDraft = await createCampaignMutation.mutateAsync(payload);
+        currentCampaignId = createdDraft.id;
+        setActiveId(createdDraft.id);
+        lastCampaignIdRef.current = createdDraft.id;
+        toast.info('Draft campaign auto-created to attach media.');
+      }
+
+      const isCover = mediaType === 'image';
+      const newMedia = await campaignApi.uploadCampaignMedia(currentCampaignId, file, isCover);
+      setUploadedMedia((prev) => [...prev, newMedia]);
+      toast.success(`${mediaType === 'image' ? 'Cover image' : 'Video'} uploaded successfully!`);
+      onSuccess?.();
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      toast.error(error.message || 'Failed to upload media');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleMediaDelete = async (mediaId: number) => {
+    try {
+      await campaignApi.deleteCampaignMedia(mediaId);
+      setUploadedMedia((prev) => prev.filter((m) => m.id !== mediaId));
+      toast.success('Media removed successfully!');
+      onSuccess?.();
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      toast.error(error.message || 'Failed to delete media');
+    }
   };
 
   const handleAction = async (isSubmit: boolean) => {
@@ -214,6 +290,11 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         // 1. Validate required fields for PENDING submission
         if (isSubmit) {
           let hasErrors = false;
+          const hasCoverImage = uploadedMedia.some((m) => m.isCover);
+          if (!hasCoverImage) {
+            toast.error('At least one cover image is required for submission');
+            hasErrors = true;
+          }
           if (!values.description?.trim()) {
             setError('description', { message: 'Description is required for submission' });
             hasErrors = true;
@@ -290,6 +371,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
             } else {
               toast.success('Draft saved successfully!');
               setActiveId(created.id); // transition to Edit Mode dynamically
+              lastCampaignIdRef.current = created.id;
               onSuccess?.();
             }
           }
@@ -310,32 +392,24 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     (c, idx, self) => self.findIndex((x) => x.id === c.id) === idx,
   );
 
-  const filteredCategories = allCategories.filter((c) =>
-    c.name.toLowerCase().includes(categorySearch.toLowerCase()),
-  );
-
-  const selectedCategories = allCategories.filter((c) => selectedCategoryIds.includes(c.id));
-
   return {
     register,
     control,
     errors,
     isSubmitting,
-    categorySearch,
-    setCategorySearch,
-    isCategoryDropdownOpen,
-    setIsCategoryDropdownOpen,
     submittingType,
-    selectedCategories,
     selectedCategoryIds,
-    filteredCategories,
     handleToggleCategory,
     handleSuggestCategory,
     suggestCategoryMutation,
     handleAction,
-    dropdownRef,
     watch,
     setValue,
     activeId,
+    uploadedMedia,
+    isUploading,
+    handleMediaUpload,
+    handleMediaDelete,
+    allCategories,
   };
 }

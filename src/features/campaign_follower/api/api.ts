@@ -15,7 +15,7 @@ export async function getFollowedCampaigns({
   size = 10,
 }: GetFollowedCampaignsParams): Promise<PageResponse<FollowedCampaignResponse>> {
   const response = await apiClient.get<ApiResponse<PageResponse<FollowedCampaignResponse>>>(
-    '/campaigns/followed',
+    'campaigns/followed',
     {
       params: {
         page,
@@ -28,5 +28,5 @@ export async function getFollowedCampaigns({
 }
 
 export async function unfollowCampaign(campaignId: number): Promise<void> {
-  await apiClient.delete(`/campaigns/followed/${campaignId}`);
+  await apiClient.delete(`campaigns/followed/${campaignId}`);
 }
