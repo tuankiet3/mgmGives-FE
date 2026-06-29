@@ -17,15 +17,15 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
       res.coverImage ||
       res.imageUrl ||
       'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800',
-    category: res.categories?.[0]?.name || res.categoryName || 'General',
-    goalAmount: res.goalAmount ?? res.targetAmount ?? res.target ?? 0,
-    raisedAmount: res.currentRaised ?? res.raisedAmount ?? res.currentAmount ?? res.raised ?? 0,
-    currentRaised: res.currentRaised ?? res.raisedAmount ?? res.currentAmount ?? res.raised ?? 0,
+    categories: res.categories,
+    target: res.target ?? 0,
+    currentRaised: res.currentRaised ?? 0,
     status: res.status || 'APPROVED',
     priority: res.priority,
     createdAt: res.createdAt,
     endDate: res.endDate ?? res.dueDate ?? new Date().toISOString(),
     donorsCount: res.donorsCount ?? 0,
+    creatorId: res.creatorId,
   };
 };
 

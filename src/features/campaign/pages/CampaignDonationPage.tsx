@@ -23,7 +23,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { type Campaign, getCampaign } from '@/features/campaigns/api';
+import { getCampaign } from '@/features/campaign/api';
+import type { CampaignResponse as Campaign } from '@/features/campaign/types';
 import {
   cancelVNPayDonation,
   createDonation,
@@ -295,7 +296,9 @@ export default function CampaignDonationPage() {
     );
   }
 
-  const isClosed = campaign.status === 'COMPLETED' || new Date(campaign.endDate) < new Date();
+  const isClosed =
+    campaign.status === 'COMPLETED' ||
+    (!!campaign.endDate && new Date(campaign.endDate) < new Date());
 
   if (isClosed) {
     return (
@@ -357,7 +360,9 @@ export default function CampaignDonationPage() {
               <Calendar className="h-3.5 w-3.5 text-gray-400" />
               <span>
                 Ends on:{' '}
-                <span className="font-semibold text-gray-700">{formatDate(campaign.endDate)}</span>
+                <span className="font-semibold text-gray-700">
+                  {campaign.endDate ? formatDate(campaign.endDate) : 'N/A'}
+                </span>
               </span>
             </div>
           </div>

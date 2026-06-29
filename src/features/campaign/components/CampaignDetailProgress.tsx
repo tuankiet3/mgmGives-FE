@@ -15,7 +15,7 @@ export function CampaignDetailProgress({ campaign, donations }: CampaignDetailPr
 
     return total + (donation.amount || 0);
   }, 0);
-  const goalAmount = campaign.goalAmount || campaign.targetAmount || campaign.target || 1;
+  const goalAmount = campaign.target || 1;
   const rawPercent = (confirmedRaisedAmount / goalAmount) * 100;
 
   const progressPercent =
@@ -30,9 +30,7 @@ export function CampaignDetailProgress({ campaign, donations }: CampaignDetailPr
             {formatCurrency(confirmedRaisedAmount)}
           </span>
           <p className="text-gray-500 text-sm mt-1">
-            raised of{' '}
-            {formatCurrency(campaign.goalAmount || campaign.targetAmount || campaign.target || 0)}{' '}
-            goal
+            raised of {formatCurrency(campaign.target || 0)} goal
           </p>
         </div>
         <div className="text-right">

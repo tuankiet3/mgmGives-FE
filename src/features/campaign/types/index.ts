@@ -13,15 +13,15 @@ export interface Campaign {
   title: string;
   description: string;
   coverImage: string;
-  category: string;
-  goalAmount: number;
-  raisedAmount: number;
-  currentRaised?: number;
+  categories?: { id: number; name: string }[];
+  target: number;
+  currentRaised: number;
   status: CampaignStatus;
   priority?: CampaignPriority;
   createdAt: string;
   endDate: string;
   donorsCount: number;
+  creatorId?: number;
 }
 
 export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
@@ -37,13 +37,8 @@ export interface CampaignResponse {
   id: number;
   title: string;
   description: string | null;
-  goalAmount?: number;
-  targetAmount?: number;
   target?: number;
-  raisedAmount?: number;
   currentRaised?: number;
-  currentAmount?: number;
-  raised?: number;
   status: CampaignStatus;
   priority?: CampaignPriority;
   categoryId?: number;

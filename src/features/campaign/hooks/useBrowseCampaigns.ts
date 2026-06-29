@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
 import { useCategories } from '@/features/category';
 import type { SortOption } from '../components';
 import type { CampaignPriority, CampaignQueryParams, CampaignStatus } from '../types';
@@ -66,12 +67,17 @@ export function useBrowseCampaigns() {
     sortBy,
   ]);
 
+  const { data: user } = useAuthUser();
   const { data, isLoading: isCampaignsLoading } = useCampaignQuery(queryParams);
 
   const campaigns = useMemo(() => {
     const rawCampaigns = data?.content || [];
-    return rawCampaigns.filter((c) => ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status));
-  }, [data?.content]);
+    return rawCampaigns.filter(
+      (c) =>
+        ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status) &&
+        (!user?.id || c.creatorId !== user.id),
+    );
+  }, [data?.content, user?.id]);
 
   const totalPages = data?.totalPages || 0;
   const totalElements = data?.totalElements || campaigns.length;

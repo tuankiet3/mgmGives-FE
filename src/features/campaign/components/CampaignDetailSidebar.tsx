@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Clock, Heart, MessageSquare, Share2, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -12,7 +13,9 @@ interface CampaignDetailSidebarProps {
 
 export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [isFollowed, setIsFollowed] = useState(campaign.isFollowed || false);
+  const [isToggling, setIsToggling] = useState(false);
 
   useEffect(() => {
     if (campaign.isFollowed !== undefined) {
@@ -25,14 +28,24 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   const isEnded = daysLeft <= 0 || campaign.status === 'COMPLETED';
 
   const handleToggleFollow = async () => {
+    if (isToggling) return;
+    setIsToggling(true);
     try {
       if (isFollowed) {
         await unfollowCampaign(campaign.id);
         setIsFollowed(false);
+        queryClient.setQueryData(['campaign', String(campaign.id)], (oldData: any) => {
+          if (!oldData?.result) return oldData;
+          return { ...oldData, result: { ...oldData.result, isFollowed: false } };
+        });
         toast.success('Successfully unfollowed the campaign!');
       } else {
         await followCampaign(campaign.id);
         setIsFollowed(true);
+        queryClient.setQueryData(['campaign', String(campaign.id)], (oldData: any) => {
+          if (!oldData?.result) return oldData;
+          return { ...oldData, result: { ...oldData.result, isFollowed: true } };
+        });
         toast.success('Successfully followed the campaign!');
       }
     } catch (error: unknown) {
@@ -41,6 +54,8 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
         `Failed to ${isFollowed ? 'unfollow' : 'follow'} the campaign.`;
       toast.error(errorMessage);
+    } finally {
+      setIsToggling(false);
     }
   };
 
@@ -84,7 +99,8 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           <button
             type="button"
             onClick={handleToggleFollow}
-            className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer ${
+            disabled={isToggling}
+            className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${isToggling ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${
               isFollowed ? 'text-primary' : 'text-gray-600 hover:text-gray-900'
             }`}
           >

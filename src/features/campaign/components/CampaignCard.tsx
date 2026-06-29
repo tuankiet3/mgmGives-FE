@@ -14,21 +14,11 @@ interface CampaignCardProps {
 export function CampaignCard({ campaign }: CampaignCardProps) {
   const navigate = useNavigate();
 
-  const { title, description, coverImage, category, status, priority, donorsCount, endDate } =
+  const { title, description, coverImage, categories, status, priority, donorsCount, endDate } =
     campaign;
 
-  const campaignData = campaign as unknown as Record<string, unknown>;
-  const targetGoal =
-    (campaignData.goalAmount as number) ||
-    (campaignData.targetAmount as number) ||
-    (campaignData.target as number) ||
-    0;
-  const currentRaised =
-    (campaignData.currentRaised as number) ||
-    (campaignData.raisedAmount as number) ||
-    (campaignData.currentAmount as number) ||
-    (campaignData.raised as number) ||
-    0;
+  const targetGoal = campaign.target || 0;
+  const currentRaised = campaign.currentRaised || 0;
 
   const { data: coverMedia } = useCampaignCoverMedia(Number(campaign.id));
   const coverImageFilename = coverMedia?.mediaUrl || coverMedia?.url;
@@ -106,8 +96,21 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <div className="mb-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          {category}
+        <div className="mb-2 flex flex-wrap gap-1">
+          {categories && categories.length > 0 ? (
+            categories.map((cat) => (
+              <span
+                key={cat.id}
+                className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full"
+              >
+                {cat.name}
+              </span>
+            ))
+          ) : (
+            <span className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full">
+              Community
+            </span>
+          )}
         </div>
 
         <h3 className="mb-2 line-clamp-1 text-xl font-semibold tracking-tight text-foreground">
