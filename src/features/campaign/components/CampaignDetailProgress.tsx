@@ -1,19 +1,22 @@
 import type { CampaignResponse } from '@/features/campaign/types';
+import type { DonationResponseData } from '@/features/donations/types/types';
 import { formatCurrency } from '@/shared/utils/currency';
 
 interface CampaignDetailProgressProps {
   campaign: CampaignResponse;
+  donations: DonationResponseData[];
 }
 
-export function CampaignDetailProgress({ campaign }: CampaignDetailProgressProps) {
-  const rawPercent =
-    ((campaign.currentRaised ||
-      campaign.raisedAmount ||
-      campaign.currentAmount ||
-      campaign.raised ||
-      0) /
-      (campaign.goalAmount || campaign.targetAmount || campaign.target || 1)) *
-    100;
+export function CampaignDetailProgress({ campaign, donations }: CampaignDetailProgressProps) {
+  const confirmedRaisedAmount = donations.reduce((total, donation) => {
+    if (donation.type !== 'MONEY' || donation.status !== 'CONFIRMED') {
+      return total;
+    }
+
+    return total + (donation.amount || 0);
+  }, 0);
+  const goalAmount = campaign.goalAmount || campaign.targetAmount || campaign.target || 1;
+  const rawPercent = (confirmedRaisedAmount / goalAmount) * 100;
 
   const progressPercent =
     rawPercent > 0 && rawPercent < 0.01 ? '0.01' : Math.min(100, rawPercent).toFixed(2);
@@ -24,13 +27,7 @@ export function CampaignDetailProgress({ campaign }: CampaignDetailProgressProps
       <div className="flex justify-between items-end mb-2">
         <div>
           <span className="text-3xl font-bold text-green-600">
-            {formatCurrency(
-              campaign.currentRaised ||
-                campaign.raisedAmount ||
-                campaign.currentAmount ||
-                campaign.raised ||
-                0,
-            )}
+            {formatCurrency(confirmedRaisedAmount)}
           </span>
           <p className="text-gray-500 text-sm mt-1">
             raised of{' '}

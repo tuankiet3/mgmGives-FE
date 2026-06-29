@@ -19,24 +19,24 @@ import {
   Utensils,
   XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
+import { type Campaign, getCampaign } from '@/features/campaigns/api';
 import {
   cancelVNPayDonation,
   createDonation,
   createVNPayDonation,
-  type DonationPayload,
   simulateVNPayCallback,
 } from '@/features/donations/api';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
+import type { DonationPayload } from '@/features/donations/types/types';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-import { useWebSocket } from '@/shared/hooks';
-import { useCampaignDetails } from '../hooks/useCampaignDetails';
 
 const QUICK_AMOUNTS = [50000, 100000, 200000, 500000];
 
@@ -47,30 +47,26 @@ export default function CampaignDonationPage() {
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser();
 
-  const { data: response, isLoading: loading } = useCampaignDetails(id || '');
-  const campaign = response?.result;
+  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'MONEY' | 'GOODS'>('MONEY');
 
-  // Money (VNPay) Form States
   const [amount, setAmount] = useState<number | undefined>(undefined);
   const [displayAmount, setDisplayAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
 
-  // VNPay QR Code Flow States
   const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
   const [donationId, setDonationId] = useState<number | null>(null);
   const [isSubmittingVNPay, setIsSubmittingVNPay] = useState(false);
   const [isSimulating, setIsSimulating] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
 
-  // Goods Form States
   const [goodsDescription, setGoodsDescription] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [goodsAnonymous, setGoodsAnonymous] = useState(false);
   const [isSubmittingGoods, setIsSubmittingGoods] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
 
-  // Message & Goods (Option 1) States
   const [message, setMessage] = useState('');
   const [goodsCategory, setGoodsCategory] = useState('FOOD');
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
@@ -80,19 +76,37 @@ export default function CampaignDonationPage() {
     setMessage('');
   };
 
-  // Connect WebSocket for real-time update
-  useWebSocket((data) => {
-    if (donationId && data.donationId === donationId && data.status === 'CONFIRMED') {
-      setIsConfirmed(true);
-      queryClient.invalidateQueries({ queryKey: ['myDonations'] });
-      queryClient.invalidateQueries({ queryKey: ['adminDonations'] });
-      if (id) {
-        queryClient.invalidateQueries({ queryKey: ['campaign', id] });
-      }
-    }
-  });
+  useEffect(() => {
+    const fetchCampaignData = async () => {
+      try {
+        setLoading(true);
 
-  const formatVND = (value: number) => {
+        const res = await getCampaign(campaignId);
+
+        if (res.success) {
+          setCampaign(res.result);
+          return;
+        }
+
+        toast.error(res.message || 'Failed to load campaign.');
+      } catch (err) {
+        console.error(err);
+        toast.error('Failed to load campaign details.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (campaignId) {
+      fetchCampaignData();
+    }
+  }, [campaignId]);
+
+  const formatVND = (value?: number | null) => {
+    if (!value) {
+      return '0 VND';
+    }
+
     return new Intl.NumberFormat('vi-VN', {
       style: 'currency',
       currency: 'VND',
@@ -111,18 +125,30 @@ export default function CampaignDonationPage() {
 
   const handleAmountChange = (val: string) => {
     const cleanValue = val.replace(/\D/g, '');
+
     if (cleanValue === '') {
       setAmount(undefined);
       setDisplayAmount('');
-    } else {
-      const numValue = Number(cleanValue);
-      setAmount(numValue);
-      setDisplayAmount(new Intl.NumberFormat('vi-VN').format(numValue));
+      return;
     }
+
+    const numValue = Number(cleanValue);
+    setAmount(numValue);
+    setDisplayAmount(new Intl.NumberFormat('vi-VN').format(numValue));
+  };
+
+  const refreshAfterConfirmedDonation = () => {
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
+    queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
+    queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+    queryClient.invalidateQueries({ queryKey: ['campaigns'] });
   };
 
   const handleGenerateQRCode = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!amount || amount <= 0) {
       toast.error('Please enter a valid donation amount');
       return;
@@ -130,87 +156,75 @@ export default function CampaignDonationPage() {
 
     try {
       setIsSubmittingVNPay(true);
-      let res = await createVNPayDonation({
+
+      const res = await createVNPayDonation({
         campaignId,
         amount,
         anonymous,
         message: message.trim() || undefined,
       });
 
-      if (typeof res === 'string') {
-        try {
-          res = JSON.parse(res);
-        } catch (e) {
-          console.error('Failed to parse VNPay response:', e);
-        }
-      }
-
       if (res.success && res.result) {
         setQrCodeUrl(res.result.qrCodeUrl);
         setDonationId(res.result.donationId);
-        toast.success('VNPay QR Code generated successfully!');
-      } else {
-        toast.error(res.message || 'Failed to create donation request.');
+        toast.success('Your VNPay QR code is ready 💙');
+        return;
       }
+
+      toast.error(res.message || 'Failed to create donation request.');
     } catch (err) {
       console.error(err);
-      const errMsg =
-        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
-      toast.error(errMsg);
+      toast.error('Something went wrong. Please try again.');
     } finally {
       setIsSubmittingVNPay(false);
     }
   };
 
   const handleSimulatePayment = async () => {
-    if (!donationId) return;
+    if (!donationId) {
+      return;
+    }
+
     try {
       setIsSimulating(true);
-      let res = await simulateVNPayCallback(donationId);
-      if (typeof res === 'string') {
-        try {
-          res = JSON.parse(res);
-        } catch (e) {
-          console.error('Failed to parse simulation response:', e);
-        }
-      }
+
+      const res = await simulateVNPayCallback(donationId);
+
       if (res.success) {
         setIsConfirmed(true);
-        toast.success('Simulated VNPay callback success!');
-      } else {
-        toast.error(res.message || 'Simulation failed.');
+        refreshAfterConfirmedDonation();
+        return;
       }
+
+      toast.error(res.message || 'Simulation failed.');
     } catch (err) {
       console.error(err);
-      const errMsg = (err as { message?: string })?.message || 'Error during simulation.';
-      toast.error(errMsg);
+      toast.error('Error during simulation.');
     } finally {
       setIsSimulating(false);
     }
   };
 
   const handleCancelDonation = async () => {
-    if (!donationId) return;
+    if (!donationId) {
+      return;
+    }
+
     try {
       setIsCancelling(true);
-      let res = await cancelVNPayDonation(donationId);
-      if (typeof res === 'string') {
-        try {
-          res = JSON.parse(res);
-        } catch (e) {
-          console.error('Failed to parse cancel response:', e);
-        }
-      }
+
+      const res = await cancelVNPayDonation(donationId);
+
       if (res.success) {
         toast.info('Donation request cancelled.');
         navigate(`/campaigns/${campaignId}`);
-      } else {
-        toast.error(res.message || 'Failed to cancel donation.');
+        return;
       }
+
+      toast.error(res.message || 'Failed to cancel donation.');
     } catch (err) {
       console.error(err);
-      const errMsg = (err as { message?: string })?.message || 'Error during cancellation.';
-      toast.error(errMsg);
+      toast.error('Error during cancellation.');
     } finally {
       setIsCancelling(false);
     }
@@ -218,10 +232,12 @@ export default function CampaignDonationPage() {
 
   const handleSubmitGoods = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!goodsDescription.trim()) {
       toast.error('Please describe the goods you wish to donate');
       return;
     }
+
     if (deliveryMethod === 'COURIER' && !transactionId.trim()) {
       toast.error('Please provide a Shipping Slip / Tracking ID');
       return;
@@ -229,6 +245,7 @@ export default function CampaignDonationPage() {
 
     try {
       setIsSubmittingGoods(true);
+
       const payload: DonationPayload = {
         campaignId,
         donationType: 'GOODS',
@@ -240,26 +257,18 @@ export default function CampaignDonationPage() {
         deliveryMethod,
       };
 
-      let res = await createDonation(payload);
-      if (typeof res === 'string') {
-        try {
-          res = JSON.parse(res);
-        } catch (e) {
-          console.error('Failed to parse goods donation response:', e);
-        }
-      }
+      const res = await createDonation(payload);
+
       if (res.success) {
-        toast.success(res.message || 'Goods donation submitted successfully!');
-        // Redirect to detail page
+        refreshAfterConfirmedDonation();
         navigate(`/campaigns/${campaignId}`);
-      } else {
-        toast.error(res.message || 'Failed to submit goods donation.');
+        return;
       }
+
+      toast.error(res.message || 'Failed to submit goods donation.');
     } catch (err) {
       console.error(err);
-      const errMsg =
-        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
-      toast.error(errMsg);
+      toast.error('Something went wrong. Please try again.');
     } finally {
       setIsSubmittingGoods(false);
     }
@@ -286,9 +295,7 @@ export default function CampaignDonationPage() {
     );
   }
 
-  const isClosed =
-    campaign.status === 'COMPLETED' ||
-    (campaign.endDate && new Date(campaign.endDate) < new Date());
+  const isClosed = campaign.status === 'COMPLETED' || new Date(campaign.endDate) < new Date();
 
   if (isClosed) {
     return (
@@ -309,7 +316,6 @@ export default function CampaignDonationPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      {/* Navigation Header */}
       <div className="flex items-center gap-3">
         <Link
           to={`/campaigns/${campaignId}`}
@@ -320,9 +326,7 @@ export default function CampaignDonationPage() {
         <span className="text-xs font-semibold text-gray-400">Back to Campaign Detail</span>
       </div>
 
-      {/* Main Donation Container */}
       <div className="rounded-2xl border border-gray-200 bg-white shadow-lg overflow-hidden">
-        {/* Campaign Mini Header */}
         <div className="p-6 border-b border-gray-100 bg-gray-50/50">
           <div className="flex justify-between items-start gap-4 flex-wrap">
             <div className="space-y-1">
@@ -340,6 +344,7 @@ export default function CampaignDonationPage() {
               Active
             </Badge>
           </div>
+
           <div className="grid grid-cols-2 gap-4 text-xs text-gray-500 font-medium border-t border-gray-200/60 mt-4 pt-3">
             <div className="flex items-center gap-1.5">
               <User className="h-3.5 w-3.5 text-gray-400" />
@@ -352,15 +357,12 @@ export default function CampaignDonationPage() {
               <Calendar className="h-3.5 w-3.5 text-gray-400" />
               <span>
                 Ends on:{' '}
-                <span className="font-semibold text-gray-700">
-                  {campaign.endDate ? formatDate(campaign.endDate) : 'N/A'}
-                </span>
+                <span className="font-semibold text-gray-700">{formatDate(campaign.endDate)}</span>
               </span>
             </div>
           </div>
         </div>
 
-        {/* Tab Selection */}
         {!qrCodeUrl && (
           <div className="flex border-b border-gray-100 p-2 bg-gray-50/20">
             <button
@@ -377,6 +379,7 @@ export default function CampaignDonationPage() {
               />
               Donate Money (VNPay)
             </button>
+
             <button
               type="button"
               onClick={() => handleTabChange('GOODS')}
@@ -394,7 +397,6 @@ export default function CampaignDonationPage() {
           </div>
         )}
 
-        {/* Success View */}
         {isConfirmed ? (
           <div className="p-8 text-center space-y-5 animate-fadeIn">
             <div className="h-16 w-16 bg-green-50 rounded-full flex items-center justify-center text-green-600 mx-auto scale-100 animate-pulse border border-green-200">
@@ -404,10 +406,8 @@ export default function CampaignDonationPage() {
               <h2 className="text-xl font-extrabold text-gray-900">Payment Successful!</h2>
               <p className="text-sm text-gray-500 max-w-sm mx-auto leading-normal">
                 Thank you! Your donation of{' '}
-                <span className="font-bold text-gray-900">
-                  {amount ? formatVND(amount) : '0 VND'}
-                </span>{' '}
-                to <span className="font-semibold text-gray-850">"{campaign.title}"</span> has been
+                <span className="font-bold text-gray-900">{formatVND(amount)}</span> to{' '}
+                <span className="font-semibold text-gray-800">"{campaign.title}"</span> has been
                 confirmed.
               </p>
             </div>
@@ -423,7 +423,6 @@ export default function CampaignDonationPage() {
             </div>
           </div>
         ) : activeTab === 'MONEY' ? (
-          /* Money Donation Section */
           <div className="p-6 md:p-8 space-y-6">
             {!qrCodeUrl ? (
               <form onSubmit={handleGenerateQRCode} className="space-y-5">
@@ -440,7 +439,6 @@ export default function CampaignDonationPage() {
                     required
                   />
 
-                  {/* Quick Pick buttons */}
                   <div className="flex flex-wrap gap-2 mt-2">
                     {QUICK_AMOUNTS.map((amt) => (
                       <button
@@ -458,14 +456,17 @@ export default function CampaignDonationPage() {
                   </div>
                 </div>
 
-                {/* Dedication Message */}
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
                       Leave a dedication (optional)
                     </Label>
                     <span
-                      className={`text-[10px] ${message.length > 280 ? 'text-red-500 font-bold' : 'text-gray-400 font-medium'}`}
+                      className={`text-[10px] ${
+                        message.length > 280
+                          ? 'text-red-500 font-bold'
+                          : 'text-gray-400 font-medium'
+                      }`}
                     >
                       {message.length} / 280
                     </span>
@@ -481,7 +482,6 @@ export default function CampaignDonationPage() {
                   />
                 </div>
 
-                {/* Anonymous Option */}
                 <div className="py-2 border-y border-gray-100/80">
                   <Checkbox
                     id="anonymous"
@@ -511,7 +511,6 @@ export default function CampaignDonationPage() {
                 </div>
               </form>
             ) : (
-              /* QR Code Scan and Simulation Section */
               <div className="space-y-6 animate-fadeIn text-center">
                 <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100/50 text-left space-y-1">
                   <div className="text-xs text-blue-600 font-bold uppercase">
@@ -519,13 +518,11 @@ export default function CampaignDonationPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-y-1 text-sm pt-1">
                     <span className="text-gray-500">Amount:</span>
-                    <span className="font-bold text-gray-900 text-right">
-                      {amount ? formatVND(amount) : ''}
-                    </span>
+                    <span className="font-bold text-gray-900 text-right">{formatVND(amount)}</span>
                     <span className="text-gray-500">Identity:</span>
                     <span className="font-semibold text-gray-800 text-right">
                       {anonymous ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+                        <span className="inline-flex items-center gap-1 text-xs text-gray-400 justify-end">
                           <EyeOff className="h-3 w-3" /> Anonymous
                         </span>
                       ) : (
@@ -535,7 +532,6 @@ export default function CampaignDonationPage() {
                   </div>
                 </div>
 
-                {/* QR Code Container */}
                 <div className="bg-white p-6 border rounded-2xl max-w-sm mx-auto shadow-md space-y-4">
                   <div className="flex items-center justify-center gap-2 text-sm font-bold text-gray-800 border-b pb-3 mb-2">
                     <QrCode className="h-5 w-5 text-blue-600" />
@@ -554,7 +550,6 @@ export default function CampaignDonationPage() {
                   </p>
                 </div>
 
-                {/* Simulation Button */}
                 <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-5 text-center space-y-3">
                   <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-amber-800 uppercase tracking-wider">
                     <ShieldCheck className="h-4 w-4" />
@@ -576,7 +571,6 @@ export default function CampaignDonationPage() {
                   </Button>
                 </div>
 
-                {/* Cancel Donation Action */}
                 <div className="max-w-sm mx-auto">
                   <Button
                     type="button"
@@ -592,13 +586,12 @@ export default function CampaignDonationPage() {
 
                 <div className="flex justify-center text-xs text-gray-400 items-center gap-2">
                   <span className="h-2 w-2 bg-blue-600 rounded-full animate-ping" />
-                  Listening for real-time payment updates...
+                  Waiting for payment confirmation...
                 </div>
               </div>
             )}
           </div>
         ) : (
-          /* Goods Donation Section */
           <form onSubmit={handleSubmitGoods} className="p-6 md:p-8 space-y-5">
             <div className="space-y-2">
               <Label htmlFor="goodsDescription">
@@ -615,7 +608,6 @@ export default function CampaignDonationPage() {
               />
             </div>
 
-            {/* Category Selectable Cards */}
             <div className="space-y-3">
               <Label className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
                 Category <span className="text-red-500">*</span>
@@ -630,6 +622,7 @@ export default function CampaignDonationPage() {
                 ].map((cat) => {
                   const Icon = cat.icon;
                   const isSelected = goodsCategory === cat.value;
+
                   return (
                     <button
                       key={cat.value}
@@ -642,12 +635,18 @@ export default function CampaignDonationPage() {
                       }`}
                     >
                       <div
-                        className={`p-2.5 rounded-lg border transition-all mb-2.5 ${isSelected ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-50 text-gray-500 border-gray-100 group-hover:bg-white'}`}
+                        className={`p-2.5 rounded-lg border transition-all mb-2.5 ${
+                          isSelected
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-gray-50 text-gray-500 border-gray-100 group-hover:bg-white'
+                        }`}
                       >
                         <Icon className="h-5 w-5" />
                       </div>
                       <span
-                        className={`text-xs font-semibold leading-tight ${isSelected ? 'text-blue-700 font-bold' : 'text-gray-600'}`}
+                        className={`text-xs font-semibold leading-tight ${
+                          isSelected ? 'text-blue-700 font-bold' : 'text-gray-600'
+                        }`}
                       >
                         {cat.label}
                       </span>
@@ -662,7 +661,6 @@ export default function CampaignDonationPage() {
               </div>
             </div>
 
-            {/* Delivery Method Selectable Cards */}
             <div className="space-y-3">
               <Label className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
                 Delivery Method <span className="text-red-500">*</span>
@@ -685,12 +683,14 @@ export default function CampaignDonationPage() {
                 ].map((method) => {
                   const Icon = method.icon;
                   const isSelected = deliveryMethod === method.value;
+
                   return (
                     <button
                       key={method.value}
                       type="button"
                       onClick={() => {
                         setDeliveryMethod(method.value);
+
                         if (method.value !== 'COURIER') {
                           setTransactionId('');
                         }
@@ -702,13 +702,19 @@ export default function CampaignDonationPage() {
                       }`}
                     >
                       <div
-                        className={`p-3 rounded-xl border transition-all shrink-0 ${isSelected ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-50 text-gray-500 border-gray-100 group-hover:bg-white'}`}
+                        className={`p-3 rounded-xl border transition-all shrink-0 ${
+                          isSelected
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-gray-50 text-gray-500 border-gray-100 group-hover:bg-white'
+                        }`}
                       >
                         <Icon className="h-6 w-6" />
                       </div>
                       <div className="space-y-1 pr-6">
                         <div
-                          className={`text-sm font-bold leading-tight ${isSelected ? 'text-blue-700' : 'text-gray-800'}`}
+                          className={`text-sm font-bold leading-tight ${
+                            isSelected ? 'text-blue-700' : 'text-gray-800'
+                          }`}
                         >
                           {method.label}
                         </div>
@@ -745,14 +751,15 @@ export default function CampaignDonationPage() {
               </div>
             )}
 
-            {/* Dedication Message */}
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="goodsMessage" className="font-semibold text-gray-700">
                   Leave a dedication (optional)
                 </Label>
                 <span
-                  className={`text-[10px] ${message.length > 280 ? 'text-red-500 font-bold' : 'text-gray-400 font-medium'}`}
+                  className={`text-[10px] ${
+                    message.length > 280 ? 'text-red-500 font-bold' : 'text-gray-400 font-medium'
+                  }`}
                 >
                   {message.length} / 280
                 </span>
@@ -768,7 +775,6 @@ export default function CampaignDonationPage() {
               />
             </div>
 
-            {/* Anonymous Option */}
             <div className="py-2 border-y border-gray-100/80">
               <Checkbox
                 id="goodsAnonymous"

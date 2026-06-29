@@ -254,12 +254,12 @@ export default function AdminDonationManagement() {
                       <TableCell>
                         {donation.type === 'MONEY' ? (
                           <span className="font-semibold text-gray-950">
-                            {formatVND(donation.amount)}
+                            {donation.amount != null ? formatVND(donation.amount) : '—'}
                           </span>
                         ) : (
                           <span
                             className="text-gray-600 text-sm line-clamp-1 max-w-[150px]"
-                            title={donation.detail}
+                            title={donation.detail ?? undefined}
                           >
                             {donation.detail}
                           </span>

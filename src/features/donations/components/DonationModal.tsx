@@ -1,13 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import * as z from 'zod';
+import { createDonation } from '@/features/donations/api';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys.ts';
+import type { DonationPayload } from '@/features/donations/types/types.ts';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-import { createDonation, type DonationPayload } from '../api';
 
 const donationSchema = z.object({
   donationType: z.enum(['MONEY', 'GOODS']),
@@ -56,7 +59,7 @@ export function DonationModal({
       anonymous: false,
     },
   });
-
+  const queryClient = useQueryClient();
   const donationType = watch('donationType');
   const amount = watch('amount');
   const displayAmount = amount ? new Intl.NumberFormat('vi-VN').format(Number(amount)) : '';
@@ -84,26 +87,30 @@ export function DonationModal({
         transactionId: data.transactionId,
       };
 
-      let res = await createDonation(payload);
-      if (typeof res === 'string') {
-        try {
-          res = JSON.parse(res);
-        } catch (e) {
-          console.error('Failed to parse donation response:', e);
-        }
-      }
+      const res = await createDonation(payload);
+
       if (res.success) {
         toast.success(res.message || 'Donation submitted successfully!');
+
+        queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
+        queryClient.invalidateQueries({ queryKey: ['followed-campaigns'] });
+        queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+
         reset();
-        if (onSuccess) onSuccess(data.amount);
+
+        if (onSuccess) {
+          onSuccess(data.amount);
+        }
+
         onClose();
-      } else {
-        toast.error(res.message || 'Failed to submit donation.');
+        return;
       }
+
+      toast.error(res.message || 'Failed to submit donation.');
     } catch (err) {
       console.error(err);
-      const errMsg =
-        (err as { message?: string })?.message || 'Something went wrong. Please try again.';
+
+      const errMsg = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
       toast.error(errMsg);
     }
   };

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   Calendar,
@@ -14,6 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { getMyDonations } from '@/features/donations/api';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
+import type { DonationType } from '@/features/donations/types/types.ts';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
@@ -32,8 +35,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
-import { useWebSocket } from '@/shared/hooks';
-import { type DonationType, getMyDonations } from '../api';
 
 const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
   { value: '', label: 'All Types' },
@@ -44,8 +45,6 @@ const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
 const PAGE_SIZE = 10;
 
 export default function MyDonationsPage() {
-  const queryClient = useQueryClient();
-
   // ── Search & filter state (client-side only) ───────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<DonationType | ''>('');
@@ -59,15 +58,9 @@ export default function MyDonationsPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['myDonations'],
+    queryKey: donationQueryKeys.myDonations,
     queryFn: getMyDonations,
     staleTime: 5000,
-  });
-
-  // ── Enable Real-time update via WebSocket ──────────────────────────────────
-  useWebSocket(() => {
-    console.log('Real-time update triggered. Refetching donations...');
-    queryClient.invalidateQueries({ queryKey: ['myDonations'] });
   });
 
   const donations = response?.result || [];
@@ -78,7 +71,7 @@ export default function MyDonationsPage() {
       const matchesSearch =
         searchQuery.trim() === '' ||
         d.campaignName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        d.transactionId?.toLowerCase().includes(searchQuery.toLowerCase());
+        (d.transactionId && d.transactionId.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesType = filterType === '' || d.type === filterType;
       const matchesAnonymous = !filterAnonymous || d.isAnonymous;
@@ -124,7 +117,11 @@ export default function MyDonationsPage() {
     }
   };
 
-  const formatVND = (value: number) => {
+  const formatVND = (value?: number | null) => {
+    if (!value) {
+      return '—';
+    }
+
     return new Intl.NumberFormat('vi-VN', {
       style: 'currency',
       currency: 'VND',
@@ -509,7 +506,7 @@ export default function MyDonationsPage() {
                       ) : (
                         <span
                           className="text-sm text-slate-600 line-clamp-1 max-w-[180px]"
-                          title={donation.detail}
+                          title={donation.detail ?? undefined}
                         >
                           {donation.detail}
                         </span>

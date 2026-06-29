@@ -60,7 +60,7 @@ export default function CampaignDetailPage() {
         <div className="lg:col-span-2 space-y-8">
           <CampaignDetailAbout campaign={campaign} />
 
-          <CampaignDetailProgress campaign={campaign} />
+          <CampaignDetailProgress campaign={campaign} donations={donationsProps.donations} />
 
           <CampaignDetailGallery campaign={campaign} />
 

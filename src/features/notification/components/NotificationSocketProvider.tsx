@@ -1,10 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-
-import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket';
-import type { NotificationPayload } from '@/features/notification/types/types';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
+import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket.ts';
+import type { NotificationPayload } from '@/features/notification/types/types.ts';
 
 interface NotificationSocketProviderProps {
   children: ReactNode;
@@ -15,25 +15,71 @@ export function NotificationSocketProvider({ children }: NotificationSocketProvi
   const navigate = useNavigate();
 
   useNotificationSocket((notification) => {
-    showNotificationToast(notification, navigate);
+    const toastContent = getNotificationToastContent(notification);
+
+    toast(toastContent.title, {
+      description: toastContent.description,
+      action: notification.linkUrl
+        ? {
+            label: 'View',
+            onClick: () => navigate(notification.linkUrl as string),
+          }
+        : undefined,
+    });
 
     queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    invalidateRelatedQueries(notification, queryClient);
   });
 
   return <>{children}</>;
 }
 
-function showNotificationToast(
-  notification: NotificationPayload,
-  navigate: (path: string) => void,
-) {
-  toast(notification.title, {
-    description: notification.message,
-    action: notification.linkUrl
-      ? {
-          label: 'View',
-          onClick: () => navigate(notification.linkUrl as string),
-        }
-      : undefined,
-  });
+function getNotificationToastContent(notification: NotificationPayload) {
+  switch (notification.type) {
+    case 'DONATION_CONFIRMED':
+      return {
+        title: `💖 ${notification.title}`,
+        description: notification.message,
+      };
+
+    case 'CAMPAIGN_DONATION_CONFIRMED':
+      return {
+        title: `🎉 ${notification.title}`,
+        description: notification.message,
+      };
+
+    // case 'DONATION_FAILED':
+    //   return {
+    //     title: `⚠️ ${notification.title}`,
+    //     description: notification.message,
+    //   };
+
+    default:
+      return {
+        title: notification.title,
+        description: notification.message,
+      };
+  }
+}
+
+function invalidateRelatedQueries(notification: NotificationPayload, queryClient: QueryClient) {
+  switch (notification.type) {
+    case 'DONATION_CONFIRMED':
+      // case 'DONATION_FAILED':
+      queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
+      queryClient.invalidateQueries({ queryKey: ['campaignDonations'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      break;
+
+    case 'CAMPAIGN_DONATION_CONFIRMED':
+      queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
+      queryClient.invalidateQueries({ queryKey: ['campaignDonations'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      break;
+
+    default:
+      break;
+  }
 }

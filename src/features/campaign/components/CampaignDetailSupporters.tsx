@@ -187,7 +187,7 @@ export function CampaignDetailSupporters({
                           <div className="space-y-2">
                             {d.type === 'MONEY' ? (
                               <span className="text-sm font-bold text-gray-900">
-                                {formatVND(d.amount)}
+                                {d.amount != null ? formatVND(d.amount) : '—'}
                               </span>
                             ) : (
                               <div className="space-y-1.5">
@@ -309,7 +309,7 @@ export function CampaignDetailSupporters({
                             {d.type === 'MONEY' ? (
                               <>
                                 <Coins className="h-4 w-4 text-emerald-500" />
-                                <span>Donated {formatVND(d.amount)}</span>
+                                <span>Donated {d.amount != null ? formatVND(d.amount) : '—'}</span>
                               </>
                             ) : (
                               <>

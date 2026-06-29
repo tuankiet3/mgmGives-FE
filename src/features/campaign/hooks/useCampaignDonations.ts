@@ -1,21 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
-import {
-  type DonationResponseData,
-  getCampaignDonations,
-  hideDonationMessage,
-} from '@/features/donations/api';
-import { useWebSocket } from '@/shared/hooks';
+import { getCampaignDonations, hideDonationMessage } from '@/features/donations/api';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 
 export const useCampaignDonations = (campaignIdStr: string | undefined) => {
-  const queryClient = useQueryClient();
   const campaignId = Number(campaignIdStr);
-
-  const [donations, setDonations] = useState<DonationResponseData[]>([]);
-  const [loadingDonations, setLoadingDonations] = useState(false);
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const queryClient = useQueryClient();
 
   const [mainTab, setMainTab] = useState<'LEDGER' | 'WALL'>('LEDGER');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'MONEY' | 'GOODS'>('ALL');
@@ -23,42 +15,28 @@ export const useCampaignDonations = (campaignIdStr: string | undefined) => {
   const itemsPerPage = 5;
   const [wallPage, setWallPage] = useState(0);
 
-  // Websocket
-  useWebSocket(() => {
-    setRefreshTrigger((prev) => prev + 1);
-    if (campaignIdStr) {
-      queryClient.invalidateQueries({ queryKey: ['campaign', campaignIdStr] });
-    }
-  }, `/topic/campaigns/${campaignId}/donations`);
+  const { data: donations = [], isLoading: loadingDonations } = useQuery({
+    queryKey: donationQueryKeys.campaignDonations(campaignId),
+    queryFn: async () => {
+      const res = await getCampaignDonations(campaignId);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: forces refetch
-  useEffect(() => {
-    const fetchDonations = async () => {
-      if (!campaignId) return;
-      try {
-        setLoadingDonations(true);
-        const res = await getCampaignDonations(campaignId);
-        if (res.success) {
-          setDonations(res.result || []);
-        } else {
-          toast.error(res.message || 'Failed to load donations.');
-        }
-      } catch (err) {
-        console.error(err);
-        toast.error('Failed to load donations.');
-      } finally {
-        setLoadingDonations(false);
+      if (!res.success) {
+        throw new Error(res.message || 'Failed to load donations.');
       }
-    };
-    fetchDonations();
-  }, [campaignId, refreshTrigger]);
+
+      return (res.result || []).filter((donation) => donation.status === 'CONFIRMED');
+    },
+    enabled: !!campaignId,
+  });
 
   const handleToggleMessageHide = async (donationId: number, currentHiddenStatus: boolean) => {
     try {
       const res = await hideDonationMessage(donationId, !currentHiddenStatus);
       if (res.success) {
         toast.success(`Message ${!currentHiddenStatus ? 'hidden' : 'unhidden'} successfully.`);
-        setRefreshTrigger((prev) => prev + 1);
+        queryClient.invalidateQueries({
+          queryKey: donationQueryKeys.campaignDonations(campaignId),
+        });
       } else {
         toast.error(res.message || 'Failed to update message visibility.');
       }
