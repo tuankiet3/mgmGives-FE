@@ -84,7 +84,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     setError,
     clearErrors,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<CampaignFormValues>({
     resolver: zodResolver(campaignSchema),
     defaultValues: {
@@ -185,9 +185,10 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       setValue(
         'categories',
         selectedCategoryIds.filter((cid) => cid !== id),
+        { shouldDirty: true },
       );
     } else {
-      setValue('categories', [...selectedCategoryIds, id]);
+      setValue('categories', [...selectedCategoryIds, id], { shouldDirty: true });
     }
     clearErrors('categories');
   };
@@ -212,7 +213,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         onSuccess: (newCat) => {
           toast.success(`Category "${newCat.name}" suggested successfully!`);
           setSuggestedCategories((prev) => [...prev, newCat]);
-          setValue('categories', [...selectedCategoryIds, newCat.id]);
+          setValue('categories', [...selectedCategoryIds, newCat.id], { shouldDirty: true });
           clearErrors('categories');
         },
         onError: (err) => {
@@ -397,6 +398,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     control,
     errors,
     isSubmitting,
+    isDirty,
     submittingType,
     selectedCategoryIds,
     handleToggleCategory,

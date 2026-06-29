@@ -47,8 +47,11 @@ export default function CampaignDetailPage() {
   return (
     <div className="max-w-6xl mx-auto px-0 py-2">
       <nav className="flex items-center text-sm text-gray-500 mb-6">
-        <Link to={ROUTES.CAMPAIGNS} className="hover:text-gray-900 transition-colors">
-          Campaigns
+        <Link
+          to={isCampaignCreator ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS}
+          className="hover:text-gray-900 transition-colors"
+        >
+          {isCampaignCreator ? 'My Campaigns' : 'Campaigns'}
         </Link>
         <ChevronRight className="w-4 h-4 mx-2 text-gray-400" />
         <span className="text-gray-900 font-medium truncate">{campaign.title}</span>

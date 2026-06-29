@@ -51,7 +51,11 @@ export const updateCampaign = async (
 };
 
 export const deleteCampaign = async (id: number): Promise<void> => {
-  await apiClient.delete<ApiResponse<void>>(`${API_ENDPOINTS.CAMPAIGN.BASE}/${id}`);
+  console.log('campaignApi.deleteCampaign called for ID:', id);
+  const url = `${API_ENDPOINTS.CAMPAIGN.BASE}/${id}`;
+  console.log('Sending DELETE request to:', url);
+  await apiClient.delete<ApiResponse<void>>(url);
+  console.log('apiClient.delete resolved successfully');
 };
 
 export const getCampaigns = async (

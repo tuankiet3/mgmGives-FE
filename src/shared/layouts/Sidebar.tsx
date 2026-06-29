@@ -1,5 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Compass, Heart, LayoutDashboard, Megaphone, Plus, Sparkles, Star } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useAuthUser } from '@/features/auth/hooks';
+import { useCampaignDetails } from '@/features/campaign/hooks';
 import { Logo } from '@/shared/components/ui/Logo';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
@@ -14,6 +17,37 @@ const navItems = [
 
 export default function Sidebar() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { data: user } = useAuthUser();
+  const queryClient = useQueryClient();
+
+  // Extract campaign ID if we are on a campaign subroute
+  const campaignMatch = pathname.match(/^\/campaigns\/(\d+)/);
+  const campaignId = campaignMatch ? campaignMatch[1] : null;
+
+  // Fetch campaign details and check creator ownership
+  const { data: campaignResponse } = useCampaignDetails(campaignId || '');
+  const campaignData =
+    campaignResponse?.result ||
+    queryClient.getQueryData<{ result?: { creatorId?: number } }>(['campaign', campaignId])?.result;
+  const isOwnCampaignDetail = campaignData?.creatorId && user?.id === campaignData.creatorId;
+
+  const isItemActive = (to: string) => {
+    if (to === ROUTES.DASHBOARD) {
+      return pathname === ROUTES.DASHBOARD || pathname === '/';
+    }
+    if (to === ROUTES.MY_CAMPAIGNS) {
+      if (pathname.startsWith(ROUTES.MY_CAMPAIGNS)) return true;
+      if (campaignId && isOwnCampaignDetail) return true;
+      return false;
+    }
+    if (to === ROUTES.CAMPAIGNS) {
+      if (pathname === ROUTES.CAMPAIGNS) return true;
+      if (campaignId && !isOwnCampaignDetail) return true;
+      return false;
+    }
+    return pathname.startsWith(to);
+  };
 
   return (
     <aside
@@ -41,10 +75,10 @@ export default function Sidebar() {
             <li key={item.to}>
               <NavLink
                 to={item.to}
-                className={({ isActive }) =>
+                className={() =>
                   cn(
                     'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
-                    isActive
+                    isItemActive(item.to)
                       ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
                   )

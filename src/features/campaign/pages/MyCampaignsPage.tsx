@@ -1,9 +1,11 @@
-import { AlertTriangle, Calendar, DollarSign, Edit3, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Calendar, Edit3, PiggyBank, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
+import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
 import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
 import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
@@ -37,8 +39,8 @@ const PRIORITY_CONFIG: Record<
 };
 
 export default function MyCampaignsPage() {
-  const { data: user } = useAuthUser();
   const navigate = useNavigate();
+  const { data: user } = useAuthUser();
 
   const {
     data: pageData,
@@ -48,6 +50,7 @@ export default function MyCampaignsPage() {
     refetch,
   } = useCampaignsQuery({ userId: user?.id }, { enabled: !!user?.id });
   const deleteCampaignMutation = useDeleteCampaignMutation();
+  const [campaignToDelete, setCampaignToDelete] = useState<CampaignResponse | null>(null);
 
   const campaigns = pageData?.content || [];
 
@@ -59,15 +62,16 @@ export default function MyCampaignsPage() {
     navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)));
   };
 
-  const handleDeleteDraft = (id: number) => {
-    if (window.confirm('Are you sure you want to delete this draft campaign?')) {
-      deleteCampaignMutation.mutate(id, {
+  const handleDeleteConfirm = () => {
+    if (campaignToDelete) {
+      deleteCampaignMutation.mutate(campaignToDelete.id, {
         onSuccess: () => {
-          toast.success('Draft campaign deleted successfully!');
+          toast.success('Campaign deleted successfully!');
+          setCampaignToDelete(null);
           refetch();
         },
         onError: (err) => {
-          toast.error(err.message || 'Failed to delete draft campaign');
+          toast.error(err.message || 'Failed to delete campaign');
         },
       });
     }
@@ -175,7 +179,7 @@ export default function MyCampaignsPage() {
                   {/* Details Grid */}
                   <div className="space-y-2 pt-2 text-xs text-gray-600 border-t border-gray-50">
                     <div className="flex items-center gap-1.5">
-                      <DollarSign className="h-4 w-4 text-gray-400 shrink-0" />
+                      <PiggyBank className="h-4 w-4 text-gray-400 shrink-0" />
                       <span>{formatCurrency(c.target)}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -216,17 +220,22 @@ export default function MyCampaignsPage() {
                 <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
                   <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
                   <div className="flex items-center gap-2">
-                    {/* Delete button (now based on isEditable) */}
-                    {c.isEditable && (
-                      <button
+                    {/* Delete button (DRAFT or REJECTED status) */}
+                    {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                      <Button
                         type="button"
-                        onClick={() => handleDeleteDraft(c.id)}
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCampaignToDelete(c);
+                        }}
                         disabled={deleteCampaignMutation.isPending}
-                        className="p-2 text-gray-400 hover:text-red-600 transition-colors rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors rounded-lg cursor-pointer border-gray-200 flex items-center justify-center shrink-0"
                         title="Delete Campaign"
                       >
-                        <Trash2 className="h-4.5 w-4.5" />
-                      </button>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     )}
 
                     {/* Edit button (based on isEditable) */}
@@ -241,6 +250,16 @@ export default function MyCampaignsPage() {
                         Edit / Submit
                       </Button>
                     )}
+
+                    {/* View Details button (All statuses) */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate(`/campaigns/${c.id}`)}
+                      className="flex items-center gap-1 cursor-pointer"
+                    >
+                      View Details
+                    </Button>
                   </div>
                 </div>
               </div>
@@ -248,6 +267,35 @@ export default function MyCampaignsPage() {
           })}
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <Dialog
+        isOpen={campaignToDelete !== null}
+        onClose={() => setCampaignToDelete(null)}
+        title="Delete Campaign"
+      >
+        <div className="mt-2">
+          <p className="text-sm text-gray-500 leading-relaxed">
+            Are you sure you want to delete the campaign{' '}
+            <span className="font-semibold text-gray-900">"{campaignToDelete?.title}"</span>? This
+            action cannot be undone.
+          </p>
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+          <Button type="button" variant="outline" onClick={() => setCampaignToDelete(null)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={handleDeleteConfirm}
+            disabled={deleteCampaignMutation.isPending}
+          >
+            {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Bookmark, Clock, Heart, MessageSquare, Share2, Users } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useAuthUser } from '@/features/auth/hooks';
 import { followCampaign, unfollowCampaign } from '@/features/campaign/api';
 import type { CampaignResponse } from '@/features/campaign/types';
 import { ROUTES } from '@/shared/constants/routes';
@@ -14,8 +15,11 @@ interface CampaignDetailSidebarProps {
 export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: user } = useAuthUser();
   const [isFollowed, setIsFollowed] = useState(campaign.isFollowed || false);
   const [isToggling, setIsToggling] = useState(false);
+
+  const isOwnCampaign = user?.id === campaign.creatorId;
 
   useEffect(() => {
     if (campaign.isFollowed !== undefined) {
@@ -80,7 +84,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           </div>
         </div>
 
-        {!isEnded && (
+        {!isEnded && !isOwnCampaign && (
           <button
             type="button"
             onClick={() => navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))}
@@ -89,13 +93,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             <Heart className="w-5 h-5" /> Donate Now
           </button>
         )}
-        <button
-          type="button"
-          className="w-full bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold py-3 px-4 rounded-xl transition-colors mb-6 flex items-center justify-center gap-2 shadow-sm"
-        >
-          <Users className="w-5 h-5" /> Join as Volunteer
-        </button>
-        <div className="flex gap-4 border-t border-gray-100 pt-4">
+        {!isOwnCampaign && (
           <button
             type="button"
             onClick={handleToggleFollow}
@@ -104,9 +102,22 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
               isFollowed ? 'text-primary' : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current' : ''}`} />
-            {isFollowed ? 'Followed' : 'Follow'}
+            <Users className="w-5 h-5" /> Join as Volunteer
           </button>
+        )}
+        <div className="flex gap-4 border-t border-gray-100 pt-4">
+          {!isOwnCampaign && (
+            <button
+              type="button"
+              onClick={handleToggleFollow}
+              className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer ${
+                isFollowed ? 'text-primary' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current' : ''}`} />
+              {isFollowed ? 'Followed' : 'Follow'}
+            </button>
+          )}
           <button
             type="button"
             className="flex-1 flex items-center justify-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
