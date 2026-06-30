@@ -6,5 +6,6 @@ export const useCampaignDetails = (id: string) => {
     queryKey: ['campaign', id],
     queryFn: () => campaignApi.getCampaign(id),
     enabled: !!id,
+    retry: false,
   });
 };

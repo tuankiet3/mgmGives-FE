@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom';
 import { ProfilePage } from '@/features/profile';
 import { AdminAppLayout } from '@/shared/layouts';
+import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import {
   AdminCampaignDetailPage,
   AdminCampaignsPage,
@@ -47,6 +48,10 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'profile',
         element: <ProfilePage isAdminRoute />,
+      },
+      {
+        path: '*',
+        element: <NotFoundPage backTo="/admin" backToText="Back to Admin Dashboard" />,
       },
     ],
   },

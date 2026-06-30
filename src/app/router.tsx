@@ -13,10 +13,12 @@ import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
+import RootNotFoundRedirect from '@/shared/components/RootNotFoundRedirect';
 import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
+import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
 
@@ -104,6 +106,10 @@ export const router = createBrowserRouter([
             path: ROUTES.MY_DONATIONS,
             element: <MyDonationsPage />,
           },
+          {
+            path: 'not-found',
+            element: <NotFoundPage backTo={ROUTES.DASHBOARD} backToText="Back to Dashboard" />,
+          },
         ],
       },
     ],
@@ -113,5 +119,11 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute adminOnly />,
     children: adminRoutes,
+  },
+
+  // Root fallback for unauthenticated users & invalid paths
+  {
+    path: '*',
+    element: <RootNotFoundRedirect />,
   },
 ]);

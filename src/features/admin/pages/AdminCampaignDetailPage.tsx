@@ -18,6 +18,7 @@ import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
 import { ROUTES } from '@/shared/constants/routes';
+import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getAdminCampaignById } from '../api/adminCampaignApi';
 import RejectCampaignDialog from '../components/RejectCampaignDialog';
@@ -120,19 +121,12 @@ export default function AdminCampaignDetailPage() {
 
   if (!campaign) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-        <AlertTriangle className="h-12 w-12 text-amber-500" />
-        <h3 className="text-lg font-semibold text-gray-900">Campaign not found</h3>
-        <p className="text-gray-500 max-w-sm">
-          The campaign you are looking for does not exist or you do not have permission to view it.
-        </p>
-        <Link to={ROUTES.ADMIN_CAMPAIGNS}>
-          <Button className="flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Campaigns
-          </Button>
-        </Link>
-      </div>
+      <NotFoundPage
+        title="Campaign Not Found"
+        description="The campaign you are looking for does not exist, has been removed, or you do not have permission to view it."
+        backTo={ROUTES.ADMIN_CAMPAIGNS}
+        backToText="Back to Campaigns"
+      />
     );
   }
 

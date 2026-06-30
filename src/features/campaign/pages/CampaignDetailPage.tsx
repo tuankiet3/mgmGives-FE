@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { useAuthUser } from '@/features/auth/hooks';
 import { ROUTES } from '@/shared/constants/routes';
+import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import {
   CampaignDetailAbout,
   CampaignDetailGallery,
@@ -35,12 +36,12 @@ export default function CampaignDetailPage() {
 
   if (error || !campaign) {
     return (
-      <div className="text-center py-12 text-gray-500">
-        <p>Campaign not found or an error occurred.</p>
-        <Link to={ROUTES.CAMPAIGNS} className="text-primary hover:underline mt-2 inline-block">
-          Back to Campaigns
-        </Link>
-      </div>
+      <NotFoundPage
+        title="Campaign Not Found"
+        description="The campaign you are looking for does not exist, has been removed, or is temporarily unavailable."
+        backTo={ROUTES.CAMPAIGNS}
+        backToText="Back to Campaigns"
+      />
     );
   }
 
