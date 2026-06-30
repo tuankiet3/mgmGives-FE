@@ -39,7 +39,40 @@ import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 
-const QUICK_AMOUNTS = [50000, 100000, 200000, 500000];
+const QUICK_AMOUNTS = [
+  100000, 200000, 300000, 500000, 800000, 1300000, 2100000, 3400000, 5500000, 8900000,
+];
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    const apiError = error as {
+      errors?: Record<string, unknown>;
+      message?: unknown;
+      result?: Record<string, unknown>;
+    };
+
+    const fieldErrors = apiError.errors ?? apiError.result;
+    const fieldError = fieldErrors
+      ? Object.values(fieldErrors).find((value) => typeof value === 'string' && value.trim())
+      : undefined;
+
+    if (typeof fieldError === 'string') {
+      return fieldError;
+    }
+
+    const message = apiError.message;
+
+    if (typeof message === 'string' && message.trim()) {
+      return message;
+    }
+  }
+
+  if (error instanceof Error && error.message.trim()) {
+    return error.message;
+  }
+
+  return fallback;
+};
 
 export default function CampaignDonationPage() {
   const { id } = useParams<{ id: string }>();
@@ -150,8 +183,13 @@ export default function CampaignDonationPage() {
   const handleGenerateQRCode = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!amount || amount <= 0) {
-      toast.error('Please enter a valid donation amount');
+    if (amount == null) {
+      toast.error('Amount is required for money donations');
+      return;
+    }
+
+    if (amount <= 0) {
+      toast.error('Amount must be greater than zero');
       return;
     }
 
@@ -175,7 +213,7 @@ export default function CampaignDonationPage() {
       toast.error(res.message || 'Failed to create donation request.');
     } catch (err) {
       console.error(err);
-      toast.error('Something went wrong. Please try again.');
+      toast.error(getErrorMessage(err, 'Failed to create donation request.'));
     } finally {
       setIsSubmittingVNPay(false);
     }
