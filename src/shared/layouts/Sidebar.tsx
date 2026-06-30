@@ -61,7 +61,7 @@ export default function Sidebar() {
           className="flex flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
           aria-label="Go to Dashboard"
         >
-          <Logo className="h-7 w-auto" />
+          <Logo className="h-9 w-auto" />
           <span className="text-[10px] text-gray-400 font-medium tracking-wider uppercase pl-0.5">
             Charity Platform
           </span>

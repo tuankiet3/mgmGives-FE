@@ -136,20 +136,20 @@ export default function Header({ isAdmin = false }: HeaderProps) {
                     ) : (
                       <>
                         <Link
-                          to={ROUTES.MY_DONATIONS}
-                          onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <Gift className="h-4 w-4 text-gray-400" />
-                          My Donations
-                        </Link>
-                        <Link
                           to={ROUTES.PROFILE}
                           onClick={() => setIsDropdownOpen(false)}
                           className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                         >
                           <User className="h-4 w-4 text-gray-400" />
                           Profile
+                        </Link>
+                        <Link
+                          to={ROUTES.MY_DONATIONS}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <Gift className="h-4 w-4 text-gray-400" />
+                          My Donations
                         </Link>
                         <Link
                           to={ROUTES.SETTINGS}

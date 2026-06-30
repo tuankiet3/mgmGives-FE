@@ -26,7 +26,7 @@ export default function AdminSidebar() {
           className="flex flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
           aria-label="Go to Admin Dashboard"
         >
-          <Logo className="h-7 w-auto" />
+          <Logo className="h-9 w-auto" />
           <span className="text-[10px] text-gray-400 font-medium tracking-wider uppercase pl-0.5">
             Charity Platform
           </span>
@@ -56,7 +56,7 @@ export default function AdminSidebar() {
                   cn(
                     'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                     isActive
-                      ? 'bg-blue-50 text-blue-600'
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
                   )
                 }
