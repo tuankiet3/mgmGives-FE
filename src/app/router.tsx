@@ -17,7 +17,6 @@ import RootNotFoundRedirect from '@/shared/components/RootNotFoundRedirect';
 import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
-import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
@@ -97,10 +96,6 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.SETTINGS,
             element: <SettingsPage />,
-          },
-          {
-            path: ROUTES.HELP_SUPPORT,
-            element: <HelpSupportPage />,
           },
           {
             path: ROUTES.MY_DONATIONS,

@@ -1,10 +1,12 @@
-import { Bell, Gift, HelpCircle, LogOut, Search, Settings, User } from 'lucide-react';
+import { Bell, Compass, Gift, LayoutDashboard, LogOut, Search, Settings, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
 import { NotificationDropdown } from '@/features/notification/components/NotificationDropdown';
 import { useNotificationsQuery } from '@/features/notification/hooks';
+import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
+// import {cn} from '@/shared/utils/cn';
 import { getAvatarUrl } from '@/shared/utils/media';
 import { Input } from './Input';
 
@@ -33,6 +35,7 @@ export default function Header({ isAdmin = false }: HeaderProps) {
         setIsNotificationOpen(false);
       }
     }
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
@@ -142,25 +145,39 @@ export default function Header({ isAdmin = false }: HeaderProps) {
               <div className="mt-1">
                 {!isInactive ? (
                   <>
-                    {isAdmin ? (
+                    {/* Portal Switch Option in Dropdown */}
+                    {(user?.role === ROLES.ADMIN || user?.role === ROLES.CAMPAIGN_ADMIN) && (
                       <>
                         <Link
-                          to={ROUTES.ADMIN_PROFILE}
+                          to={isAdmin ? ROUTES.DASHBOARD : ROUTES.ADMIN}
                           onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer text-blue-600 hover:bg-blue-50"
                         >
-                          <User className="h-4 w-4 text-gray-400" />
-                          Profile
+                          {isAdmin ? (
+                            <>
+                              <Compass className="h-4 w-4 text-blue-500" />
+                              User Portal
+                            </>
+                          ) : (
+                            <>
+                              <LayoutDashboard className="h-4 w-4 text-blue-500" />
+                              Admin Portal
+                            </>
+                          )}
                         </Link>
-                        <Link
-                          to={ROUTES.HELP_SUPPORT}
-                          onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <HelpCircle className="h-4 w-4 text-gray-400" />
-                          Help & Support
-                        </Link>
+                        <div className="border-t border-gray-100 my-1"></div>
                       </>
+                    )}
+
+                    {isAdmin ? (
+                      <Link
+                        to={ROUTES.ADMIN_PROFILE}
+                        onClick={() => setIsDropdownOpen(false)}
+                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                      >
+                        <User className="h-4 w-4 text-gray-400" />
+                        Profile
+                      </Link>
                     ) : (
                       <>
                         <Link
@@ -186,14 +203,6 @@ export default function Header({ isAdmin = false }: HeaderProps) {
                         >
                           <Settings className="h-4 w-4 text-gray-400" />
                           Settings
-                        </Link>
-                        <Link
-                          to={ROUTES.HELP_SUPPORT}
-                          onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <HelpCircle className="h-4 w-4 text-gray-400" />
-                          Help & Support
                         </Link>
                       </>
                     )}
