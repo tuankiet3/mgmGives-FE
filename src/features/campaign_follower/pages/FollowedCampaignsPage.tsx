@@ -11,10 +11,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useFollowedCampaigns,
   useUnfollowCampaign,
 } from '@/features/campaign_follower/hooks/hooks';
+import { ROUTES } from '@/shared/constants/routes';
 
 const PAGE_SIZE = 10;
 
@@ -91,6 +93,7 @@ function getPriorityClassName(priority: string) {
 
 export function FollowedCampaignsPage() {
   const [page, setPage] = useState(0);
+  const navigate = useNavigate();
 
   const {
     data: pageData,
@@ -118,6 +121,10 @@ export function FollowedCampaignsPage() {
         }
       },
     });
+  }
+
+  function openCampaignDetail(campaignId: number) {
+    navigate(ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaignId)));
   }
 
   if (isLoading) {
@@ -220,7 +227,11 @@ export function FollowedCampaignsPage() {
                   key={campaign.campaignId}
                   className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm transition-all hover:border-blue-200 hover:shadow-md lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-4">
+                  <button
+                    type="button"
+                    onClick={() => openCampaignDetail(campaign.campaignId)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-start gap-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
                       <Heart className="h-5 w-5" />
                     </div>
@@ -269,12 +280,15 @@ export function FollowedCampaignsPage() {
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </button>
 
                   <button
                     type="button"
                     disabled={unfollowMutation.isPending}
-                    onClick={() => handleUnfollow(campaign.campaignId)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleUnfollow(campaign.campaignId);
+                    }}
                     className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isDeleting ? (
