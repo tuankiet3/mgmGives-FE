@@ -21,14 +21,22 @@ interface CategoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   category?: AdminCategoryResponse | null;
-  onSave: (data: CategoryFormValues) => void;
+  existingCategories: AdminCategoryResponse[];
+  onSave: (data: CategoryFormValues) => Promise<boolean>;
 }
 
-export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryModalProps) {
+export function CategoryModal({
+  isOpen,
+  onClose,
+  category,
+  existingCategories,
+  onSave,
+}: CategoryModalProps) {
   const {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<CategoryFormValues>({
     resolver: zodResolver(categorySchema),
@@ -55,9 +63,20 @@ export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryMod
     }
   }, [category, reset]);
 
-  const onSubmit = (data: CategoryFormValues) => {
-    onSave(data);
-    onClose();
+  const onSubmit = async (data: CategoryFormValues) => {
+    const isDuplicate = existingCategories.some(
+      (c) =>
+        c.name.trim().toLowerCase() === data.name.trim().toLowerCase() &&
+        (!category || c.id !== category.id),
+    );
+    if (isDuplicate) {
+      setError('name', { type: 'manual', message: 'Category name already exists' });
+      return;
+    }
+    const success = await onSave(data);
+    if (success) {
+      onClose();
+    }
   };
 
   return (
@@ -91,21 +110,7 @@ export function CategoryModal({ isOpen, onClose, category, onSave }: CategoryMod
           />
         </div>
 
-        {category && (
-          <div className="space-y-2">
-            <Label htmlFor="status">Status</Label>
-            <select
-              id="status"
-              {...register('status')}
-              className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
-            >
-              <option value="APPROVED">Approved</option>
-              <option value="PENDING">Pending</option>
-              <option value="REJECTED">Rejected</option>
-              <option value="HIDDEN">Hidden</option>
-            </select>
-          </div>
-        )}
+        {/* Status selection removed as status is managed via row actions */}
 
         <div className="flex justify-end gap-3 pt-4 border-t mt-6">
           <Button type="button" variant="outline" onClick={onClose}>

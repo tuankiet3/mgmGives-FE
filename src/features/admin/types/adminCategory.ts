@@ -5,7 +5,7 @@ export interface AdminCategoryResponse {
   name: string;
   description: string;
   status: CategoryStatus;
-  campaignsCount?: number;
+  campaignsCount: number;
 }
 
 export interface AdminCreateCategoryRequest {

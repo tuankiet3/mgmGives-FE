@@ -1,6 +1,5 @@
 import { Check, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
@@ -15,14 +14,9 @@ import {
 import { CategoryModal } from '../components/CategoryModal';
 import { useCategoryMutations } from '../hooks/useCategoryMutations';
 import { useCategoryQuery } from '../hooks/useCategoryQuery';
-import type { AdminCategoryResponse, CategoryStatus } from '../types';
+import type { AdminCategoryResponse } from '../types';
 
-const STATUS_LABELS: Record<CategoryStatus, string> = {
-  APPROVED: 'Approved',
-  PENDING: 'Pending',
-  REJECTED: 'Rejected',
-  HIDDEN: 'Hidden',
-};
+// Removed STATUS_LABELS as status is no longer displayed directly in the list
 
 export default function CategoriesPage() {
   const {
@@ -59,22 +53,7 @@ export default function CategoriesPage() {
 
   const closeAddEdit = () => {
     setIsModalOpen(false);
-    setEditingCategory(null);
-  };
-
-  const getStatusBadgeVariant = (status: CategoryStatus) => {
-    switch (status) {
-      case 'APPROVED':
-        return 'success';
-      case 'PENDING':
-        return 'warning';
-      case 'REJECTED':
-        return 'destructive';
-      case 'HIDDEN':
-        return 'secondary';
-      default:
-        return 'default';
-    }
+    setTimeout(() => setEditingCategory(null), 200);
   };
 
   return (
@@ -123,15 +102,12 @@ export default function CategoriesPage() {
         {/* Status Filter */}
         <div className="w-full sm:w-48 shrink-0">
           <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as CategoryStatus | 'All')}
+            value={statusFilter === 'HIDDEN' ? 'HIDDEN' : 'Active'}
+            onChange={(e) => setStatusFilter(e.target.value === 'HIDDEN' ? 'HIDDEN' : 'All')}
             className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
           >
-            <option value="All">All Statuses</option>
-            <option value="APPROVED">Approved</option>
-            <option value="PENDING">Pending</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="HIDDEN">Hidden</option>
+            <option value="Active">Active</option>
+            <option value="HIDDEN">Hidden (Deleted)</option>
           </select>
         </div>
       </div>
@@ -144,14 +120,13 @@ export default function CategoriesPage() {
               <TableHead>Category Name</TableHead>
               <TableHead>Description</TableHead>
               <TableHead className="text-center">Campaigns</TableHead>
-              <TableHead>Status</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="h-48 text-center text-gray-500">
+                <TableCell colSpan={4} className="h-48 text-center text-gray-500">
                   Loading categories...
                 </TableCell>
               </TableRow>
@@ -168,12 +143,7 @@ export default function CategoriesPage() {
                     </div>
                   </TableCell>
                   <TableCell className="text-center text-gray-500 font-medium">
-                    {category.campaignsCount ?? 0}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={getStatusBadgeVariant(category.status)}>
-                      {STATUS_LABELS[category.status]}
-                    </Badge>
+                    {category.campaignsCount}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
@@ -230,7 +200,7 @@ export default function CategoriesPage() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={5} className="h-48 text-center">
+                <TableCell colSpan={4} className="h-48 text-center">
                   <div className="flex flex-col items-center justify-center text-slate-500 space-y-3 py-6">
                     <div className="rounded-full bg-slate-100 p-3 dark:bg-slate-800">
                       <Search className="h-6 w-6 text-slate-400" />
@@ -323,6 +293,7 @@ export default function CategoriesPage() {
         isOpen={isModalOpen}
         onClose={closeAddEdit}
         category={editingCategory}
+        existingCategories={categories}
         onSave={(data) => handleSaveCategory(editingCategory, data)}
       />
 

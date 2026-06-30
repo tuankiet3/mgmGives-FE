@@ -97,7 +97,7 @@ export function useCategoryMutations({ onSuccess }: UseCategoryMutationsProps = 
   const handleSaveCategory = async (
     editingCategory: AdminCategoryResponse | null,
     data: { name: string; description?: string; status?: CategoryStatus },
-  ) => {
+  ): Promise<boolean> => {
     setIsMutating(true);
     try {
       if (editingCategory) {
@@ -109,24 +109,26 @@ export function useCategoryMutations({ onSuccess }: UseCategoryMutationsProps = 
         if (response.success) {
           toast.success('Category updated successfully');
           onSuccess?.();
-        } else {
-          toast.error(response.message || 'Failed to update category');
+          return true;
         }
-      } else {
-        const response = await createCategory({
-          name: data.name,
-          description: data.description,
-        });
-        if (response.success) {
-          toast.success('Category created successfully');
-          onSuccess?.();
-        } else {
-          toast.error(response.message || 'Failed to create category');
-        }
+        toast.error(response.message || 'Failed to update category');
+        return false;
       }
+      const response = await createCategory({
+        name: data.name,
+        description: data.description,
+      });
+      if (response.success) {
+        toast.success('Category created successfully');
+        onSuccess?.();
+        return true;
+      }
+      toast.error(response.message || 'Failed to create category');
+      return false;
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
       toast.error(err.response?.data?.message || 'Failed to save category');
+      return false;
     } finally {
       setIsMutating(false);
     }

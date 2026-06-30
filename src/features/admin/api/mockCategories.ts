@@ -12,30 +12,35 @@ const mockCategories: AdminCategoryResponse[] = [
     name: 'Education',
     description: 'Books, scholarships, school supplies, mentoring.',
     status: 'APPROVED',
+    campaignsCount: 0,
   },
   {
     id: 2,
     name: 'Health',
     description: 'Medical treatment, health camps, equipment.',
     status: 'APPROVED',
+    campaignsCount: 0,
   },
   {
     id: 3,
     name: 'Environment',
     description: 'Reforestation, cleanups, climate action.',
     status: 'PENDING',
+    campaignsCount: 0,
   },
   {
     id: 4,
     name: 'Community',
     description: 'Local outreach, shelters, family support.',
     status: 'APPROVED',
+    campaignsCount: 0,
   },
   {
     id: 5,
     name: 'Disaster Relief',
     description: 'Emergency response for floods, storms, fires.',
     status: 'REJECTED',
+    campaignsCount: 0,
   },
 ];
 
@@ -87,6 +92,7 @@ export const createCategoryMock = (
         name: payload.name,
         description: payload.description || '',
         status: 'PENDING',
+        campaignsCount: 0,
       };
       mockCategories.push(newCategory);
       resolve({
