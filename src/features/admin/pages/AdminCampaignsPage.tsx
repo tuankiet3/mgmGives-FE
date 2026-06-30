@@ -393,15 +393,25 @@ export default function AdminCampaignsPage() {
 
                   {/* Progress Column */}
                   <TableCell>
-                    <div className="w-48">
-                      {/* Empty progress bar since donations are 0 */}
-                      <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-blue-600 h-1.5 rounded-full w-0" />
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1 font-medium">
-                        0 đ / {formatCurrency(campaign.target)} đ
-                      </div>
-                    </div>
+                    {(() => {
+                      const targetGoal = campaign.target || 0;
+                      const currentRaised = campaign.currentRaised || 0;
+                      const progressPercentage =
+                        targetGoal > 0 ? Math.min((currentRaised / targetGoal) * 100, 100) : 0;
+                      return (
+                        <div className="w-48">
+                          <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-blue-600 h-1.5 rounded-full transition-all duration-500"
+                              style={{ width: `${progressPercentage}%` }}
+                            />
+                          </div>
+                          <div className="text-xs text-gray-500 mt-1 font-medium">
+                            {formatCurrency(currentRaised)} đ / {formatCurrency(targetGoal)} đ
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </TableCell>
 
                   {/* Status Column */}

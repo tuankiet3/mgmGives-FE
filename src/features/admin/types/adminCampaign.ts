@@ -21,6 +21,7 @@ export interface AdminCampaignResponse {
   startDate: string;
   endDate: string;
   target: number;
+  currentRaised?: number;
   priority: CampaignPriority;
   creatorId: number;
   creatorName: string;
