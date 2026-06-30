@@ -1,5 +1,6 @@
 import { Check, Clock, Eye, Megaphone, Search, Trash2, TrendingUp, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
 import { useCategories } from '@/features/category/hooks/useCategories';
@@ -21,8 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
-import { getAdminCampaignById, getCampaignsList } from '../api/adminCampaignApi';
-import CampaignDetailModal from '../components/CampaignDetailModal';
+import { getCampaignsList } from '../api/adminCampaignApi';
 import RejectCampaignDialog from '../components/RejectCampaignDialog';
 import { useAdminCampaignMutations } from '../hooks/useAdminCampaignMutations';
 import type { AdminCampaignResponse, CampaignStatus } from '../types';
@@ -69,6 +69,7 @@ const formatCurrency = (amount: number) => {
 };
 
 export default function AdminCampaignsPage() {
+  const navigate = useNavigate();
   const { data: currentUser } = useAuthUser();
   const { data: categories = [] } = useCategories();
 
@@ -92,7 +93,6 @@ export default function AdminCampaignsPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   // Dialog/Modal State
-  const [detailCampaign, setDetailCampaign] = useState<AdminCampaignResponse | null>(null);
   const [campaignToReject, setCampaignToReject] = useState<AdminCampaignResponse | null>(null);
   const [campaignToDelete, setCampaignToDelete] = useState<AdminCampaignResponse | null>(null);
 
@@ -211,18 +211,8 @@ export default function AdminCampaignsPage() {
     }
   };
 
-  const onViewDetails = async (campaign: AdminCampaignResponse) => {
-    try {
-      const response = await getAdminCampaignById(campaign.id);
-      if (response.success && response.result) {
-        setDetailCampaign(response.result);
-      } else {
-        toast.error('Failed to retrieve full campaign details');
-      }
-    } catch (error) {
-      const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to retrieve campaign details');
-    }
+  const onViewDetails = (campaign: AdminCampaignResponse) => {
+    navigate(`/admin/campaigns/${campaign.id}`);
   };
 
   return (
@@ -556,15 +546,6 @@ export default function AdminCampaignsPage() {
           </div>
         )}
       </div>
-
-      {/* Campaign Detail Modal */}
-      <CampaignDetailModal
-        isOpen={detailCampaign !== null}
-        onClose={() => setDetailCampaign(null)}
-        campaign={detailCampaign}
-        onApprove={onApprove}
-        onReject={onRejectRequest}
-      />
 
       {/* Reject Confirmation Dialog */}
       <RejectCampaignDialog

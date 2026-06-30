@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import type { ApiResponse } from '@/shared/types';
+import { getMediaUrl } from '@/shared/utils/media';
 import type {
   CampaignMedia,
   CampaignMediaResponse,
@@ -100,10 +101,7 @@ export const getCampaignCoverMedia = async (
   return response.data;
 };
 
-export const getMediaUrl = (filename: string): string => {
-  const baseUrl = import.meta.env.VITE_API_URL;
-  return `${baseUrl}/${API_ENDPOINTS.CAMPAIGN.MEDIA}/${filename}`;
-};
+export { getMediaUrl };
 
 export const followCampaign = async (campaignId: number): Promise<void> => {
   await apiClient.post(`campaigns/followed/${campaignId}`);

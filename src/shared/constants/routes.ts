@@ -29,6 +29,7 @@ export const ROUTES = {
   ADMIN_USERS: '/admin/users',
   ADMIN_CATEGORIES: '/admin/categories',
   ADMIN_CAMPAIGNS: '/admin/campaigns',
+  ADMIN_CAMPAIGN_DETAIL: '/admin/campaigns/:id',
   ADMIN_REPORTS: '/admin/reports',
   ADMIN_PROFILE: '/admin/profile',
 } as const;

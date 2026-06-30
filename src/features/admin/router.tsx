@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router-dom';
 import { ProfilePage } from '@/features/profile';
 import { AdminAppLayout } from '@/shared/layouts';
 import {
+  AdminCampaignDetailPage,
   AdminCampaignsPage,
   AdminDashboardPage,
   AdminReportsPage,
@@ -34,6 +35,10 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'campaigns',
         element: <AdminCampaignsPage />,
+      },
+      {
+        path: 'campaigns/:id',
+        element: <AdminCampaignDetailPage />,
       },
       {
         path: 'reports',

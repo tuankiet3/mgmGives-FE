@@ -58,9 +58,6 @@ export interface CampaignResponse {
   dueDate?: string;
   donorsCount?: number;
   isFollowed?: boolean;
-  coverUrl?: string;
-  coverImage?: string;
-  imageUrl?: string;
   updatedAt?: string;
   medias?: CampaignMediaResponse[];
   slug?: string;

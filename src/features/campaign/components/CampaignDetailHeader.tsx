@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import type { CampaignResponse } from '@/features/campaign/types';
+import { getMediaUrl } from '@/shared/utils/media';
 
 interface CampaignDetailHeaderProps {
   campaign: CampaignResponse;
@@ -10,9 +11,7 @@ export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
     <div className="relative rounded-2xl overflow-hidden h-[400px] mb-8 bg-gray-200">
       <img
         src={
-          campaign.medias?.[0]?.url ||
-          campaign.coverUrl ||
-          campaign.coverImage ||
+          getMediaUrl(campaign.coverImageUrl) ||
           'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80'
         }
         alt={campaign.title}

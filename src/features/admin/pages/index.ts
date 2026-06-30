@@ -1,3 +1,4 @@
+export { default as AdminCampaignDetailPage } from './AdminCampaignDetailPage';
 export { default as AdminCampaignsPage } from './AdminCampaignsPage';
 export { default as AdminDashboardPage } from './AdminDashboardPage';
 export { default as AdminReportsPage } from './AdminReportsPage';

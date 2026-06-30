@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getCampaignCoverMedia, getCampaignMedia, getCampaigns } from '../api';
+import { getCampaignCoverMedia, getCampaignMedia, getCampaigns, getMediaUrl } from '../api';
 import type {
   Campaign,
   CampaignMediaResponse,
@@ -13,9 +13,7 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     title: res.title || '',
     description: res.description || '',
     coverImage:
-      res.coverUrl ||
-      res.coverImage ||
-      res.imageUrl ||
+      getMediaUrl(res.coverImageUrl) ||
       'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800',
     categories: res.categories,
     target: res.target ?? 0,
