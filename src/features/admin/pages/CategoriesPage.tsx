@@ -1,5 +1,8 @@
-import { Check, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { CategoryModal, useCategoryMutations, useCategoryQuery } from '@/features/admin';
+
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
@@ -11,12 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
-import { CategoryModal } from '../components/CategoryModal';
-import { useCategoryMutations } from '../hooks/useCategoryMutations';
-import { useCategoryQuery } from '../hooks/useCategoryQuery';
+import { checkCategoryDeletion } from '../api';
 import type { AdminCategoryResponse } from '../types';
-
-// Removed STATUS_LABELS as status is no longer displayed directly in the list
 
 export default function CategoriesPage() {
   const {
@@ -24,8 +23,8 @@ export default function CategoriesPage() {
     isLoading,
     searchQuery,
     setSearchQuery,
-    statusFilter,
-    setStatusFilter,
+    showDeleted,
+    setShowDeleted,
     currentPage,
     setCurrentPage,
     totalPages,
@@ -34,12 +33,21 @@ export default function CategoriesPage() {
     refetch,
   } = useCategoryQuery();
 
-  const { handleApprove, handleReject, handleRestore, handleDeleteConfirm, handleSaveCategory } =
-    useCategoryMutations({ onSuccess: refetch });
+  const { handleRestore, handleDeleteConfirm, handleSaveCategory } = useCategoryMutations({
+    onSuccess: refetch,
+  });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<AdminCategoryResponse | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<AdminCategoryResponse | null>(null);
+  const [categoryToRestore, setCategoryToRestore] = useState<{ id: number; name: string } | null>(
+    null,
+  );
+  const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+  const [deleteCheckData, setDeleteCheckData] = useState<{
+    assignedCampaignsCount: number;
+    onlyCategoryCampaignsCount: number;
+  } | null>(null);
 
   const handleOpenAdd = () => {
     setEditingCategory(null);
@@ -49,6 +57,21 @@ export default function CategoriesPage() {
   const handleOpenEdit = (category: AdminCategoryResponse) => {
     setEditingCategory(category);
     setIsModalOpen(true);
+  };
+
+  const handleOpenDelete = async (category: AdminCategoryResponse) => {
+    setCategoryToDelete(category);
+    setDeleteCheckLoading(true);
+    try {
+      const response = await checkCategoryDeletion(category.id);
+      if (response.success && response.result) {
+        setDeleteCheckData(response.result);
+      }
+    } catch {
+      toast.error('Failed to retrieve category usage statistics');
+    } finally {
+      setDeleteCheckLoading(false);
+    }
   };
 
   const closeAddEdit = () => {
@@ -102,12 +125,12 @@ export default function CategoriesPage() {
         {/* Status Filter */}
         <div className="w-full sm:w-48 shrink-0">
           <select
-            value={statusFilter === 'HIDDEN' ? 'HIDDEN' : 'Active'}
-            onChange={(e) => setStatusFilter(e.target.value === 'HIDDEN' ? 'HIDDEN' : 'All')}
+            value={showDeleted ? 'Deleted' : 'Active'}
+            onChange={(e) => setShowDeleted(e.target.value === 'Deleted')}
             className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
           >
             <option value="Active">Active</option>
-            <option value="HIDDEN">Hidden (Deleted)</option>
+            <option value="Deleted">Deleted</option>
           </select>
         </div>
       </div>
@@ -136,48 +159,28 @@ export default function CategoriesPage() {
                   <TableCell className="font-medium text-gray-900">{category.name}</TableCell>
                   <TableCell className="text-gray-500">
                     <div
-                      className="max-w-[200px] sm:max-w-xs md:max-w-md truncate"
+                      className="max-w-50 sm:max-w-xs md:max-w-md truncate"
                       title={category.description}
                     >
                       {category.description}
                     </div>
                   </TableCell>
                   <TableCell className="text-center text-gray-500 font-medium">
-                    {category.campaignsCount}
+                    {category.campaignsCount ?? 0}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
-                      {category.status === 'HIDDEN' ? (
+                      {category.deletedAt ? (
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleRestore(category)}
+                          onClick={() => handleRestore(category.id)}
                           title="Restore Category"
                         >
                           <RotateCcw className="h-4 w-4 text-blue-600 hover:text-blue-700" />
                         </Button>
                       ) : (
                         <>
-                          {category.status === 'PENDING' && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleApprove(category)}
-                                title="Approve Category"
-                              >
-                                <Check className="h-4 w-4 text-emerald-600 hover:text-emerald-700" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleReject(category)}
-                                title="Reject Category"
-                              >
-                                <X className="h-4 w-4 text-rose-600 hover:text-rose-700" />
-                              </Button>
-                            </>
-                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -188,7 +191,7 @@ export default function CategoriesPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => setCategoryToDelete(category)}
+                            onClick={() => handleOpenDelete(category)}
                           >
                             <Trash2 className="h-4 w-4 text-gray-500 hover:text-red-600" />
                           </Button>
@@ -211,13 +214,13 @@ export default function CategoriesPage() {
                         Your search query didn't match any categories in our taxonomy.
                       </p>
                     </div>
-                    {(searchQuery || statusFilter !== 'All') && (
+                    {(searchQuery || showDeleted) && (
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => {
                           setSearchQuery('');
-                          setStatusFilter('All');
+                          setShowDeleted(false);
                         }}
                         className="mt-2 text-xs font-semibold cursor-pointer border-slate-200 hover:bg-slate-50"
                       >
@@ -294,38 +297,109 @@ export default function CategoriesPage() {
         onClose={closeAddEdit}
         category={editingCategory}
         existingCategories={categories}
-        onSave={(data) => handleSaveCategory(editingCategory, data)}
+        onSave={async (data) => {
+          const res = await handleSaveCategory(editingCategory, data);
+          if (res?.success) {
+            closeAddEdit();
+            return true;
+          } else if (res?.isDeletedCollision && res?.deletedId !== undefined) {
+            setCategoryToRestore({ id: res.deletedId, name: res.name || '' });
+            closeAddEdit();
+            return true;
+          }
+          return false;
+        }}
       />
 
       {/* Delete Confirmation Modal */}
       <Dialog
         isOpen={categoryToDelete !== null}
-        onClose={() => setCategoryToDelete(null)}
+        onClose={() => {
+          setCategoryToDelete(null);
+          setDeleteCheckData(null);
+        }}
         title="Delete Category"
       >
-        <div className="mt-2">
+        <div className="mt-2 space-y-4">
           <p className="text-sm text-gray-500">
             Are you sure you want to delete the category{' '}
-            <span className="font-semibold text-gray-900">"{categoryToDelete?.name}"</span>? This
-            action cannot be undone.
+            <span className="font-semibold text-gray-900">"{categoryToDelete?.name}"</span>?
           </p>
+
+          {deleteCheckLoading ? (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-center">
+              <p className="text-xs text-amber-700 animate-pulse">Checking category usage...</p>
+            </div>
+          ) : deleteCheckData ? (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800 space-y-2">
+              <p className="font-semibold flex items-center gap-1.5 text-amber-900">⚠️ Warning:</p>
+              <p className="leading-relaxed">
+                This category is assigned to{' '}
+                <span className="font-bold">{deleteCheckData.assignedCampaignsCount}</span>{' '}
+                campaigns, and is the only category for{' '}
+                <span className="font-bold">{deleteCheckData.onlyCategoryCampaignsCount}</span>{' '}
+                campaigns.
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-          <Button type="button" variant="outline" onClick={() => setCategoryToDelete(null)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setCategoryToDelete(null);
+              setDeleteCheckData(null);
+            }}
+          >
             Cancel
           </Button>
           <Button
             type="button"
             variant="destructive"
+            disabled={deleteCheckLoading}
             onClick={async () => {
               if (categoryToDelete) {
                 await handleDeleteConfirm(categoryToDelete.id);
                 setCategoryToDelete(null);
+                setDeleteCheckData(null);
               }
             }}
           >
             Delete
+          </Button>
+        </div>
+      </Dialog>
+
+      {/* Restore Confirmation Modal */}
+      <Dialog
+        isOpen={categoryToRestore !== null}
+        onClose={() => setCategoryToRestore(null)}
+        title="Restore Category"
+      >
+        <div className="mt-2 space-y-4">
+          <p className="text-sm text-gray-500">
+            A category named{' '}
+            <span className="font-semibold text-gray-900">"{categoryToRestore?.name}"</span> already
+            exists in the archives. Would you like to restore it instead of creating a new one?
+          </p>
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
+          <Button type="button" variant="outline" onClick={() => setCategoryToRestore(null)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={async () => {
+              if (categoryToRestore) {
+                await handleRestore(categoryToRestore.id);
+                setCategoryToRestore(null);
+              }
+            }}
+          >
+            Restore
           </Button>
         </div>
       </Dialog>

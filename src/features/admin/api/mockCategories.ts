@@ -11,41 +11,37 @@ const mockCategories: AdminCategoryResponse[] = [
     id: 1,
     name: 'Education',
     description: 'Books, scholarships, school supplies, mentoring.',
-    status: 'APPROVED',
     campaignsCount: 0,
   },
   {
     id: 2,
     name: 'Health',
     description: 'Medical treatment, health camps, equipment.',
-    status: 'APPROVED',
     campaignsCount: 0,
   },
   {
     id: 3,
     name: 'Environment',
     description: 'Reforestation, cleanups, climate action.',
-    status: 'PENDING',
     campaignsCount: 0,
   },
   {
     id: 4,
     name: 'Community',
     description: 'Local outreach, shelters, family support.',
-    status: 'APPROVED',
     campaignsCount: 0,
   },
   {
     id: 5,
     name: 'Disaster Relief',
     description: 'Emergency response for floods, storms, fires.',
-    status: 'REJECTED',
+    deletedAt: '2026-06-30T10:41:28',
     campaignsCount: 0,
   },
 ];
 
 export const getCategoriesMock = (params?: {
-  statuses?: string;
+  showDeleted?: boolean;
   page?: number;
   size?: number;
 }): Promise<ApiResponse<PageResponse<AdminCategoryResponse>>> => {
@@ -53,12 +49,13 @@ export const getCategoriesMock = (params?: {
     setTimeout(() => {
       const page = params?.page ?? 0;
       const size = params?.size ?? 10;
-      const statuses = params?.statuses ? params.statuses.split(',') : [];
+      const showDeleted = params?.showDeleted ?? false;
 
-      let filtered = mockCategories.filter((c) => c.status !== 'HIDDEN');
-
-      if (statuses.length > 0) {
-        filtered = filtered.filter((c) => statuses.includes(c.status));
+      let filtered = mockCategories;
+      if (showDeleted) {
+        filtered = filtered.filter((c) => c.deletedAt !== undefined);
+      } else {
+        filtered = filtered.filter((c) => c.deletedAt === undefined);
       }
 
       const totalElements = filtered.length;
@@ -91,7 +88,6 @@ export const createCategoryMock = (
         id: Math.floor(Math.random() * 10000) + 100,
         name: payload.name,
         description: payload.description || '',
-        status: 'PENDING',
         campaignsCount: 0,
       };
       mockCategories.push(newCategory);
@@ -120,7 +116,6 @@ export const updateCategoryMock = (
         ...category,
         name: payload.name,
         description: payload.description || '',
-        status: payload.status,
       };
       mockCategories[index] = updated;
       resolve({
@@ -140,7 +135,7 @@ export const deleteCategoryMock = (id: number): Promise<ApiResponse<void>> => {
         reject(new Error('Category not found'));
         return;
       }
-      category.status = 'HIDDEN';
+      category.deletedAt = new Date().toISOString();
       resolve({
         success: true,
         result: undefined,

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getCategories } from '../api';
-import type { AdminCategoryResponse, CategoryStatus } from '../types';
+import type { AdminCategoryResponse } from '../types';
 
 export function useCategoryQuery() {
   const [categories, setCategories] = useState<AdminCategoryResponse[]>([]);
@@ -9,7 +9,7 @@ export function useCategoryQuery() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<CategoryStatus | 'All'>('All');
+  const [showDeleted, setShowDeleted] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -35,7 +35,7 @@ export function useCategoryQuery() {
     setIsLoading(true);
     try {
       const params: {
-        statuses?: string;
+        showDeleted?: boolean;
         search?: string;
         page?: number;
         size?: number;
@@ -44,14 +44,8 @@ export function useCategoryQuery() {
         page: currentPage,
         size: pageSize,
         sort: 'id,asc',
+        showDeleted,
       };
-
-      // Exclude HIDDEN categories when "All" is selected to preserve page pagination
-      if (statusFilter === 'All') {
-        params.statuses = 'APPROVED,PENDING,REJECTED';
-      } else {
-        params.statuses = statusFilter;
-      }
 
       if (debouncedSearch.trim()) {
         params.search = debouncedSearch.trim();
@@ -78,14 +72,14 @@ export function useCategoryQuery() {
         setIsLoading(false);
       }
     }
-  }, [currentPage, statusFilter, debouncedSearch]);
+  }, [currentPage, showDeleted, debouncedSearch]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-  const handleStatusFilterChange = (status: CategoryStatus | 'All') => {
-    setStatusFilter(status);
+  const handleShowDeletedChange = (show: boolean) => {
+    setShowDeleted(show);
     setCurrentPage(0);
   };
 
@@ -94,8 +88,8 @@ export function useCategoryQuery() {
     isLoading,
     searchQuery,
     setSearchQuery,
-    statusFilter,
-    setStatusFilter: handleStatusFilterChange,
+    showDeleted,
+    setShowDeleted: handleShowDeletedChange,
     currentPage,
     setCurrentPage,
     totalPages,

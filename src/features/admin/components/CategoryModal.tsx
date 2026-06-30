@@ -12,7 +12,6 @@ import type { AdminCategoryResponse } from '../types';
 const categorySchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name is too long'),
   description: z.string().optional(),
-  status: z.enum(['APPROVED', 'PENDING', 'REJECTED', 'HIDDEN']),
 });
 
 type CategoryFormValues = z.infer<typeof categorySchema>;
@@ -43,7 +42,6 @@ export function CategoryModal({
     defaultValues: {
       name: '',
       description: '',
-      status: 'APPROVED',
     },
   });
 
@@ -52,13 +50,11 @@ export function CategoryModal({
       reset({
         name: category.name,
         description: category.description || '',
-        status: category.status,
       });
     } else {
       reset({
         name: '',
         description: '',
-        status: 'APPROVED',
       });
     }
   }, [category, reset]);
@@ -109,8 +105,6 @@ export function CategoryModal({
             className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
           />
         </div>
-
-        {/* Status selection removed as status is managed via row actions */}
 
         <div className="flex justify-end gap-3 pt-4 border-t mt-6">
           <Button type="button" variant="outline" onClick={onClose}>

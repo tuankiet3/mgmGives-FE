@@ -71,7 +71,6 @@ function CampaignFormContent({ campaign, campaignId, navigate }: CampaignFormCon
     isSubmitting,
     submittingType,
     handleToggleCategory,
-    handleSuggestCategory,
     handleAction,
     watch,
     setValue,
@@ -206,7 +205,6 @@ function CampaignFormContent({ campaign, campaignId, navigate }: CampaignFormCon
                     options={allCategories}
                     selectedIds={field.value || []}
                     onToggle={(id) => handleToggleCategory(id)}
-                    onSuggest={(name) => handleSuggestCategory(name)}
                     placeholder="Select category..."
                   />
                 )}

@@ -1,11 +1,9 @@
-export type CategoryStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN';
-
 export interface AdminCategoryResponse {
   id: number;
   name: string;
   description: string;
-  status: CategoryStatus;
-  campaignsCount: number;
+  deletedAt?: string;
+  campaignsCount?: number;
 }
 
 export interface AdminCreateCategoryRequest {
@@ -16,7 +14,6 @@ export interface AdminCreateCategoryRequest {
 export interface AdminUpdateCategoryRequest {
   name: string;
   description?: string;
-  status: CategoryStatus;
 }
 
 export interface PageResponse<T> {

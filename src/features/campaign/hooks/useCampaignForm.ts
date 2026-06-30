@@ -5,8 +5,6 @@ import { toast } from 'sonner';
 import * as z from 'zod';
 
 import { useCategories } from '@/features/category/hooks/useCategories';
-import { useSuggestCategoryMutation } from '@/features/category/hooks/useSuggestCategoryMutation';
-import type { Category } from '@/features/category/types';
 import { campaignApi } from '../api/campaignApi';
 import type { CampaignMedia, CampaignRequest, CampaignResponse } from '../types';
 import { useCreateCampaignMutation, useUpdateCampaignMutation } from './useCampaigns';
@@ -63,14 +61,12 @@ interface UseCampaignFormProps {
 export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCampaignFormProps) {
   const [activeId, setActiveId] = useState<number | null>(null);
   const [submittingType, setSubmittingType] = useState<'DRAFT' | 'PENDING' | null>(null);
-  const [suggestedCategories, setSuggestedCategories] = useState<Category[]>([]);
   const [uploadedMedia, setUploadedMedia] = useState<CampaignMedia[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const lastOpenedRef = useRef<boolean>(false);
   const lastCampaignIdRef = useRef<number | null | undefined>(undefined);
 
   const { data: approvedCategories = [] } = useCategories();
-  const suggestCategoryMutation = useSuggestCategoryMutation();
   const createCampaignMutation = useCreateCampaignMutation();
   const updateCampaignMutation = useUpdateCampaignMutation();
 
@@ -119,16 +115,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       if (campaign) {
         setActiveId(campaign.id);
 
-        // Find categories on the campaign that are not in the approved list (e.g. suggested/pending categories)
-        const extraCats = (campaign.categories || []).filter(
-          (cc) => !approvedCategories.some((ac) => ac.id === cc.id),
-        );
-        setSuggestedCategories((prev) => {
-          const newCats = extraCats.map((c) => ({ ...c, description: c.description || null }));
-          const combined = [...prev, ...newCats];
-          return combined.filter((c, idx, self) => self.findIndex((x) => x.id === c.id) === idx);
-        });
-
         reset({
           title: campaign.title,
           description: campaign.description || '',
@@ -156,7 +142,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       }
       setSubmittingType(null);
     }
-  }, [isOpen, campaign, approvedCategories, reset]);
+  }, [isOpen, campaign, reset]);
 
   // Fetch campaign details to get media list when activeId changes
   useEffect(() => {
@@ -166,12 +152,22 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         .then((detail) => {
           const mediaList = detail.media || detail.medias;
           if (mediaList) {
-            const mapped = mediaList.map((m: any) => ({
-              id: m.id,
-              url: m.url || m.mediaUrl || '',
-              mediaType: m.mediaType || m.type || 'IMAGE',
-              isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
-            }));
+            const mapped = mediaList.map(
+              (m: {
+                id: number;
+                url?: string;
+                mediaUrl?: string;
+                mediaType?: string;
+                type?: string;
+                isCover?: boolean;
+                cover?: boolean;
+              }) => ({
+                id: m.id,
+                url: m.url || m.mediaUrl || '',
+                mediaType: m.mediaType || m.type || 'IMAGE',
+                isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
+              }),
+            );
             setUploadedMedia(mapped);
           } else {
             setUploadedMedia([]);
@@ -198,36 +194,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       setValue('categories', [...selectedCategoryIds, id], { shouldDirty: true });
     }
     clearErrors('categories');
-  };
-
-  const handleSuggestCategory = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-
-    // Check case-insensitive duplicate in current options
-    const allCats = [...approvedCategories, ...suggestedCategories].filter(
-      (c, idx, self) => self.findIndex((x) => x.id === c.id) === idx,
-    );
-    const exists = allCats.some((c) => c.name.toLowerCase() === trimmed.toLowerCase());
-    if (exists) {
-      toast.error('Category already exists in list');
-      return;
-    }
-
-    suggestCategoryMutation.mutate(
-      { name: trimmed },
-      {
-        onSuccess: (newCat) => {
-          toast.success(`Category "${newCat.name}" suggested successfully!`);
-          setSuggestedCategories((prev) => [...prev, newCat]);
-          setValue('categories', [...selectedCategoryIds, newCat.id], { shouldDirty: true });
-          clearErrors('categories');
-        },
-        onError: (err) => {
-          toast.error(err.message || 'Failed to suggest category');
-        },
-      },
-    );
   };
 
   const handleMediaUpload = async (file: File, mediaType: 'image' | 'video') => {
@@ -396,9 +362,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     )();
   };
 
-  const allCategories = [...approvedCategories, ...suggestedCategories].filter(
-    (c, idx, self) => self.findIndex((x) => x.id === c.id) === idx,
-  );
+  const allCategories = approvedCategories;
 
   return {
     register,
@@ -409,8 +373,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     submittingType,
     selectedCategoryIds,
     handleToggleCategory,
-    handleSuggestCategory,
-    suggestCategoryMutation,
     handleAction,
     watch,
     setValue,

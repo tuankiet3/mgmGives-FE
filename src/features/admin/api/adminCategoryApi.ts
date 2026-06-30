@@ -9,11 +9,16 @@ import type {
 } from '../types';
 
 export interface GetCategoriesParams {
-  statuses?: string;
+  showDeleted?: boolean;
   search?: string;
   page?: number;
   size?: number;
   sort?: string;
+}
+
+export interface CategoryDeleteCheckResponse {
+  assignedCampaignsCount: number;
+  onlyCategoryCampaignsCount: number;
 }
 
 export const getCategories = async (params?: GetCategoriesParams) => {
@@ -50,6 +55,20 @@ export const updateCategory = async (id: number, payload: AdminUpdateCategoryReq
 export const deleteCategory = async (id: number) => {
   const response = await apiClient.delete<ApiResponse<void>>(
     `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}`,
+  );
+  return response.data;
+};
+
+export const restoreCategory = async (id: number) => {
+  const response = await apiClient.post<ApiResponse<AdminCategoryResponse>>(
+    `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}/restore`,
+  );
+  return response.data;
+};
+
+export const checkCategoryDeletion = async (id: number) => {
+  const response = await apiClient.get<ApiResponse<CategoryDeleteCheckResponse>>(
+    `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}/delete-check`,
   );
   return response.data;
 };

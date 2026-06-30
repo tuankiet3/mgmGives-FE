@@ -10,12 +10,3 @@ export interface Category {
   name: string;
   description: string | null;
 }
-
-/**
- * Request payload for suggesting a new category.
- * Must NOT include `status` — the backend always forces it to PENDING.
- */
-export interface SuggestCategoryRequest {
-  name: string;
-  description?: string;
-}
