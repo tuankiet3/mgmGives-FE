@@ -1,5 +1,6 @@
 import { Ban, Pencil, Plus, Search, Users, X } from 'lucide-react';
 import { useState } from 'react';
+import { useAuthUser } from '@/features/auth/hooks';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
@@ -19,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { getAvatarUrl } from '@/shared/utils/media';
 import { UserModal } from '../components/UserModal';
 import { useUserMutations } from '../hooks/useUserMutations';
 import { useUserQuery } from '../hooks/useUserQuery';
@@ -51,6 +53,8 @@ export default function AdminUsersPage() {
   const { handleDeleteConfirm, handleSaveUser } = useUserMutations({
     onSuccess: refetch,
   });
+
+  const { data: currentUser } = useAuthUser();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUserResponse | null>(null);
@@ -203,7 +207,7 @@ export default function AdminUsersPage() {
                     <div className="flex items-center gap-3">
                       {user.avatarUrl ? (
                         <img
-                          src={user.avatarUrl}
+                          src={getAvatarUrl(user.avatarUrl) || undefined}
                           alt={user.fullName}
                           className="h-10 w-10 rounded-full object-cover border border-gray-100"
                         />
@@ -254,7 +258,7 @@ export default function AdminUsersPage() {
                       >
                         <Pencil className="h-4 w-4 text-gray-500 hover:text-blue-600 transition-colors" />
                       </Button>
-                      {user.status !== 'BANNED' && (
+                      {user.status !== 'BANNED' && user.id !== currentUser?.id && (
                         <Button
                           variant="ghost"
                           size="icon"

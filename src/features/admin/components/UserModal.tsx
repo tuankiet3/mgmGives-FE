@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import * as z from 'zod';
+import { useAuthUser } from '@/features/auth/hooks';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
@@ -59,6 +60,7 @@ interface UserModalProps {
 }
 
 export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
+  const { data: currentUser } = useAuthUser();
   // Capture user state when opening to prevent form layout shifts during modal close transition
   const [activeUser, setActiveUser] = useState<AdminUserResponse | null>(null);
 
@@ -68,6 +70,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
     }
   }, [isOpen, user]);
 
+  const isSelf = activeUser?.id === currentUser?.id;
   const schema = activeUser ? updateUserSchema : createUserSchema;
 
   const {
@@ -235,7 +238,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
                   <SelectContent>
                     <SelectItem value="ACTIVE">Active</SelectItem>
                     <SelectItem value="INACTIVE">Inactive</SelectItem>
-                    <SelectItem value="BANNED">Banned</SelectItem>
+                    {!isSelf && <SelectItem value="BANNED">Banned</SelectItem>}
                   </SelectContent>
                 </Select>
               )}

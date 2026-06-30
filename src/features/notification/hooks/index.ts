@@ -1,0 +1,41 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { deleteNotification, getNotifications, markAllAsRead, markAsRead } from '../api';
+
+export const useNotificationsQuery = (page: number, size: number) => {
+  return useQuery({
+    queryKey: ['notifications', page, size],
+    queryFn: () => getNotifications(page, size),
+    retry: false,
+    staleTime: 30_000,
+  });
+};
+
+export const useMarkNotificationReadMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+export const useMarkAllNotificationsReadMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markAllAsRead,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+export const useDeleteNotificationMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: deleteNotification,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};

@@ -33,4 +33,10 @@ export const API_ENDPOINTS = {
     MEDIA_CAMPAIGN: 'media/campaign',
     MEDIA_COVER: 'media/campaign/cover',
   },
+  NOTIFICATIONS: {
+    BASE: 'notifications',
+    READ: (id: number) => `notifications/${id}/read`,
+    READ_ALL: 'notifications/read-all',
+    DELETE: (id: number) => `notifications/${id}`,
+  },
 };

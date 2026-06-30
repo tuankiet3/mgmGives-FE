@@ -2,6 +2,8 @@ import { Bell, Gift, HelpCircle, LogOut, Search, Settings, User } from 'lucide-r
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
+import { NotificationDropdown } from '@/features/notification/components/NotificationDropdown';
+import { useNotificationsQuery } from '@/features/notification/hooks';
 import { ROUTES } from '@/shared/constants/routes';
 import { getAvatarUrl } from '@/shared/utils/media';
 import { Input } from './Input';
@@ -14,12 +16,21 @@ export default function Header({ isAdmin = false }: HeaderProps) {
   const { data: user } = useAuthUser();
   const logoutMutation = useLogoutMutation();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  const { data: notificationsData } = useNotificationsQuery(0, 5);
+  const unreadCount = notificationsData?.content.filter((n) => !n.isRead).length || 0;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsDropdownOpen(false);
+      }
+      if (notificationRef.current && !notificationRef.current.contains(target)) {
+        setIsNotificationOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -64,20 +75,37 @@ export default function Header({ isAdmin = false }: HeaderProps) {
       <div className={`flex items-center gap-6 ${isInactive ? 'ml-auto' : 'ml-4'}`}>
         {/* Notification Bell */}
         {!isInactive && (
-          <button
-            type="button"
-            className="relative text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
-          >
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white"></span>
-          </button>
+          <div className="relative" ref={notificationRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setIsNotificationOpen((prev) => !prev);
+                setIsDropdownOpen(false);
+              }}
+              className="relative text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+            >
+              <Bell className="h-5 w-5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 ring-2 ring-white text-[10px] text-white flex items-center justify-center font-bold">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {isNotificationOpen && (
+              <NotificationDropdown onClose={() => setIsNotificationOpen(false)} />
+            )}
+          </div>
         )}
 
         {/* Profile Dropdown Trigger */}
         <div className="relative" ref={dropdownRef}>
           <button
             type="button"
-            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            onClick={() => {
+              setIsDropdownOpen((prev) => !prev);
+              setIsNotificationOpen(false);
+            }}
             className="flex items-center gap-3 hover:opacity-90 transition-opacity focus:outline-none cursor-pointer"
           >
             {user?.avatarUrl ? (
