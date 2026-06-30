@@ -1,10 +1,9 @@
-import { Users } from 'lucide-react';
+import { Heart, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { formatCurrency } from '@/shared/utils/currency';
-import { getMediaUrl } from '../api';
-import { useCampaignCoverMedia } from '../hooks/useCampaignQuery';
+import { getMediaUrl } from '@/shared/utils/media';
 import type { Campaign } from '../types';
 
 interface CampaignCardProps {
@@ -14,17 +13,22 @@ interface CampaignCardProps {
 export function CampaignCard({ campaign }: CampaignCardProps) {
   const navigate = useNavigate();
 
-  const { title, description, coverImage, categories, status, priority, donorsCount, endDate } =
-    campaign;
+  const {
+    title,
+    description,
+    coverImage,
+    categories,
+    status,
+    priority,
+    donorsCount,
+    volunteersCount,
+    endDate,
+  } = campaign;
 
   const targetGoal = campaign.target || 0;
   const currentRaised = campaign.currentRaised || 0;
 
-  const { data: coverMedia } = useCampaignCoverMedia(Number(campaign.id));
-  const coverImageFilename = coverMedia?.mediaUrl || coverMedia?.url;
-  const displayImage = coverImageFilename
-    ? getMediaUrl(coverImageFilename.split('/').pop() || '')
-    : coverImage;
+  const displayImage = getMediaUrl(coverImage);
 
   const progressPercentage = targetGoal > 0 ? Math.min((currentRaised / targetGoal) * 100, 100) : 0;
 
@@ -142,9 +146,15 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
               />
             </div>
             <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pt-0.5">
-              <div className="flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 opacity-70 shrink-0" />
-                <span>{donorsCount} donors</span>
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
+                  <Heart className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                  <span>{donorsCount} donors</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Users className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                  <span>{volunteersCount || 0} volunteers</span>
+                </div>
               </div>
               <span>{getDaysLeftText()}</span>
             </div>

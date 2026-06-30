@@ -111,6 +111,14 @@ export const unfollowCampaign = async (campaignId: number): Promise<void> => {
   await apiClient.delete(`campaigns/followed/${campaignId}`);
 };
 
+export const joinCampaign = async (campaignId: number): Promise<void> => {
+  await apiClient.post(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`);
+};
+
+export const unjoinCampaign = async (campaignId: number): Promise<void> => {
+  await apiClient.delete(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`);
+};
+
 export const uploadCampaignMedia = async (
   campaignId: number,
   file: File,
@@ -148,6 +156,8 @@ export const campaignApi = {
   getMediaUrl,
   followCampaign,
   unfollowCampaign,
+  joinCampaign,
+  unjoinCampaign,
   uploadCampaignMedia,
   deleteCampaignMedia,
 };

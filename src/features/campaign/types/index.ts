@@ -21,6 +21,7 @@ export interface Campaign {
   createdAt: string;
   endDate: string;
   donorsCount: number;
+  volunteersCount?: number;
   creatorId?: number;
 }
 
@@ -59,6 +60,8 @@ export interface CampaignResponse {
   donorsCount?: number;
   isFollowed?: boolean;
   updatedAt?: string;
+  isJoined?: boolean;
+  volunteersCount?: number;
   medias?: CampaignMediaResponse[];
   slug?: string;
   shortDescription?: string;

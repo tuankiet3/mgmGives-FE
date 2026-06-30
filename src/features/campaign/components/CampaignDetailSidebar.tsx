@@ -4,10 +4,16 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { followCampaign, unfollowCampaign } from '@/features/campaign/api';
-import type { CampaignResponse } from '@/features/campaign/types';
+import {
+  followCampaign,
+  joinCampaign,
+  unfollowCampaign,
+  unjoinCampaign,
+} from '@/features/campaign/api';
+import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
+import { Button } from '@/shared/components/ui/Button';
+import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
-import type { ApiResponse } from '@/shared/types';
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
@@ -18,7 +24,11 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser();
   const [isFollowed, setIsFollowed] = useState(campaign.isFollowed || false);
+  const [isJoined, setIsJoined] = useState(campaign.isJoined || false);
   const [isToggling, setIsToggling] = useState(false);
+  const [isTogglingJoin, setIsTogglingJoin] = useState(false);
+  const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
+  const [showUnjoinConfirm, setShowUnjoinConfirm] = useState(false);
 
   const isOwnCampaign = user?.id === campaign.creatorId;
 
@@ -26,7 +36,10 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
     if (campaign.isFollowed !== undefined) {
       setIsFollowed(campaign.isFollowed);
     }
-  }, [campaign.isFollowed]);
+    if (campaign.isJoined !== undefined) {
+      setIsJoined(campaign.isJoined);
+    }
+  }, [campaign.isFollowed, campaign.isJoined]);
 
   const endDate = new Date(campaign.endDate || Date.now() + 86400000 * 30);
   const daysLeft = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
@@ -34,39 +47,111 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
 
   const handleToggleFollow = async () => {
     if (isToggling) return;
+
+    if (isFollowed) {
+      setShowUnfollowConfirm(true);
+      return;
+    }
+
     setIsToggling(true);
     try {
-      if (isFollowed) {
-        await unfollowCampaign(campaign.id);
-        setIsFollowed(false);
-        queryClient.setQueryData(
-          ['campaign', String(campaign.id)],
-          (oldData: ApiResponse<CampaignResponse> | undefined) => {
-            if (!oldData?.result) return oldData;
-            return { ...oldData, result: { ...oldData.result, isFollowed: false } };
-          },
-        );
-        toast.success('Successfully unfollowed the campaign!');
-      } else {
-        await followCampaign(campaign.id);
-        setIsFollowed(true);
-        queryClient.setQueryData(
-          ['campaign', String(campaign.id)],
-          (oldData: ApiResponse<CampaignResponse> | undefined) => {
-            if (!oldData?.result) return oldData;
-            return { ...oldData, result: { ...oldData.result, isFollowed: true } };
-          },
-        );
-        toast.success('Successfully followed the campaign!');
-      }
-    } catch (error: unknown) {
-      console.error(error);
-      const errorMessage =
-        (error as { response?: { data?: { message?: string } } }).response?.data?.message ||
-        `Failed to ${isFollowed ? 'unfollow' : 'follow'} the campaign.`;
-      toast.error(errorMessage);
+      await followCampaign(campaign.id);
+      setIsFollowed(true);
+      queryClient.setQueryData(
+        ['campaign', String(campaign.id)],
+        (oldData: ApiResponse<CampaignResponse> | undefined) => {
+          if (!oldData?.result) return oldData;
+          return { ...oldData, result: { ...oldData.result, isFollowed: true } };
+        },
+      );
+      toast.success('Followed campaign');
+    } catch (_error) {
+      toast.error('Failed to follow campaign');
     } finally {
       setIsToggling(false);
+    }
+  };
+
+  const handleConfirmUnfollow = async () => {
+    setIsToggling(true);
+    try {
+      await unfollowCampaign(campaign.id);
+      setIsFollowed(false);
+      queryClient.setQueryData(
+        ['campaign', String(campaign.id)],
+        (oldData: ApiResponse<CampaignResponse> | undefined) => {
+          if (!oldData?.result) return oldData;
+          return { ...oldData, result: { ...oldData.result, isFollowed: false } };
+        },
+      );
+      toast.success('Unfollowed campaign');
+      setShowUnfollowConfirm(false);
+    } catch (_error) {
+      toast.error('Failed to unfollow campaign');
+    } finally {
+      setIsToggling(false);
+    }
+  };
+
+  const handleToggleJoin = async () => {
+    if (isTogglingJoin) return;
+
+    if (isJoined) {
+      setShowUnjoinConfirm(true);
+      return;
+    }
+
+    setIsTogglingJoin(true);
+    try {
+      await joinCampaign(campaign.id);
+      setIsJoined(true);
+      queryClient.setQueryData(
+        ['campaign', String(campaign.id)],
+        (oldData: ApiResponse<CampaignResponse> | undefined) => {
+          if (!oldData?.result) return oldData;
+          return {
+            ...oldData,
+            result: {
+              ...oldData.result,
+              isJoined: true,
+              volunteersCount: (oldData.result.volunteersCount || 0) + 1,
+            },
+          };
+        },
+      );
+      toast.success('Joined campaign as volunteer');
+    } catch (_error) {
+      toast.error('Failed to join campaign');
+    } finally {
+      setIsTogglingJoin(false);
+    }
+  };
+
+  const handleConfirmUnjoin = async () => {
+    setIsTogglingJoin(true);
+    try {
+      await unjoinCampaign(campaign.id);
+      setIsJoined(false);
+      queryClient.setQueryData(
+        ['campaign', String(campaign.id)],
+        (oldData: ApiResponse<CampaignResponse> | undefined) => {
+          if (!oldData?.result) return oldData;
+          return {
+            ...oldData,
+            result: {
+              ...oldData.result,
+              isJoined: false,
+              volunteersCount: Math.max(0, (oldData.result.volunteersCount || 0) - 1),
+            },
+          };
+        },
+      );
+      toast.success('Unjoined campaign volunteer');
+      setShowUnjoinConfirm(false);
+    } catch (_error) {
+      toast.error('Failed to unjoin campaign');
+    } finally {
+      setIsTogglingJoin(false);
     }
   };
 
@@ -81,7 +166,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           </div>
           <div className="bg-green-50 rounded-xl p-3 flex flex-col items-center justify-center">
             <Users className="w-5 h-5 text-green-500 mb-1" />
-            <span className="font-bold text-gray-900">0</span>
+            <span className="font-bold text-gray-900">{campaign.volunteersCount || 0}</span>
             <span className="text-xs text-gray-500">Volunteers</span>
           </div>
           <div className="bg-orange-50 rounded-xl p-3 flex flex-col items-center justify-center">
@@ -100,16 +185,18 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             <Heart className="w-5 h-5" /> Donate Now
           </button>
         )}
-        {!isOwnCampaign && (
+        {!isEnded && !isOwnCampaign && (
           <button
             type="button"
-            onClick={handleToggleFollow}
-            disabled={isToggling}
-            className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${isToggling ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${
-              isFollowed ? 'text-primary' : 'text-gray-600 hover:text-gray-900'
+            onClick={handleToggleJoin}
+            disabled={isTogglingJoin}
+            className={`w-full hover:shadow-md font-medium py-3 px-4 rounded-xl transition-colors mb-3 flex items-center justify-center gap-2 shadow-sm cursor-pointer ${
+              isJoined
+                ? 'bg-green-50 text-green-700 hover:bg-green-100 border border-green-200'
+                : 'bg-white text-black border border-gray-100'
             }`}
           >
-            <Users className="w-5 h-5" /> Join as Volunteer
+            <Users className="w-5 h-5" /> {isJoined ? 'Joined as Volunteer' : 'Join as Volunteer'}
           </button>
         )}
         <div className="flex gap-4 border-t border-gray-100 pt-4">
@@ -146,6 +233,51 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         <MessageSquare className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
         <p className="text-sm text-gray-600">Have questions? Contact the campaign organizer.</p>
       </div>
+
+      <Dialog
+        isOpen={showUnfollowConfirm}
+        onClose={() => setShowUnfollowConfirm(false)}
+        title="Unfollow Campaign"
+      >
+        <div className="mt-2 text-sm text-gray-500">
+          Are you sure you want to unfollow this campaign? You will no longer receive updates about
+          it.
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setShowUnfollowConfirm(false)}
+            disabled={isToggling}
+          >
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={handleConfirmUnfollow} disabled={isToggling}>
+            Unfollow
+          </Button>
+        </div>
+      </Dialog>
+
+      <Dialog
+        isOpen={showUnjoinConfirm}
+        onClose={() => setShowUnjoinConfirm(false)}
+        title="Unjoin Volunteer"
+      >
+        <div className="mt-2 text-sm text-gray-500">
+          Are you sure you want to unjoin as a volunteer for this campaign?
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setShowUnjoinConfirm(false)}
+            disabled={isTogglingJoin}
+          >
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={handleConfirmUnjoin} disabled={isTogglingJoin}>
+            Unjoin
+          </Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

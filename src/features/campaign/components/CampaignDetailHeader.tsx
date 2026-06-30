@@ -1,5 +1,6 @@
 import { ShieldCheck } from 'lucide-react';
 import type { CampaignResponse } from '@/features/campaign/types';
+
 import { getMediaUrl } from '@/shared/utils/media';
 
 interface CampaignDetailHeaderProps {
@@ -7,16 +8,12 @@ interface CampaignDetailHeaderProps {
 }
 
 export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
+  const coverMedia = campaign.medias?.find((m) => m.isCover);
+  const coverImageUrl = coverMedia?.url ? getMediaUrl(coverMedia.url) : '';
+
   return (
     <div className="relative rounded-2xl overflow-hidden h-[400px] mb-8 bg-gray-200">
-      <img
-        src={
-          getMediaUrl(campaign.coverImageUrl) ||
-          'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80'
-        }
-        alt={campaign.title}
-        className="w-full h-full object-cover"
-      />
+      <img src={coverImageUrl} alt={campaign.title} className="w-full h-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col justify-end p-8">
         <div className="flex items-center gap-3 mb-4">
           {campaign.categories && campaign.categories.length > 0 ? (

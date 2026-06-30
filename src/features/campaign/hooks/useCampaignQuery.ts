@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { getCampaignCoverMedia, getCampaignMedia, getCampaigns, getMediaUrl } from '../api';
+import { getCampaignCoverMedia, getCampaignMedia, getCampaigns } from '../api';
 import type {
   Campaign,
   CampaignMediaResponse,
@@ -7,14 +7,18 @@ import type {
   CampaignResponse,
 } from '../types';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+
 export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign => {
   return {
     id: String(res.id),
     title: res.title || '',
     description: res.description || '',
-    coverImage:
-      getMediaUrl(res.coverImageUrl) ||
-      'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?q=80&w=800',
+    coverImage: (() => {
+      const coverMedia = res.medias?.find((m) => m.isCover);
+      const fileName = coverMedia?.url || res.coverImageUrl;
+      return fileName ? `${API_URL}/media/${fileName}` : '';
+    })(),
     categories: res.categories,
     target: res.target ?? 0,
     currentRaised: res.currentRaised ?? 0,
@@ -23,6 +27,7 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     createdAt: res.createdAt,
     endDate: res.endDate ?? res.dueDate ?? new Date().toISOString(),
     donorsCount: res.donorsCount ?? 0,
+    volunteersCount: res.volunteersCount ?? 0,
     creatorId: res.creatorId,
   };
 };
