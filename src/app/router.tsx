@@ -7,6 +7,7 @@ import { BrowseCampaignPage, CampaignDetailPage, CampaignDonationPage } from '@/
 import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
 import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
 import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
+import { DashboardPage } from '@/features/dashboard';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
 import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
@@ -15,7 +16,6 @@ import PublicRoute from '@/shared/components/PublicRoute';
 import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
 import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
-import DashboardPage from '@/shared/layouts/DashboardPage';
 import HelpSupportPage from '@/shared/layouts/HelpSupportPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';

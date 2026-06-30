@@ -102,4 +102,5 @@ export type {
   DonationResponseData,
   DonationStatus,
   DonationType,
+  StandardApiResponse,
 } from '@/features/donations/types/types';

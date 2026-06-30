@@ -16,7 +16,10 @@ export const apiClient: AxiosInstance = axios.create({
 let refreshPromise: Promise<void> | null = null;
 
 const handleLogoutRedirect = () => {
-  queryClient.setQueryData(['authUser'], null);
+  const currentAuthUser = queryClient.getQueryData(['authUser']);
+  if (currentAuthUser !== undefined && currentAuthUser !== null) {
+    queryClient.setQueryData(['authUser'], null);
+  }
   if (window.location.pathname !== ROUTES.LOGIN) {
     window.location.href = ROUTES.LOGIN;
   }
@@ -50,7 +53,8 @@ apiClient.interceptors.response.use(
       (error.response?.status === 401 || error.response?.status === 403) &&
       originalRequest &&
       !originalRequest._retry &&
-      !originalRequest.skipAuthRefresh
+      !originalRequest.skipAuthRefresh &&
+      window.location.pathname !== ROUTES.LOGIN
     ) {
       // Errors from the auth endpoints themselves must never trigger a refresh
       if (
