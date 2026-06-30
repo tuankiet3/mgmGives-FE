@@ -10,7 +10,7 @@ const Select: React.FC<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root> & {
     modal?: boolean;
   }
-> = SelectPrimitive.Root as any;
+> = (props) => <SelectPrimitive.Root {...props} />;
 
 const SelectGroup = SelectPrimitive.Group;
 

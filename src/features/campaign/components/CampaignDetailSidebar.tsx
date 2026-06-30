@@ -7,6 +7,7 @@ import { useAuthUser } from '@/features/auth/hooks';
 import { followCampaign, unfollowCampaign } from '@/features/campaign/api';
 import type { CampaignResponse } from '@/features/campaign/types';
 import { ROUTES } from '@/shared/constants/routes';
+import type { ApiResponse } from '@/shared/types';
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
@@ -38,18 +39,24 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       if (isFollowed) {
         await unfollowCampaign(campaign.id);
         setIsFollowed(false);
-        queryClient.setQueryData(['campaign', String(campaign.id)], (oldData: any) => {
-          if (!oldData?.result) return oldData;
-          return { ...oldData, result: { ...oldData.result, isFollowed: false } };
-        });
+        queryClient.setQueryData(
+          ['campaign', String(campaign.id)],
+          (oldData: ApiResponse<CampaignResponse> | undefined) => {
+            if (!oldData?.result) return oldData;
+            return { ...oldData, result: { ...oldData.result, isFollowed: false } };
+          },
+        );
         toast.success('Successfully unfollowed the campaign!');
       } else {
         await followCampaign(campaign.id);
         setIsFollowed(true);
-        queryClient.setQueryData(['campaign', String(campaign.id)], (oldData: any) => {
-          if (!oldData?.result) return oldData;
-          return { ...oldData, result: { ...oldData.result, isFollowed: true } };
-        });
+        queryClient.setQueryData(
+          ['campaign', String(campaign.id)],
+          (oldData: ApiResponse<CampaignResponse> | undefined) => {
+            if (!oldData?.result) return oldData;
+            return { ...oldData, result: { ...oldData.result, isFollowed: true } };
+          },
+        );
         toast.success('Successfully followed the campaign!');
       }
     } catch (error: unknown) {

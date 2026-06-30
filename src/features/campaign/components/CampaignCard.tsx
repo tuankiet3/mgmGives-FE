@@ -121,11 +121,17 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
 
         <div className="mt-auto space-y-3">
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm font-medium">
-              <span className="text-emerald-600 font-semibold">
+            <div className="flex items-center justify-between text-sm font-medium gap-2">
+              <span
+                className="text-emerald-600 font-semibold truncate"
+                title={formatCurrency(currentRaised)}
+              >
                 {formatCurrency(currentRaised)}
               </span>
-              <span className="text-muted-foreground font-normal">
+              <span
+                className="text-muted-foreground font-normal truncate text-right"
+                title={`of ${formatCurrency(targetGoal)}`}
+              >
                 of {formatCurrency(targetGoal)}
               </span>
             </div>

@@ -5,7 +5,7 @@ import '@fancyapps/ui/dist/fancybox/fancybox.css';
 
 interface FancyboxProps {
   delegate?: string;
-  options?: Record<string, any>;
+  options?: Record<string, unknown>;
   children: React.ReactNode;
   className?: string;
 }

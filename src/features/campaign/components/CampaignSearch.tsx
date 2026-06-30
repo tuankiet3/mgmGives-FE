@@ -14,7 +14,7 @@ export function CampaignSearch({ value, onChange }: CampaignSearchProps) {
       </div>
       <Input
         type="text"
-        placeholder="Search by name, organizer, beneficiary..."
+        placeholder="Search by title of campaign"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full pl-9 bg-background"
