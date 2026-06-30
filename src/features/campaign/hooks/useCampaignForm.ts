@@ -164,8 +164,15 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       campaignApi
         .getCampaignById(activeId)
         .then((detail) => {
-          if (detail.media) {
-            setUploadedMedia(detail.media);
+          const mediaList = detail.media || detail.medias;
+          if (mediaList) {
+            const mapped = mediaList.map((m: any) => ({
+              id: m.id,
+              url: m.url || m.mediaUrl || '',
+              mediaType: m.mediaType || m.type || 'IMAGE',
+              isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
+            }));
+            setUploadedMedia(mapped);
           } else {
             setUploadedMedia([]);
           }
