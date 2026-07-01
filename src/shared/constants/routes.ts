@@ -26,9 +26,11 @@ export const ROUTES = {
 
   // Admin routes
   ADMIN: '/admin',
+  ADMIN_DASHBOARD: '/admin',
   ADMIN_USERS: '/admin/users',
   ADMIN_CATEGORIES: '/admin/categories',
   ADMIN_CAMPAIGNS: '/admin/campaigns',
+  ADMIN_DONATIONS: '/admin/donations',
   ADMIN_CAMPAIGN_DETAIL: '/admin/campaigns/:id',
   ADMIN_REPORTS: '/admin/reports',
   ADMIN_PROFILE: '/admin/profile',
