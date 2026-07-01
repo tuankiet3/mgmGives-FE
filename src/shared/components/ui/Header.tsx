@@ -22,7 +22,10 @@ export default function Header({ isAdmin = false }: HeaderProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
 
-  const { data: notificationsData } = useNotificationsQuery(0, 5);
+  const isInactive = user?.status === 'INACTIVE';
+  const { data: notificationsData } = useNotificationsQuery(0, 5, {
+    enabled: !isInactive && !!user,
+  });
   const unreadCount = notificationsData?.content.filter((n) => !n.isRead).length || 0;
 
   useEffect(() => {
@@ -53,8 +56,6 @@ export default function Header({ isAdmin = false }: HeaderProps) {
     if (!role) return '';
     return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
   };
-
-  const isInactive = user?.status === 'INACTIVE';
 
   return (
     <header className="h-16 flex items-center justify-between px-8 border-b bg-white shrink-0 z-30">
