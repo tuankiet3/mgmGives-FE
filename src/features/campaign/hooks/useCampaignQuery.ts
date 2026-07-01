@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { getMediaUrl } from '@/shared/utils/media';
 import { getCampaignCoverMedia, getCampaignMedia, getCampaigns } from '../api';
 import type {
   Campaign,
@@ -6,8 +7,6 @@ import type {
   CampaignQueryParams,
   CampaignResponse,
 } from '../types';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 
 export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign => {
   return {
@@ -17,7 +16,7 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     coverImage: (() => {
       const coverMedia = res.medias?.find((m) => m.isCover);
       const fileName = coverMedia?.url || res.coverImageUrl;
-      return fileName ? `${API_URL}/media/${fileName}` : '';
+      return getMediaUrl(fileName);
     })(),
     categories: res.categories,
     target: res.target ?? 0,

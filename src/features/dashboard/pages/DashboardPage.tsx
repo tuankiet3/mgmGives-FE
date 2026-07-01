@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import {
   AlertCircle,
   ArrowRight,
@@ -377,9 +378,13 @@ export default function DashboardPage() {
                         <h3 className="text-sm font-bold text-slate-800 line-clamp-1 group-hover:text-blue-600 transition-colors duration-200">
                           {c.title}
                         </h3>
-                        <p className="text-[11px] text-slate-400 leading-relaxed font-medium line-clamp-2">
-                          {c.description}
-                        </p>
+                        <div
+                          className="text-[11px] text-slate-400 leading-relaxed font-medium line-clamp-2 prose prose-sm max-w-none [&>*]:m-0"
+                          // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
+                          dangerouslySetInnerHTML={{
+                            __html: DOMPurify.sanitize(c.description || ''),
+                          }}
+                        />
                       </div>
 
                       {/* Progress */}

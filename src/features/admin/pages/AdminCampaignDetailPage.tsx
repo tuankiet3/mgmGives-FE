@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -228,9 +229,11 @@ export default function AdminCampaignDetailPage() {
               <FileText className="h-5 w-5 text-blue-500" />
               Campaign Description
             </h2>
-            <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-              {campaign.description}
-            </div>
+            <div
+              className="text-sm text-gray-700 leading-relaxed prose prose-sm max-w-none"
+              // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.description || '') }}
+            />
           </div>
 
           {/* Submitter Info Card */}

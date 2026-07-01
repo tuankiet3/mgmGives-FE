@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { Heart, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/shared/components/ui/Badge';
@@ -102,14 +103,21 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-2 flex flex-wrap gap-1">
           {categories && categories.length > 0 ? (
-            categories.map((cat) => (
-              <span
-                key={cat.id}
-                className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full"
-              >
-                {cat.name}
-              </span>
-            ))
+            <>
+              {categories.slice(0, 3).map((cat) => (
+                <span
+                  key={cat.id}
+                  className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full"
+                >
+                  {cat.name}
+                </span>
+              ))}
+              {categories.length > 3 && (
+                <span className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full">
+                  etc
+                </span>
+              )}
+            </>
           ) : (
             <span className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full">
               Community
@@ -121,7 +129,11 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
           {title}
         </h3>
 
-        <p className="mb-4 line-clamp-2 flex-1 text-sm text-muted-foreground">{description}</p>
+        <div
+          className="mb-4 line-clamp-2 flex-1 text-sm text-muted-foreground prose prose-sm max-w-none [&>*]:m-0"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
+          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(description || '') }}
+        />
 
         <div className="mt-auto space-y-3">
           <div className="space-y-2">

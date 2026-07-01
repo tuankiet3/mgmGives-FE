@@ -20,6 +20,7 @@ import {
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { formatNumberWithCommas } from '@/shared/utils/format';
+import { getMediaUrl } from '@/shared/utils/media';
 import { useCampaignForm } from '../hooks/useCampaignForm';
 import { useCampaignQuery } from '../hooks/useCampaigns';
 import type { CampaignResponse } from '../types';
@@ -357,7 +358,7 @@ function CampaignFormContent({ campaign, campaignId, navigate }: CampaignFormCon
               {coverImage ? (
                 <div className="relative group rounded-xl border overflow-hidden aspect-video bg-gray-50 shadow-sm border-gray-200">
                   <img
-                    src={`${import.meta.env.VITE_API_URL}/media/${coverImage.url}`}
+                    src={getMediaUrl(coverImage.url)}
                     alt="Campaign Cover"
                     className="w-full h-full object-cover"
                   />
@@ -403,7 +404,7 @@ function CampaignFormContent({ campaign, campaignId, navigate }: CampaignFormCon
               {campaignVideo ? (
                 <div className="relative group rounded-xl border overflow-hidden aspect-video bg-black shadow-sm border-gray-200">
                   <video
-                    src={`${import.meta.env.VITE_API_URL}/media/${campaignVideo.url}`}
+                    src={getMediaUrl(campaignVideo.url)}
                     controls
                     className="w-full h-full object-contain"
                   >

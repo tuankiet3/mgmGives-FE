@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { AlertTriangle, Calendar, Edit3, PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -171,9 +172,11 @@ export default function MyCampaignsPage() {
                   </div>
 
                   {c.description && (
-                    <p className="text-sm text-gray-500 line-clamp-3 leading-relaxed">
-                      {c.description}
-                    </p>
+                    <div
+                      className="text-sm text-gray-500 line-clamp-3 leading-relaxed prose prose-sm max-w-none [&>*]:m-0"
+                      // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(c.description) }}
+                    />
                   )}
 
                   {/* Details Grid */}

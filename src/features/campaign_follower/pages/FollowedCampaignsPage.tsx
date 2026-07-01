@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import {
   AlertCircle,
   CalendarDays,
@@ -259,7 +260,13 @@ export function FollowedCampaignsPage() {
                         </span>
                       </div>
 
-                      <p className="mt-1 truncate text-sm text-gray-500">{campaign.description}</p>
+                      <div
+                        className="mt-1 line-clamp-1 text-sm text-gray-500 prose prose-sm max-w-none [&>*]:m-0"
+                        // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
+                        dangerouslySetInnerHTML={{
+                          __html: DOMPurify.sanitize(campaign.description || ''),
+                        }}
+                      />
 
                       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
                         <div className="flex items-center gap-1.5">
