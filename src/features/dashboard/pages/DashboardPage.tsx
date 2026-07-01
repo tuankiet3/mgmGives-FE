@@ -469,11 +469,9 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-2 mt-0.5">
                           <span
                             className={`text-[8px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                              d.status === 'CONFIRMED'
+                              d.status === 'SUCCESSFUL'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-100/30'
-                                : d.status === 'PENDING'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-100/30'
-                                  : 'bg-red-50 text-red-700 border border-red-100/30'
+                                : 'bg-red-50 text-red-700 border border-red-100/30'
                             }`}
                           >
                             {d.status}

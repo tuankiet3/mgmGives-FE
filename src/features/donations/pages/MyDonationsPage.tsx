@@ -16,7 +16,7 @@ import {
 import { useMemo, useState } from 'react';
 import { getMyDonations } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
-import type { DonationType } from '@/features/donations/types/types.ts';
+import type { DonationStatus, DonationType } from '@/features/donations/types/types.ts';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
@@ -42,12 +42,19 @@ const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
   { value: 'GOODS', label: 'Goods' },
 ];
 
+const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
+  { value: '', label: 'All Statuses' },
+  { value: 'SUCCESSFUL', label: 'Successful' },
+  { value: 'FAILED', label: 'Failed' },
+];
+
 const PAGE_SIZE = 10;
 
 export default function MyDonationsPage() {
   // ── Search & filter state (client-side only) ───────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<DonationType | ''>('');
+  const [filterStatus, setFilterStatus] = useState<DonationStatus | ''>('');
   const [filterAnonymous, setFilterAnonymous] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -74,11 +81,12 @@ export default function MyDonationsPage() {
         d.transactionId?.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesType = filterType === '' || d.type === filterType;
+      const matchesStatus = filterStatus === '' || d.status === filterStatus;
       const matchesAnonymous = !filterAnonymous || d.isAnonymous;
 
-      return matchesSearch && matchesType && matchesAnonymous;
+      return matchesSearch && matchesType && matchesStatus && matchesAnonymous;
     });
-  }, [donations, searchQuery, filterType, filterAnonymous]);
+  }, [donations, searchQuery, filterType, filterStatus, filterAnonymous]);
 
   // ── Pagination ─────────────────────────────────────────────────────────────
   const totalPages = Math.max(1, Math.ceil(filteredDonations.length / PAGE_SIZE));
@@ -92,11 +100,13 @@ export default function MyDonationsPage() {
     setCurrentPage(Math.max(1, Math.min(page, totalPages)));
   };
 
-  const hasActiveFilters = searchQuery.trim() !== '' || filterType !== '' || filterAnonymous;
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || filterType !== '' || filterStatus !== '' || filterAnonymous;
 
   const clearFilters = () => {
     setSearchQuery('');
     setFilterType('');
+    setFilterStatus('');
     setFilterAnonymous(false);
     setCurrentPage(1);
   };
@@ -131,13 +141,15 @@ export default function MyDonationsPage() {
   };
 
   // ── Insight metrics (derived from existing data only) ──────────────────────
-  const totalMoneyDonated = donations
+  const completedDonations = donations.filter((d) => d.status === 'SUCCESSFUL');
+
+  const totalMoneyDonated = completedDonations
     .filter((d) => d.type === 'MONEY')
     .reduce((sum, d) => sum + (d.amount || 0), 0);
 
-  const totalCount = donations.length;
-  const anonymousCount = donations.filter((d) => d.isAnonymous).length;
-  const campaignsCount = new Set(donations.map((d) => d.campaignId)).size;
+  const totalCount = completedDonations.length;
+  const anonymousCount = completedDonations.filter((d) => d.isAnonymous).length;
+  const campaignsCount = new Set(completedDonations.map((d) => d.campaignId)).size;
 
   const insights = [
     {
@@ -282,6 +294,30 @@ export default function MyDonationsPage() {
               </SelectContent>
             </Select>
 
+            {/* Status filter */}
+            <Select
+              value={filterStatus}
+              onValueChange={(val) => {
+                setFilterStatus(val === '__all__' ? '' : (val as DonationStatus));
+                setCurrentPage(1);
+              }}
+            >
+              <SelectTrigger
+                id="filter-status"
+                aria-label="Filter by donation status"
+                className="w-full sm:w-[140px]"
+              >
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                {ALL_STATUSES.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value === '' ? '__all__' : opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             {/* Anonymous filter */}
             <div className="shrink-0 flex items-center">
               <Checkbox
@@ -333,6 +369,23 @@ export default function MyDonationsPage() {
                     setCurrentPage(1);
                   }}
                   aria-label="Remove type filter"
+                  className="ml-0.5 hover:text-blue-900 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {filterStatus !== '' && (
+              <span className="inline-flex items-center gap-1 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-2.5 py-0.5">
+                {ALL_STATUSES.find((s) => s.value === filterStatus)?.label}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterStatus('');
+                    setCurrentPage(1);
+                  }}
+                  aria-label="Remove status filter"
                   className="ml-0.5 hover:text-blue-900 cursor-pointer"
                 >
                   <X className="h-3 w-3" />
@@ -455,6 +508,9 @@ export default function MyDonationsPage() {
                   <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4 hidden md:table-cell">
                     Ref / Transaction ID
                   </TableHead>
+                  <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4">
+                    Status
+                  </TableHead>
                   <TableHead className="text-xs font-semibold text-slate-500 uppercase tracking-wider py-3 px-4 hidden sm:table-cell">
                     Date
                   </TableHead>
@@ -518,6 +574,19 @@ export default function MyDonationsPage() {
                       <code className="text-xs font-mono text-slate-400 bg-slate-100 rounded-md px-1.5 py-0.5">
                         {donation.transactionId || '—'}
                       </code>
+                    </TableCell>
+
+                    {/* Status badge */}
+                    <TableCell className="py-4 px-4">
+                      {donation.status === 'SUCCESSFUL' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-1">
+                          Successful
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-full px-2.5 py-1">
+                          Failed
+                        </span>
+                      )}
                     </TableCell>
 
                     {/* Date */}

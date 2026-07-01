@@ -1,9 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import {
-  confirmDonation,
   type DonationStatus,
   type DonationType,
   getAdminDonations,
@@ -20,15 +18,10 @@ import {
 } from '@/shared/components/ui/Table';
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
-  PENDING: {
-    label: 'Pending',
-    className: 'bg-amber-100 text-amber-800 hover:bg-amber-100 font-semibold border-0',
-  },
-  CONFIRMED: {
-    label: 'Confirmed',
+  SUCCESSFUL: {
+    label: 'Successful',
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
-
   FAILED: {
     label: 'Failed',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
@@ -36,7 +29,6 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 };
 
 export default function AdminDonationManagement() {
-  const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<DonationStatus | ''>('');
   const [typeFilter, setTypeFilter] = useState<DonationType | ''>('');
   const [page, setPage] = useState(0);
@@ -63,27 +55,6 @@ export default function AdminDonationManagement() {
   const donations = response?.result?.content || [];
   const totalPages = response?.result?.totalPages || 0;
   const totalElements = response?.result?.totalElements || 0;
-
-  // Confirm Mutation
-  const confirmMutation = useMutation({
-    mutationFn: (id: number) => confirmDonation(id),
-    onSuccess: (res) => {
-      if (res.success) {
-        toast.success('Donation confirmed successfully!');
-        queryClient.invalidateQueries({ queryKey: ['adminDonations'] });
-      } else {
-        toast.error(res.message || 'Failed to confirm donation.');
-      }
-    },
-    onError: (err) => {
-      const errMsg = (err as { message?: string })?.message || 'Error occurred while confirming.';
-      toast.error(errMsg);
-    },
-  });
-
-  const handleConfirm = (id: number) => {
-    confirmMutation.mutate(id);
-  };
 
   const formatDate = (dateStr: string) => {
     try {
@@ -146,8 +117,7 @@ export default function AdminDonationManagement() {
           className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
         >
           <option value="">All Statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="CONFIRMED">Confirmed</option>
+          <option value="SUCCESSFUL">Successful</option>
           <option value="FAILED">Failed</option>
         </select>
 
@@ -274,7 +244,7 @@ export default function AdminDonationManagement() {
                       <TableCell>
                         <div className="flex flex-col gap-0.5 items-start">
                           <Badge className={badge.className}>{badge.label}</Badge>
-                          {donation.status === 'CONFIRMED' && donation.confirmedByName && (
+                          {donation.status === 'SUCCESSFUL' && donation.confirmedByName && (
                             <span className="text-[10px] text-gray-400">
                               By: {donation.confirmedByName}
                             </span>
@@ -282,21 +252,7 @@ export default function AdminDonationManagement() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        {donation.status === 'PENDING' ? (
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleConfirm(donation.id)}
-                              className="h-8 w-8 p-0 text-green-600 hover:text-green-700 hover:bg-green-50 border-green-200 cursor-pointer"
-                              title="Confirm Donation"
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-gray-400">—</span>
-                        )}
+                        <span className="text-xs text-gray-400">—</span>
                       </TableCell>
                     </TableRow>
                   );

@@ -24,7 +24,7 @@ export const useCampaignDonations = (campaignIdStr: string | undefined) => {
         throw new Error(res.message || 'Failed to load donations.');
       }
 
-      return (res.result || []).filter((donation) => donation.status === 'CONFIRMED');
+      return (res.result || []).filter((donation) => donation.status === 'SUCCESSFUL');
     },
     enabled: !!campaignId,
   });

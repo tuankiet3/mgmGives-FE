@@ -9,7 +9,7 @@ interface CampaignDetailProgressProps {
 
 export function CampaignDetailProgress({ campaign, donations }: CampaignDetailProgressProps) {
   const confirmedRaisedAmount = donations.reduce((total, donation) => {
-    if (donation.type !== 'MONEY' || donation.status !== 'CONFIRMED') {
+    if (donation.type !== 'MONEY' || donation.status !== 'SUCCESSFUL') {
       return total;
     }
 
