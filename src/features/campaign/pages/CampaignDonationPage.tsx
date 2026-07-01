@@ -6,31 +6,21 @@ import {
   CheckCircle2,
   Clock,
   Coins,
-  EyeOff,
   Gift,
   MapPin,
   Package2,
   Pill,
-  QrCode,
-  ShieldCheck,
   Shirt,
   Truck,
   User,
   Utensils,
-  XCircle,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useAuthUser } from '@/features/auth/hooks';
 import { getCampaign } from '@/features/campaign/api';
 import type { CampaignResponse as Campaign } from '@/features/campaign/types';
-import {
-  cancelVNPayDonation,
-  createDonation,
-  createVNPayDonation,
-  simulateVNPayCallback,
-} from '@/features/donations/api';
+import { cancelPayOSDonation, createDonation, createPayOSDonation } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import type { DonationPayload } from '@/features/donations/types/types';
 import { Badge } from '@/shared/components/ui/Badge';
@@ -79,7 +69,7 @@ export default function CampaignDonationPage() {
   const campaignId = Number(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: user } = useAuthUser();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,21 +79,25 @@ export default function CampaignDonationPage() {
   const [displayAmount, setDisplayAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
 
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
-  const [donationId, setDonationId] = useState<number | null>(null);
-  const [isSubmittingVNPay, setIsSubmittingVNPay] = useState(false);
-  const [isSimulating, setIsSimulating] = useState(false);
-  const [isConfirmed, setIsConfirmed] = useState(false);
+  const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
 
   const [goodsDescription, setGoodsDescription] = useState('');
   const [transactionId, setTransactionId] = useState('');
   const [goodsAnonymous, setGoodsAnonymous] = useState(false);
   const [isSubmittingGoods, setIsSubmittingGoods] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
 
   const [message, setMessage] = useState('');
   const [goodsCategory, setGoodsCategory] = useState('FOOD');
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
+
+  const refreshAfterConfirmedDonation = () => {
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
+    queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
+    queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
+    queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
+    queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+  };
 
   const handleTabChange = (tab: 'MONEY' | 'GOODS') => {
     setActiveTab(tab);
@@ -136,18 +130,20 @@ export default function CampaignDonationPage() {
     }
   }, [campaignId]);
 
-  const formatVND = (value?: number | null) => {
-    if (!value) {
-      return '0 VND';
-    }
+  // Handle PayOS redirect back to this page
+  useEffect(() => {
+    const paymentStatus = searchParams.get('paymentStatus');
+    const donationIdParam = searchParams.get('donationId');
 
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-    })
-      .format(value)
-      .replace(/\s₫/, ' VND');
-  };
+    if (paymentStatus === 'cancel' && donationIdParam) {
+      cancelPayOSDonation(Number(donationIdParam))
+        .then(() => {
+          toast.error('You have cancelled the donation.');
+        })
+        .catch(console.error);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('en-US', {
@@ -171,16 +167,7 @@ export default function CampaignDonationPage() {
     setDisplayAmount(new Intl.NumberFormat('vi-VN').format(numValue));
   };
 
-  const refreshAfterConfirmedDonation = () => {
-    queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
-    queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
-    queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
-    queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
-    queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
-    queryClient.invalidateQueries({ queryKey: ['campaigns'] });
-  };
-
-  const handleGenerateQRCode = async (e: React.FormEvent) => {
+  const handlePayOSCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (amount == null) {
@@ -194,78 +181,27 @@ export default function CampaignDonationPage() {
     }
 
     try {
-      setIsSubmittingVNPay(true);
+      setIsSubmittingPayOS(true);
 
-      const res = await createVNPayDonation({
+      const res = await createPayOSDonation({
         campaignId,
         amount,
         anonymous,
         message: message.trim() || undefined,
       });
 
-      if (res.success && res.result) {
-        setQrCodeUrl(res.result.qrCodeUrl);
-        setDonationId(res.result.donationId);
-        toast.success('Your VNPay QR code is ready 💙');
+      if (res.success && res.result?.checkoutUrl) {
+        // Redirect to PayOS checkout page
+        window.location.href = res.result.checkoutUrl;
         return;
       }
 
-      toast.error(res.message || 'Failed to create donation request.');
+      toast.error(res.message || 'Failed to create payment link.');
     } catch (err) {
       console.error(err);
-      toast.error(getErrorMessage(err, 'Failed to create donation request.'));
+      toast.error(getErrorMessage(err, 'Failed to create payment link.'));
     } finally {
-      setIsSubmittingVNPay(false);
-    }
-  };
-
-  const handleSimulatePayment = async () => {
-    if (!donationId) {
-      return;
-    }
-
-    try {
-      setIsSimulating(true);
-
-      const res = await simulateVNPayCallback(donationId);
-
-      if (res.success) {
-        setIsConfirmed(true);
-        refreshAfterConfirmedDonation();
-        return;
-      }
-
-      toast.error(res.message || 'Simulation failed.');
-    } catch (err) {
-      console.error(err);
-      toast.error('Error during simulation.');
-    } finally {
-      setIsSimulating(false);
-    }
-  };
-
-  const handleCancelDonation = async () => {
-    if (!donationId) {
-      return;
-    }
-
-    try {
-      setIsCancelling(true);
-
-      const res = await cancelVNPayDonation(donationId);
-
-      if (res.success) {
-        toast.info('Donation request cancelled.');
-        navigate(`/campaigns/${campaignId}`);
-        return;
-      }
-
-      toast.error(res.message || 'Failed to cancel donation.');
-    } catch (err) {
-      console.error(err);
-      toast.error('Error during cancellation.');
-    } finally {
-      setIsCancelling(false);
+      setIsSubmittingPayOS(false);
     }
   };
 
@@ -406,233 +342,123 @@ export default function CampaignDonationPage() {
           </div>
         </div>
 
-        {!qrCodeUrl && (
-          <div className="flex border-b border-gray-100 p-2 bg-gray-50/20">
-            <button
-              type="button"
-              onClick={() => handleTabChange('MONEY')}
-              className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                activeTab === 'MONEY'
-                  ? 'bg-white text-blue-600 shadow-sm border border-gray-200/60'
-                  : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              <Coins
-                className={`h-4 w-4 ${activeTab === 'MONEY' ? 'text-blue-500' : 'text-gray-400'}`}
-              />
-              Donate Money (VNPay)
-            </button>
+        <div className="flex border-b border-gray-100 p-2 bg-gray-50/20">
+          <button
+            type="button"
+            onClick={() => handleTabChange('MONEY')}
+            className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === 'MONEY'
+                ? 'bg-white text-blue-600 shadow-sm border border-gray-200/60'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            <Coins
+              className={`h-4 w-4 ${activeTab === 'MONEY' ? 'text-blue-500' : 'text-gray-400'}`}
+            />
+            Donate Money (PayOS)
+          </button>
 
-            <button
-              type="button"
-              onClick={() => handleTabChange('GOODS')}
-              className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                activeTab === 'GOODS'
-                  ? 'bg-white text-blue-600 shadow-sm border border-gray-200/60'
-                  : 'text-gray-500 hover:text-gray-800'
-              }`}
-            >
-              <Gift
-                className={`h-4 w-4 ${activeTab === 'GOODS' ? 'text-indigo-500' : 'text-gray-400'}`}
-              />
-              Donate Goods
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => handleTabChange('GOODS')}
+            className={`flex-1 py-3 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              activeTab === 'GOODS'
+                ? 'bg-white text-blue-600 shadow-sm border border-gray-200/60'
+                : 'text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            <Gift
+              className={`h-4 w-4 ${activeTab === 'GOODS' ? 'text-indigo-500' : 'text-gray-400'}`}
+            />
+            Donate Goods
+          </button>
+        </div>
 
-        {isConfirmed ? (
-          <div className="p-8 text-center space-y-5 animate-fadeIn">
-            <div className="h-16 w-16 bg-green-50 rounded-full flex items-center justify-center text-green-600 mx-auto scale-100 animate-pulse border border-green-200">
-              <CheckCircle2 className="h-10 w-10" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="text-xl font-extrabold text-gray-900">Payment Successful!</h2>
-              <p className="text-sm text-gray-500 max-w-sm mx-auto leading-normal">
-                Thank you! Your donation of{' '}
-                <span className="font-bold text-gray-900">{formatVND(amount)}</span> to{' '}
-                <span className="font-semibold text-gray-800">"{campaign.title}"</span> has been
-                confirmed.
-              </p>
-            </div>
-            <div className="pt-4 border-t border-gray-100 flex gap-3 justify-center">
-              <Link to={`/campaigns/${campaignId}`} className="w-full max-w-xs">
-                <Button
-                  type="button"
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold cursor-pointer border-none py-2.5 rounded-lg shadow-sm"
-                >
-                  Return to Campaign
-                </Button>
-              </Link>
-            </div>
-          </div>
-        ) : activeTab === 'MONEY' ? (
+        {activeTab === 'MONEY' ? (
           <div className="p-6 md:p-8 space-y-6">
-            {!qrCodeUrl ? (
-              <form onSubmit={handleGenerateQRCode} className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="amount">
-                    Donation Amount (VND) <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="amount"
-                    type="text"
-                    placeholder="e.g. 50.000, 100.000, 200.000"
-                    value={displayAmount}
-                    onChange={(e) => handleAmountChange(e.target.value)}
-                    required
-                  />
+            <form onSubmit={handlePayOSCheckout} className="space-y-5">
+              <div className="space-y-2">
+                <Label htmlFor="amount">
+                  Donation Amount (VND) <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="amount"
+                  type="text"
+                  placeholder="e.g. 50.000, 100.000, 200.000"
+                  value={displayAmount}
+                  onChange={(e) => handleAmountChange(e.target.value)}
+                  required
+                />
 
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {QUICK_AMOUNTS.map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => {
-                          setAmount(amt);
-                          setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
-                        }}
-                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
-                      >
-                        {new Intl.NumberFormat('vi-VN').format(amt)} đ
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
-                      Leave a dedication (optional)
-                    </Label>
-                    <span
-                      className={`text-[10px] ${
-                        message.length > 280
-                          ? 'text-red-500 font-bold'
-                          : 'text-gray-400 font-medium'
-                      }`}
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {QUICK_AMOUNTS.map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => {
+                        setAmount(amt);
+                        setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
+                      }}
+                      className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                     >
-                      {message.length} / 280
-                    </span>
-                  </div>
-                  <textarea
-                    id="moneyMessage"
-                    rows={3}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                    placeholder="Leave a dedication (optional)"
-                    className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
-                    maxLength={280}
-                  />
-                </div>
-
-                <div className="py-2 border-y border-gray-100/80">
-                  <Checkbox
-                    id="anonymous"
-                    checked={anonymous}
-                    onChange={(e) => setAnonymous(e.target.checked)}
-                    label={
-                      <div className="grid gap-0.5 leading-none">
-                        <span className="font-semibold text-gray-700 text-sm">
-                          Donate Anonymously
-                        </span>
-                        <span className="text-xs text-gray-500 font-normal leading-normal">
-                          Your name will not be shown publicly on the campaign supporters board.
-                        </span>
-                      </div>
-                    }
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isSubmittingVNPay || !amount || amount <= 0}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmittingVNPay ? 'Generating Request...' : 'Generate VNPay QR Code'}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div className="space-y-6 animate-fadeIn text-center">
-                <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100/50 text-left space-y-1">
-                  <div className="text-xs text-blue-600 font-bold uppercase">
-                    Locked Transaction details
-                  </div>
-                  <div className="grid grid-cols-2 gap-y-1 text-sm pt-1">
-                    <span className="text-gray-500">Amount:</span>
-                    <span className="font-bold text-gray-900 text-right">{formatVND(amount)}</span>
-                    <span className="text-gray-500">Identity:</span>
-                    <span className="font-semibold text-gray-800 text-right">
-                      {anonymous ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-gray-400 justify-end">
-                          <EyeOff className="h-3 w-3" /> Anonymous
-                        </span>
-                      ) : (
-                        user?.fullName || 'Me'
-                      )}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="bg-white p-6 border rounded-2xl max-w-sm mx-auto shadow-md space-y-4">
-                  <div className="flex items-center justify-center gap-2 text-sm font-bold text-gray-800 border-b pb-3 mb-2">
-                    <QrCode className="h-5 w-5 text-blue-600" />
-                    Scan QR Code via Mobile Banking
-                  </div>
-                  <div className="aspect-square bg-gray-50 flex items-center justify-center rounded-xl border border-gray-100 overflow-hidden p-2">
-                    <img
-                      src={qrCodeUrl}
-                      alt="VNPay Payment QR Code"
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                  <p className="text-xs text-gray-400 leading-normal">
-                    This mock QR code links to a simulated VNPay Sandbox gateway. Open your banking
-                    app to scan, or use the simulation control below.
-                  </p>
-                </div>
-
-                <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-5 text-center space-y-3">
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-amber-800 uppercase tracking-wider">
-                    <ShieldCheck className="h-4 w-4" />
-                    Simulation Center
-                  </div>
-                  <p className="text-xs text-amber-700 leading-normal">
-                    Running in a sandbox environment? Instantly simulate successful scanner response
-                    and callback signal without scanning.
-                  </p>
-                  <Button
-                    type="button"
-                    onClick={handleSimulatePayment}
-                    disabled={isSimulating}
-                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-4 rounded-lg text-xs"
-                  >
-                    {isSimulating
-                      ? 'Processing Callback...'
-                      : 'Simulate Scan QR Code (Confirm Payment)'}
-                  </Button>
-                </div>
-
-                <div className="max-w-sm mx-auto">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleCancelDonation}
-                    disabled={isCancelling || isSimulating}
-                    className="w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 flex items-center justify-center gap-2 cursor-pointer font-semibold py-2.5 rounded-lg"
-                  >
-                    <XCircle className="h-4 w-4" />
-                    {isCancelling ? 'Cancelling...' : 'Cancel Donation'}
-                  </Button>
-                </div>
-
-                <div className="flex justify-center text-xs text-gray-400 items-center gap-2">
-                  <span className="h-2 w-2 bg-blue-600 rounded-full animate-ping" />
-                  Waiting for payment confirmation...
+                      {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
+                    Leave a dedication (optional)
+                  </Label>
+                  <span
+                    className={`text-[10px] ${
+                      message.length > 280 ? 'text-red-500 font-bold' : 'text-gray-400 font-medium'
+                    }`}
+                  >
+                    {message.length} / 280
+                  </span>
+                </div>
+                <textarea
+                  id="moneyMessage"
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value.slice(0, 280))}
+                  placeholder="Leave a dedication (optional)"
+                  className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                  maxLength={280}
+                />
+              </div>
+
+              <div className="py-2 border-y border-gray-100/80">
+                <Checkbox
+                  id="anonymous"
+                  checked={anonymous}
+                  onChange={(e) => setAnonymous(e.target.checked)}
+                  label={
+                    <div className="grid gap-0.5 leading-none">
+                      <span className="font-semibold text-gray-700 text-sm">
+                        Donate Anonymously
+                      </span>
+                      <span className="text-xs text-gray-500 font-normal leading-normal">
+                        Your name will not be shown publicly on the campaign supporters board.
+                      </span>
+                    </div>
+                  }
+                />
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  disabled={isSubmittingPayOS || !amount || amount <= 0}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
+                </Button>
+              </div>
+            </form>
           </div>
         ) : (
           <form onSubmit={handleSubmitGoods} className="p-6 md:p-8 space-y-5">

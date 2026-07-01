@@ -13,18 +13,17 @@ export interface DonationPayload {
   deliveryMethod?: string;
 }
 
-export interface VNPayPayload {
+export interface PayOSPayload {
   campaignId: number;
   amount: number;
   anonymous: boolean;
   message?: string;
 }
 
-export interface VNPayResponseData {
+export interface PayOSResponseData {
   donationId: number;
-  qrCodeUrl: string;
+  checkoutUrl: string;
   amount: number;
-  transactionId: string;
 }
 
 export interface DonationResponseData {

@@ -4,9 +4,9 @@ import type {
   DonationPayload,
   DonationResponseData,
   PaginatedResponse,
+  PayOSPayload,
+  PayOSResponseData,
   StandardApiResponse,
-  VNPayPayload,
-  VNPayResponseData,
 } from '@/features/donations/types/types.ts';
 import apiClient from '@/lib/apiClient';
 
@@ -57,30 +57,23 @@ export async function confirmDonation(
   return response.data;
 }
 
-export async function createVNPayDonation(
-  payload: VNPayPayload,
-): Promise<StandardApiResponse<VNPayResponseData>> {
-  const response = await apiClient.post<StandardApiResponse<VNPayResponseData>>(
-    '/donations/vnpay/create',
+// PayOS Actions
+
+export async function createPayOSDonation(
+  payload: PayOSPayload,
+): Promise<StandardApiResponse<PayOSResponseData>> {
+  const response = await apiClient.post<StandardApiResponse<PayOSResponseData>>(
+    '/donations/payos/create',
     payload,
   );
   return response.data;
 }
 
-export async function simulateVNPayCallback(
+export async function cancelPayOSDonation(
   donationId: number,
 ): Promise<StandardApiResponse<DonationResponseData>> {
   const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
-    `/donations/vnpay/callback/${donationId}`,
-  );
-  return response.data;
-}
-
-export async function cancelVNPayDonation(
-  donationId: number,
-): Promise<StandardApiResponse<DonationResponseData>> {
-  const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
-    `/donations/vnpay/cancel/${donationId}`,
+    `/donations/payos/cancel/${donationId}`,
   );
   return response.data;
 }

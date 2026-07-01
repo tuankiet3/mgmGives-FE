@@ -1,7 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { useAuthUser } from '@/features/auth/hooks';
+import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import {
@@ -25,6 +29,24 @@ export default function CampaignDetailPage() {
   const isCampaignAdmin = isSystemAdmin || !!isCampaignCreator;
 
   const donationsProps = useCampaignDonations(id);
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const payment = searchParams.get('payment');
+    if (payment === 'success') {
+      toast.success('Thank you! Your donation was successful.', {
+        duration: 5000,
+      });
+      const campaignIdNum = Number(id);
+      queryClient.invalidateQueries({
+        queryKey: donationQueryKeys.campaignDonations(campaignIdNum),
+      });
+      queryClient.invalidateQueries({ queryKey: ['campaign', id] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, id, queryClient, setSearchParams]);
 
   if (isLoading) {
     return (
