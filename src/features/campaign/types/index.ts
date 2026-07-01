@@ -65,6 +65,7 @@ export interface CampaignResponse {
   medias?: CampaignMediaResponse[];
   slug?: string;
   shortDescription?: string;
+  roleInCampaign?: 'CAMPAIGN_ADMIN' | 'VOLUNTEER' | string | null;
 }
 
 export interface CampaignMediaResponse {
@@ -117,4 +118,82 @@ export interface CampaignRequest {
   endDate?: string | null;
   status?: CampaignStatus;
   priority?: CampaignPriority;
+}
+
+export interface CampaignMeeting {
+  id: number;
+  campaignId: number;
+  createdById: number;
+  createdByName: string;
+  webexMeetingId: string;
+  title: string;
+  description: string | null;
+  meetingUrl: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  notifyAll: boolean;
+  invitedCount: number;
+  invitedUserIds?: number[];
+  displayStatus: 'UPCOMING' | 'LIVE' | 'ENDED' | 'CANCELLED' | string;
+  effectiveStatus: 'UPCOMING' | 'LIVE' | 'ENDED' | 'CANCELLED' | string;
+  canManage: boolean;
+  canUpdate: boolean;
+  canCancel: boolean;
+  canEditNotes: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CampaignMeetingRecipient {
+  userId: number;
+  fullName: string;
+  email: string;
+  roleInCampaign: string;
+}
+
+export interface CreateCampaignMeetingRequest {
+  title: string;
+  description?: string | null;
+  startTime: string;
+  endTime: string;
+  notifyAll: boolean;
+  recipientUserIds: number[];
+}
+
+export type CampaignMeetingView = 'upcoming' | 'past' | 'all';
+
+export interface UpdateCampaignMeetingRequest {
+  title: string;
+  description?: string | null;
+  startTime: string;
+  endTime: string;
+}
+
+export interface CampaignMeetingNotes {
+  meetingId: number;
+  content: string | null;
+  updatedAt: string | null;
+  updatedById: number | null;
+  updatedByName: string | null;
+  canEdit: boolean;
+}
+
+export interface UpdateCampaignMeetingNotesRequest {
+  content: string;
+}
+
+export interface CampaignMeetingActivity {
+  type: string;
+  message: string;
+  actorId: number | null;
+  actorName: string | null;
+  timestamp: string;
+}
+
+export interface CampaignMeetingAttachment {
+  id: number;
+  url: string;
+  mediaType: 'IMAGE' | 'VIDEO' | string;
+  isCover: boolean;
 }

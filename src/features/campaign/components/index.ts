@@ -7,4 +7,5 @@ export * from './CampaignDetailSidebar';
 export * from './CampaignDetailSupporters';
 export * from './CampaignEmptyState';
 export * from './CampaignFilters';
+export * from './CampaignMeetings';
 export * from './CampaignSearch';

@@ -15,6 +15,7 @@ import {
   CampaignDetailProgress,
   CampaignDetailSidebar,
   CampaignDetailSupporters,
+  CampaignMeetings,
 } from '../components';
 import { useCampaignDetails, useCampaignDonations } from '../hooks';
 
@@ -26,7 +27,8 @@ export default function CampaignDetailPage() {
   const { data: user } = useAuthUser();
   const isSystemAdmin = user?.role === 'ADMIN';
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
-  const isCampaignAdmin = isSystemAdmin || !!isCampaignCreator;
+  const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
+  const isCampaignAdmin = isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin;
 
   const donationsProps = useCampaignDonations(id);
   const queryClient = useQueryClient();
@@ -89,6 +91,12 @@ export default function CampaignDetailPage() {
           <CampaignDetailProgress campaign={campaign} donations={donationsProps.donations} />
 
           <CampaignDetailGallery campaign={campaign} />
+
+          <CampaignMeetings
+            campaignId={campaign.id}
+            canManageMeetings={isCampaignAdmin}
+            campaignName={campaign.title}
+          />
 
           <CampaignDetailSupporters {...donationsProps} isCampaignAdmin={isCampaignAdmin} />
         </div>

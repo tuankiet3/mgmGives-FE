@@ -5,11 +5,20 @@ import { getMediaUrl } from '@/shared/utils/media';
 import type {
   CampaignMedia,
   CampaignMediaResponse,
+  CampaignMeeting,
+  CampaignMeetingActivity,
+  CampaignMeetingAttachment,
+  CampaignMeetingNotes,
+  CampaignMeetingRecipient,
+  CampaignMeetingView,
   CampaignPriority,
   CampaignQueryParams,
   CampaignRequest,
   CampaignResponse,
   CampaignStatus,
+  CreateCampaignMeetingRequest,
+  UpdateCampaignMeetingNotesRequest,
+  UpdateCampaignMeetingRequest,
 } from '../types';
 
 export interface PageResponse<T> {
@@ -144,6 +153,152 @@ export const deleteCampaignMedia = async (mediaId: number): Promise<void> => {
   await apiClient.delete<ApiResponse<void>>(`media/${mediaId}/campaign`);
 };
 
+export const getCampaignMeetings = async (
+  campaignId: number,
+  view?: CampaignMeetingView,
+): Promise<CampaignMeeting[]> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeeting[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings`,
+    { params: view ? { view } : undefined },
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeeting = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeeting> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeeting>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}`,
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeetingRecipients = async (
+  campaignId: number,
+): Promise<CampaignMeetingRecipient[]> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeetingRecipient[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meeting-recipients`,
+  );
+  return response.data.result;
+};
+
+export const createCampaignMeeting = async (
+  campaignId: number,
+  payload: CreateCampaignMeetingRequest,
+): Promise<CampaignMeeting> => {
+  const response = await apiClient.post<ApiResponse<CampaignMeeting>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings`,
+    payload,
+  );
+  return response.data.result;
+};
+
+export const updateCampaignMeeting = async (
+  campaignId: number,
+  meetingId: number,
+  payload: UpdateCampaignMeetingRequest,
+): Promise<CampaignMeeting> => {
+  const response = await apiClient.patch<ApiResponse<CampaignMeeting>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}`,
+    payload,
+  );
+  return response.data.result;
+};
+
+export const cancelCampaignMeeting = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeeting> => {
+  const response = await apiClient.patch<ApiResponse<CampaignMeeting>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/cancel`,
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeetingInvitedMembers = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeetingRecipient[]> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeetingRecipient[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/invited-members`,
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeetingNotes = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeetingNotes> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeetingNotes>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/notes`,
+  );
+  return response.data.result;
+};
+
+export const updateCampaignMeetingNotes = async (
+  campaignId: number,
+  meetingId: number,
+  payload: UpdateCampaignMeetingNotesRequest,
+): Promise<CampaignMeetingNotes> => {
+  const response = await apiClient.patch<ApiResponse<CampaignMeetingNotes>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/notes`,
+    payload,
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeetingActivity = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeetingActivity[]> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeetingActivity[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/activity`,
+  );
+  return response.data.result;
+};
+
+export const getCampaignMeetingAttachments = async (
+  campaignId: number,
+  meetingId: number,
+): Promise<CampaignMeetingAttachment[]> => {
+  const response = await apiClient.get<ApiResponse<CampaignMeetingAttachment[]>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/attachments`,
+  );
+  return response.data.result;
+};
+
+export const uploadCampaignMeetingAttachment = async (
+  campaignId: number,
+  meetingId: number,
+  file: File,
+): Promise<CampaignMeetingAttachment> => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await apiClient.post<ApiResponse<CampaignMeetingAttachment>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/attachments`,
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
+  );
+  return response.data.result;
+};
+
+export const deleteCampaignMeetingAttachment = async (
+  campaignId: number,
+  meetingId: number,
+  attachmentId: number,
+): Promise<CampaignMeetingAttachment> => {
+  const response = await apiClient.delete<ApiResponse<CampaignMeetingAttachment>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/meetings/${meetingId}/attachments/${attachmentId}`,
+  );
+  return response.data.result;
+};
+
 export const campaignApi = {
   createCampaign,
   updateCampaign,
@@ -160,4 +315,17 @@ export const campaignApi = {
   unjoinCampaign,
   uploadCampaignMedia,
   deleteCampaignMedia,
+  getCampaignMeetings,
+  getCampaignMeeting,
+  getCampaignMeetingRecipients,
+  createCampaignMeeting,
+  updateCampaignMeeting,
+  cancelCampaignMeeting,
+  getCampaignMeetingInvitedMembers,
+  getCampaignMeetingNotes,
+  updateCampaignMeetingNotes,
+  getCampaignMeetingActivity,
+  getCampaignMeetingAttachments,
+  uploadCampaignMeetingAttachment,
+  deleteCampaignMeetingAttachment,
 };
