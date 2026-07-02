@@ -1,9 +1,41 @@
-import { Settings, Tag } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { ROUTES } from '@/shared/constants/routes';
+import { Cloud, Moon, Sun, Sunrise } from 'lucide-react';
+
+function getGreeting(): { text: string; icon: React.ReactNode } {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) {
+    return {
+      text: 'Good morning',
+      icon: <Sunrise className="h-5 w-5 text-amber-500" />,
+    };
+  }
+  if (hour >= 12 && hour < 17) {
+    return {
+      text: 'Good afternoon',
+      icon: <Sun className="h-5 w-5 text-orange-500" />,
+    };
+  }
+  if (hour >= 17 && hour < 21) {
+    return {
+      text: 'Good evening',
+      icon: <Cloud className="h-5 w-5 text-indigo-400" />,
+    };
+  }
+  return {
+    text: 'Good night',
+    icon: <Moon className="h-5 w-5 text-blue-400" />,
+  };
+}
 
 export function DashboardHeader() {
-  const navigate = useNavigate();
+  const { text, icon } = getGreeting();
+
+  const date = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
       <div>
@@ -12,23 +44,16 @@ export function DashboardHeader() {
           Manage users, campaigns, categories, and the entire campaign portfolio.
         </p>
       </div>
-      <div className="flex items-center gap-3 shrink-0">
-        <button
-          type="button"
-          onClick={() => navigate(ROUTES.ADMIN_USERS)}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm cursor-pointer"
-        >
-          <Settings className="h-4 w-4 text-gray-500" />
-          Manage users
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm transition-all shadow-sm hover:shadow-md cursor-pointer"
-        >
-          <Tag className="h-4 w-4" />
-          Categories
-        </button>
+      <div className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-gradient-to-br from-gray-50 to-white border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+        <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-100/50 flex items-center justify-center">
+          {icon}
+        </div>
+        <div className="flex flex-col">
+          <span className="text-base font-bold text-gray-900 tracking-tight leading-tight">
+            {text}
+          </span>
+          <span className="text-[11px] text-gray-400 font-medium mt-0.5">{date}</span>
+        </div>
       </div>
     </div>
   );

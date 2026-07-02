@@ -1,4 +1,7 @@
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/shared/constants/routes';
 import type { CategoryMix } from '../types';
 
 export function CategoryMixChart({
@@ -8,6 +11,7 @@ export function CategoryMixChart({
   data: CategoryMix[];
   totalCampaigns?: number;
 }) {
+  const navigate = useNavigate();
   const [hoverInfo, setHoverInfo] = useState<{ item: CategoryMix; x: number; y: number } | null>(
     null,
   );
@@ -18,7 +22,14 @@ export function CategoryMixChart({
   if (sumOfCounts === 0) {
     return (
       <div className="flex flex-col h-full">
-        <h3 className="text-base font-bold text-gray-900 tracking-tight mb-4">Category mix</h3>
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
+          className="flex items-center gap-1.5 text-base font-bold text-gray-900 tracking-tight mb-4 hover:text-blue-600 transition-colors cursor-pointer group"
+        >
+          Category mix
+          <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+        </button>
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400">
           No category data available
         </div>
@@ -33,7 +44,14 @@ export function CategoryMixChart({
 
   return (
     <div className="flex flex-col h-full">
-      <h3 className="text-base font-bold text-gray-900 tracking-tight mb-4">Category mix</h3>
+      <button
+        type="button"
+        onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
+        className="flex items-center gap-1.5 text-base font-bold text-gray-900 tracking-tight mb-4 hover:text-blue-600 transition-colors cursor-pointer group"
+      >
+        Category mix
+        <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+      </button>
       <div className="flex-1 flex flex-col items-center justify-center gap-5">
         {/* biome-ignore lint/a11y/noStaticElementInteractions: tooltip wrapper */}
         <div className="relative w-44 h-44 mx-auto" onMouseLeave={() => setHoverInfo(null)}>

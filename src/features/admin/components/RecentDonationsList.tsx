@@ -102,6 +102,17 @@ export function RecentDonationsList({
                     </p>
                     <p className="text-[11px] text-gray-400">{formatDate(donation.createdAt)}</p>
                   </div>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold leading-4 ${
+                      donation.status === 'SUCCESSFUL'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/10'
+                        : donation.status === 'PENDING'
+                          ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-600/10'
+                          : 'bg-red-50 text-red-700 ring-1 ring-red-600/10'
+                    }`}
+                  >
+                    {donation.status.charAt(0) + donation.status.slice(1).toLowerCase()}
+                  </span>
                 </div>
               </div>
             );
