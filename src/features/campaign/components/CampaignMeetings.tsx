@@ -1,8 +1,10 @@
+import DOMPurify from 'dompurify';
 import {
   CalendarClock,
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   FileVideo,
   Link as LinkIcon,
@@ -16,17 +18,19 @@ import {
 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { getMediaUrl } from '@/features/campaign/api';
+import { useConnectWebex, useWebexStatus } from '@/features/integrations/useWebexIntegration.ts';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { cn } from '@/shared/utils/cn';
 import {
+  isMeetingTimeConflictError,
+  MEETING_TIME_CONFLICT_MESSAGE,
   useCampaignMeeting,
-  useCampaignMeetingActivity,
   useCampaignMeetingAttachments,
   useCampaignMeetingInvitedMembers,
   useCampaignMeetingNotes,
@@ -41,7 +45,6 @@ import {
 } from '../hooks';
 import type {
   CampaignMeeting,
-  CampaignMeetingActivity,
   CampaignMeetingAttachment,
   CampaignMeetingNotes,
   CampaignMeetingRecipient,
@@ -49,13 +52,14 @@ import type {
 } from '../types';
 
 type RecipientMode = 'all' | 'selected';
-type MeetingDetailTab = 'overview' | 'invited' | 'notes' | 'attachments' | 'activity';
+type MeetingDetailTab = 'overview' | 'invited' | 'notes' | 'attachments';
 type MeetingForm = {
   title: string;
   description: string;
   startTime: string;
   endTime: string;
 };
+type MeetingFormErrors = Partial<Record<keyof MeetingForm, string>>;
 
 interface CampaignMeetingsProps {
   campaignId: number;
@@ -81,8 +85,10 @@ const detailTabs: Array<{ label: string; value: MeetingDetailTab }> = [
   { label: 'Invited Members', value: 'invited' },
   { label: 'Notes', value: 'notes' },
   { label: 'Attachments', value: 'attachments' },
-  { label: 'Activity', value: 'activity' },
 ];
+
+const WEBEX_SIGNUP_URL = 'https://signup.webex.com/sign-up';
+const MIN_MEETING_DURATION_MINUTES = 10;
 
 const toBackendLocalDateTime = (value: string) => {
   if (!value) return value;
@@ -127,14 +133,80 @@ const getInvitedText = (meeting: CampaignMeeting) =>
     ? `Invited: All members (${meeting.invitedCount})`
     : `Invited: ${meeting.invitedCount} selected`;
 
-const validateMeetingForm = (form: MeetingForm) => {
-  if (!form.title.trim()) return 'Title is required.';
-  if (!form.startTime) return 'Start time is required.';
-  if (!form.endTime) return 'End time is required.';
-  if (new Date(form.endTime).getTime() <= new Date(form.startTime).getTime()) {
-    return 'End time must be after start time.';
+const getMeetingAttachmentMediaUrl = (url: string) => {
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+    return url;
   }
-  return null;
+
+  const mediaPath = url
+    .replace(/^\/+/, '')
+    .replace(/^api\/media\//, '')
+    .replace(/^media\//, '');
+  const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+  if (apiUrl.endsWith('/api')) {
+    return `${apiUrl}/media/${mediaPath}`;
+  }
+
+  if (apiUrl) {
+    try {
+      const parsedUrl = new URL(apiUrl);
+      return `${parsedUrl.origin}/api/media/${mediaPath}`;
+    } catch {
+      return `/api/media/${mediaPath}`;
+    }
+  }
+
+  return `/api/media/${mediaPath}`;
+};
+
+const getAttachmentFileName = (url: string) => {
+  return url.split('/').pop() || 'meeting-attachment';
+};
+
+const getMeetingFormErrors = (form: MeetingForm, showRequired = false): MeetingFormErrors => {
+  const errors: MeetingFormErrors = {};
+  const now = Date.now();
+  const startTime = form.startTime ? new Date(form.startTime).getTime() : null;
+  const endTime = form.endTime ? new Date(form.endTime).getTime() : null;
+
+  if (showRequired && !form.title.trim()) {
+    errors.title = 'Title is required.';
+  }
+
+  if (showRequired && !form.startTime) {
+    errors.startTime = 'Start time is required.';
+  } else if (form.startTime && Number.isNaN(startTime)) {
+    errors.startTime = 'Start time is invalid.';
+  } else if (startTime !== null && startTime <= now) {
+    errors.startTime = 'Start time must be in the future.';
+  }
+
+  if (showRequired && !form.endTime) {
+    errors.endTime = 'End time is required.';
+  } else if (form.endTime && Number.isNaN(endTime)) {
+    errors.endTime = 'End time is invalid.';
+  }
+
+  if (
+    startTime !== null &&
+    endTime !== null &&
+    !Number.isNaN(startTime) &&
+    !Number.isNaN(endTime)
+  ) {
+    const durationMinutes = (endTime - startTime) / (1000 * 60);
+    if (endTime <= startTime) {
+      errors.endTime = 'End time must be after start time.';
+    } else if (durationMinutes < MIN_MEETING_DURATION_MINUTES) {
+      errors.endTime = `Meeting must be at least ${MIN_MEETING_DURATION_MINUTES} minutes long.`;
+    }
+  }
+
+  return errors;
+};
+
+const getFirstMeetingFormError = (errors: MeetingFormErrors) => {
+  return errors.title || errors.startTime || errors.endTime || null;
 };
 
 const validateAttachmentFile = (file: File) => {
@@ -213,9 +285,13 @@ function RecipientChecklist({
 
 function MeetingFormFields({
   form,
+  errors,
+  timeRangeError,
   onChange,
 }: {
   form: MeetingForm;
+  errors?: MeetingFormErrors;
+  timeRangeError?: string | null;
   onChange: (field: keyof MeetingForm, value: string) => void;
 }) {
   return (
@@ -229,7 +305,9 @@ function MeetingFormFields({
           value={form.title}
           onChange={(event) => onChange('title', event.target.value)}
           placeholder="Campaign Kickoff"
+          error={!!errors?.title}
         />
+        {errors?.title && <p className="mt-1 text-xs font-medium text-red-600">{errors.title}</p>}
       </div>
 
       <div>
@@ -254,7 +332,11 @@ function MeetingFormFields({
             type="datetime-local"
             value={form.startTime}
             onChange={(event) => onChange('startTime', event.target.value)}
+            error={!!errors?.startTime}
           />
+          {errors?.startTime && (
+            <p className="mt-1 text-xs font-medium text-red-600">{errors.startTime}</p>
+          )}
         </div>
         <div>
           <Label htmlFor="meeting-end" required>
@@ -265,9 +347,18 @@ function MeetingFormFields({
             type="datetime-local"
             value={form.endTime}
             onChange={(event) => onChange('endTime', event.target.value)}
+            error={!!errors?.endTime}
           />
+          {errors?.endTime && (
+            <p className="mt-1 text-xs font-medium text-red-600">{errors.endTime}</p>
+          )}
         </div>
       </div>
+      {timeRangeError && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+          {timeRangeError}
+        </p>
+      )}
     </>
   );
 }
@@ -445,11 +536,9 @@ function NotesTab({
     <div className="space-y-3">
       {canEdit ? (
         <>
-          <textarea
+          <RichTextEditor
             value={content}
-            onChange={(event) => onContentChange(event.target.value)}
-            rows={7}
-            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            onChange={onContentChange}
             placeholder="Meeting summary and decisions..."
           />
           <div className="flex items-center justify-between gap-3">
@@ -465,54 +554,14 @@ function NotesTab({
           </div>
         </>
       ) : (
-        <div className="whitespace-pre-wrap rounded-lg bg-gray-50 p-4 text-sm leading-6 text-gray-700">
-          {notes?.content}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ActivityTab({
-  activities,
-  isLoading,
-}: {
-  activities: CampaignMeetingActivity[];
-  isLoading: boolean;
-}) {
-  if (isLoading) {
-    return (
-      <div className="flex items-center gap-2 py-8 text-sm text-gray-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Loading activity...
-      </div>
-    );
-  }
-
-  if (activities.length === 0) {
-    return (
-      <div className="rounded-lg bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-        No activity recorded yet.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {activities.map((activity) => (
         <div
-          key={`${activity.type}-${activity.timestamp}-${activity.actorId ?? activity.actorName ?? activity.message}`}
-          className="flex gap-3"
-        >
-          <div className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-gray-900">{activity.message}</div>
-            <div className="text-xs text-gray-500">
-              {activity.actorName || 'System'} - {formatMeetingDate(activity.timestamp)}
-            </div>
-          </div>
-        </div>
-      ))}
+          className="prose prose-sm max-w-none rounded-lg bg-gray-50 p-4 text-sm leading-6 text-gray-700"
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Meeting notes are sanitized by DOMPurify before rendering.
+          dangerouslySetInnerHTML={{
+            __html: DOMPurify.sanitize(notes?.content || ''),
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -536,11 +585,41 @@ function AttachmentsTab({
   onUpload: (file: File) => void;
   onDelete: (attachmentId: number) => void;
 }) {
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null);
+  const [previewImage, setPreviewImage] = useState<{
+    url: string;
+    fileName: string;
+  } | null>(null);
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     onUpload(file);
+  };
+
+  const handleDownload = async (attachment: CampaignMeetingAttachment, mediaUrl: string) => {
+    setDownloadingAttachmentId(attachment.id);
+    try {
+      const response = await fetch(mediaUrl, { credentials: 'include' });
+      if (!response.ok) {
+        throw new Error('Download failed');
+      }
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = getAttachmentFileName(attachment.url);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      toast.error('Unable to download attachment.');
+    } finally {
+      setDownloadingAttachmentId(null);
+    }
   };
 
   if (isLoading) {
@@ -588,61 +667,118 @@ function AttachmentsTab({
           No attachments yet.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {attachments.map((attachment) => {
-            const mediaUrl = getMediaUrl(attachment.url.split('/').pop() || attachment.url);
-            const isImage = attachment.mediaType === 'IMAGE';
+        <div className="max-h-[420px] overflow-y-auto pr-1">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {attachments.map((attachment) => {
+              const mediaUrl = getMeetingAttachmentMediaUrl(attachment.url);
+              const isImage = attachment.mediaType === 'IMAGE';
 
-            return (
-              <div
-                key={attachment.id}
-                className="overflow-hidden rounded-lg border border-gray-100 bg-white shadow-sm"
-              >
-                <div className="flex aspect-video items-center justify-center bg-gray-100">
-                  {isImage ? (
-                    <img
-                      src={mediaUrl}
-                      alt="Meeting attachment"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 text-gray-500">
-                      <FileVideo className="h-8 w-8" />
-                      <span className="text-xs font-medium">{attachment.mediaType}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-2 p-3">
-                  <Badge variant="secondary">{attachment.mediaType}</Badge>
-                  <div className="flex gap-2">
-                    <Button asChild size="icon" variant="outline" title="Open attachment">
-                      <a href={mediaUrl} target="_blank" rel="noreferrer">
-                        <Download className="h-4 w-4" />
-                      </a>
-                    </Button>
-                    {canManage && (
+              return (
+                <div
+                  key={attachment.id}
+                  className="overflow-hidden rounded-lg border border-gray-100 bg-white shadow-sm"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isImage) {
+                        setPreviewImage({
+                          url: mediaUrl,
+                          fileName: getAttachmentFileName(attachment.url),
+                        });
+                        return;
+                      }
+                      window.open(mediaUrl, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="flex aspect-video items-center justify-center bg-gray-100"
+                    title="Open attachment"
+                  >
+                    {isImage ? (
+                      <img
+                        src={mediaUrl}
+                        alt="Meeting attachment"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 text-gray-500">
+                        <FileVideo className="h-8 w-8" />
+                        <span className="text-xs font-medium">{attachment.mediaType}</span>
+                      </div>
+                    )}
+                  </button>
+                  <div className="flex items-center justify-between gap-2 p-3">
+                    <Badge variant="secondary">{attachment.mediaType}</Badge>
+                    <div className="flex gap-2">
+                      <Button asChild size="icon" variant="outline" title="Open attachment">
+                        <a href={mediaUrl} target="_blank" rel="noreferrer">
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      </Button>
                       <Button
                         type="button"
                         size="icon"
-                        variant="destructive"
-                        title="Delete attachment"
-                        disabled={deletingAttachmentId === attachment.id}
-                        onClick={() => onDelete(attachment.id)}
+                        variant="outline"
+                        title="Download attachment"
+                        disabled={downloadingAttachmentId === attachment.id}
+                        onClick={() => handleDownload(attachment, mediaUrl)}
                       >
-                        {deletingAttachmentId === attachment.id ? (
+                        {downloadingAttachmentId === attachment.id ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
-                          <Trash2 className="h-4 w-4" />
+                          <Download className="h-4 w-4" />
                         )}
                       </Button>
-                    )}
+                      {canManage && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="destructive"
+                          title="Delete attachment"
+                          disabled={deletingAttachmentId === attachment.id}
+                          onClick={() => onDelete(attachment.id)}
+                        >
+                          {deletingAttachmentId === attachment.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
+
+      <Dialog
+        isOpen={!!previewImage}
+        onClose={() => setPreviewImage(null)}
+        title={previewImage?.fileName || 'Attachment preview'}
+        className="max-w-4xl"
+      >
+        {previewImage && (
+          <div className="space-y-4">
+            <div className="max-h-[75vh] overflow-auto rounded-lg bg-gray-950 p-2">
+              <img
+                src={previewImage.url}
+                alt={previewImage.fileName}
+                className="mx-auto max-h-[70vh] w-auto max-w-full object-contain"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button asChild variant="outline">
+                <a href={previewImage.url} target="_blank" rel="noreferrer">
+                  <ExternalLink className="h-4 w-4" />
+                  Open in new tab
+                </a>
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }
@@ -661,6 +797,10 @@ export function CampaignMeetings({
   const [notesContent, setNotesContent] = useState('');
   const [createForm, setCreateForm] = useState(initialForm);
   const [editForm, setEditForm] = useState(initialForm);
+  const [createSubmitted, setCreateSubmitted] = useState(false);
+  const [editSubmitted, setEditSubmitted] = useState(false);
+  const [createConflictError, setCreateConflictError] = useState<string | null>(null);
+  const [editConflictError, setEditConflictError] = useState<string | null>(null);
   const [recipientMode, setRecipientMode] = useState<RecipientMode>('all');
   const [selectedRecipientIds, setSelectedRecipientIds] = useState<number[]>([]);
 
@@ -676,16 +816,12 @@ export function CampaignMeetings({
     selectedMeetingId,
     activeDetailTab === 'notes',
   );
-  const activityQuery = useCampaignMeetingActivity(
-    campaignId,
-    selectedMeetingId,
-    activeDetailTab === 'activity',
-  );
   const attachmentsQuery = useCampaignMeetingAttachments(
     campaignId,
     selectedMeetingId,
     activeDetailTab === 'attachments',
   );
+  const webexStatus = useWebexStatus(canManageMeetings);
   const recipientsQuery = useCampaignMeetingRecipients(campaignId, isCreateOpen);
   const createMeeting = useCreateCampaignMeeting(campaignId);
   const updateMeeting = useUpdateCampaignMeeting(campaignId);
@@ -693,6 +829,7 @@ export function CampaignMeetings({
   const updateNotes = useUpdateCampaignMeetingNotes(campaignId, selectedMeetingId ?? 0);
   const uploadAttachment = useUploadCampaignMeetingAttachment(campaignId, selectedMeetingId ?? 0);
   const deleteAttachment = useDeleteCampaignMeetingAttachment(campaignId, selectedMeetingId ?? 0);
+  const connectWebex = useConnectWebex();
 
   const selectedMeeting = meetingDetailQuery.data;
   const recipients = recipientsQuery.data ?? [];
@@ -700,10 +837,20 @@ export function CampaignMeetings({
   const visibleMeetings = showAllMeetings ? meetings : meetings.slice(0, 2);
   const hasMoreMeetings = meetings.length > 2;
   const isBusy = cancelMeeting.isPending || updateMeeting.isPending;
+  const createFormErrors = useMemo(
+    () => getMeetingFormErrors(createForm, createSubmitted),
+    [createForm, createSubmitted],
+  );
+  const editFormErrors = useMemo(
+    () => getMeetingFormErrors(editForm, editSubmitted),
+    [editForm, editSubmitted],
+  );
 
   useEffect(() => {
     if (!isCreateOpen) return;
     setCreateForm(initialForm);
+    setCreateSubmitted(false);
+    setCreateConflictError(null);
     setRecipientMode('all');
     setSelectedRecipientIds([]);
   }, [isCreateOpen]);
@@ -721,7 +868,23 @@ export function CampaignMeetings({
       startTime: toDateTimeInputValue(selectedMeeting.startTime),
       endTime: toDateTimeInputValue(selectedMeeting.endTime),
     });
+    setEditSubmitted(false);
+    setEditConflictError(null);
   }, [selectedMeeting, isEditOpen]);
+
+  const handleCreateFormChange = (field: keyof MeetingForm, value: string) => {
+    if (field === 'startTime' || field === 'endTime') {
+      setCreateConflictError(null);
+    }
+    setCreateForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleEditFormChange = (field: keyof MeetingForm, value: string) => {
+    if (field === 'startTime' || field === 'endTime') {
+      setEditConflictError(null);
+    }
+    setEditForm((current) => ({ ...current, [field]: value }));
+  };
 
   const toggleRecipient = (userId: number, checked: boolean) => {
     setSelectedRecipientIds((current) =>
@@ -731,7 +894,13 @@ export function CampaignMeetings({
 
   const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const validationError = validateMeetingForm(createForm);
+    setCreateSubmitted(true);
+    if (!webexStatus.data?.connected) {
+      toast.error('Please connect your Webex account before creating a meeting.');
+      return;
+    }
+
+    const validationError = getFirstMeetingFormError(getMeetingFormErrors(createForm, true));
     if (validationError) {
       toast.error(validationError);
       return;
@@ -740,6 +909,7 @@ export function CampaignMeetings({
       toast.error('Select at least one recipient.');
       return;
     }
+    setCreateConflictError(null);
 
     try {
       await createMeeting.mutateAsync({
@@ -751,21 +921,27 @@ export function CampaignMeetings({
         recipientUserIds: recipientMode === 'all' ? [] : selectedRecipientIds,
       });
       setActiveView('upcoming');
+      setCreateSubmitted(false);
       setIsCreateOpen(false);
-    } catch {
+    } catch (error) {
+      if (isMeetingTimeConflictError(error)) {
+        setCreateConflictError(MEETING_TIME_CONFLICT_MESSAGE);
+      }
       return;
     }
   };
 
   const handleEditSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setEditSubmitted(true);
     if (!selectedMeeting?.canUpdate) return;
 
-    const validationError = validateMeetingForm(editForm);
+    const validationError = getFirstMeetingFormError(getMeetingFormErrors(editForm, true));
     if (validationError) {
       toast.error(validationError);
       return;
     }
+    setEditConflictError(null);
 
     try {
       await updateMeeting.mutateAsync({
@@ -777,8 +953,12 @@ export function CampaignMeetings({
           endTime: toBackendLocalDateTime(editForm.endTime),
         },
       });
+      setEditSubmitted(false);
       setIsEditOpen(false);
-    } catch {
+    } catch (error) {
+      if (isMeetingTimeConflictError(error)) {
+        setEditConflictError(MEETING_TIME_CONFLICT_MESSAGE);
+      }
       return;
     }
   };
@@ -808,6 +988,11 @@ export function CampaignMeetings({
     } catch {
       return;
     }
+  };
+
+  const handleOpenCreateMeeting = () => {
+    webexStatus.refetch();
+    setIsCreateOpen(true);
   };
 
   const handleUploadAttachment = async (file: File) => {
@@ -841,7 +1026,7 @@ export function CampaignMeetings({
           Meetings
         </h2>
         {canManageMeetings && (
-          <Button onClick={() => setIsCreateOpen(true)} size="sm">
+          <Button onClick={handleOpenCreateMeeting} size="sm">
             <Plus className="h-4 w-4" />
             Create Meeting
           </Button>
@@ -912,55 +1097,118 @@ export function CampaignMeetings({
         className="max-w-2xl"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
-          <MeetingFormFields
-            form={createForm}
-            onChange={(field, value) =>
-              setCreateForm((current) => ({ ...current, [field]: value }))
-            }
-          />
-
-          <div>
-            <Label required>Recipients</Label>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(['all', 'selected'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setRecipientMode(mode)}
-                  className={cn(
-                    'flex items-center gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors',
-                    recipientMode === mode
-                      ? 'border-primary bg-primary/5 text-gray-900'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300',
-                  )}
-                >
-                  {mode === 'all' ? (
-                    <Users className="h-4 w-4 text-primary" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                  )}
-                  <span className="font-medium">
-                    {mode === 'all' ? 'Invite all campaign members' : 'Select specific members'}
-                  </span>
-                </button>
-              ))}
+          {webexStatus.isLoading ? (
+            <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-600">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Checking Webex connection...
             </div>
-          </div>
-
-          {recipientMode === 'selected' && (
-            <RecipientChecklist
-              recipients={recipients}
-              selectedIds={selectedRecipientIds}
-              isLoading={recipientsQuery.isLoading}
-              onToggle={toggleRecipient}
-            />
+          ) : webexStatus.data?.connected ? (
+            <div className="flex items-center gap-2 text-sm text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="font-medium">Host:</span>
+              <span className="truncate">{webexStatus.data.webexEmail}</span>
+            </div>
+          ) : (
+            <div className="space-y-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">
+              <div className="space-y-2">
+                <div className="font-semibold">Connect Webex before creating meetings</div>
+                <div>
+                  mgmGives uses your connected Webex account as the host for meetings you create.
+                </div>
+                <div>
+                  If you already have a Webex account, connect it now. If you do not have one yet,
+                  create a free Webex account first, then return here and connect it.
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => connectWebex.mutate()}
+                  disabled={connectWebex.isPending}
+                >
+                  {connectWebex.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Connect Webex
+                </Button>
+                <Button asChild type="button" size="sm" variant="outline">
+                  <a href={WEBEX_SIGNUP_URL} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-4 w-4" />
+                    Create Webex account
+                  </a>
+                </Button>
+              </div>
+              <div className="text-xs text-amber-800">
+                After signing up, come back to this modal and click Connect Webex.
+              </div>
+            </div>
           )}
+
+          <fieldset
+            disabled={webexStatus.isLoading || !webexStatus.data?.connected}
+            className={cn(
+              'space-y-4',
+              (webexStatus.isLoading || !webexStatus.data?.connected) &&
+                'pointer-events-none opacity-60',
+            )}
+          >
+            <MeetingFormFields
+              form={createForm}
+              errors={createFormErrors}
+              timeRangeError={createConflictError}
+              onChange={handleCreateFormChange}
+            />
+
+            <div>
+              <Label required>Recipients</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(['all', 'selected'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setRecipientMode(mode)}
+                    className={cn(
+                      'flex items-center gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors',
+                      recipientMode === mode
+                        ? 'border-primary bg-primary/5 text-gray-900'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300',
+                    )}
+                  >
+                    {mode === 'all' ? (
+                      <Users className="h-4 w-4 text-primary" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4 text-primary" />
+                    )}
+                    <span className="font-medium">
+                      {mode === 'all' ? 'Invite all campaign members' : 'Select specific members'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {recipientMode === 'selected' && (
+              <RecipientChecklist
+                recipients={recipients}
+                selectedIds={selectedRecipientIds}
+                isLoading={recipientsQuery.isLoading}
+                onToggle={toggleRecipient}
+              />
+            )}
+          </fieldset>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
               Close
             </Button>
-            <Button type="submit" disabled={createMeeting.isPending}>
+            <Button
+              type="submit"
+              disabled={
+                createMeeting.isPending ||
+                webexStatus.isLoading ||
+                !webexStatus.data?.connected ||
+                !!getFirstMeetingFormError(createFormErrors)
+              }
+            >
               {createMeeting.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Create Meeting
             </Button>
@@ -1092,13 +1340,6 @@ export function CampaignMeetings({
                 onDelete={handleDeleteAttachment}
               />
             )}
-
-            {activeDetailTab === 'activity' && (
-              <ActivityTab
-                activities={activityQuery.data ?? []}
-                isLoading={activityQuery.isLoading}
-              />
-            )}
           </div>
         )}
       </Dialog>
@@ -1112,13 +1353,18 @@ export function CampaignMeetings({
         <form onSubmit={handleEditSubmit} className="space-y-4">
           <MeetingFormFields
             form={editForm}
-            onChange={(field, value) => setEditForm((current) => ({ ...current, [field]: value }))}
+            errors={editFormErrors}
+            timeRangeError={editConflictError}
+            onChange={handleEditFormChange}
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>
               Close
             </Button>
-            <Button type="submit" disabled={updateMeeting.isPending}>
+            <Button
+              type="submit"
+              disabled={updateMeeting.isPending || !!getFirstMeetingFormError(editFormErrors)}
+            >
               {updateMeeting.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Save Changes
             </Button>

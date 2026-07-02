@@ -19,6 +19,7 @@ export const ROUTES = {
   NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
   SETTINGS: '/settings',
+  INTEGRATION_SETTINGS: '/integration-settings',
   HELP_SUPPORT: '/help-support',
   MY_DONATIONS: '/my-donations',
   CAMPAIGN_DETAIL: '/campaigns/:id',

@@ -8,16 +8,18 @@ interface CampaignDetailGalleryProps {
 }
 
 export function CampaignDetailGallery({ campaign }: CampaignDetailGalleryProps) {
+  const galleryMedia = campaign.medias?.filter((media) => media.campaignId === campaign.id) ?? [];
+
   return (
     <section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-xl font-bold text-gray-900">Gallery</h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        {campaign.medias && campaign.medias.length > 0 ? (
+        {galleryMedia.length > 0 ? (
           <Fancybox options={{ Carousel: { infinite: false } }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {campaign.medias.map((media, index: number) => {
+              {galleryMedia.map((media, index: number) => {
                 const srcUrl = getMediaUrl(media.url || media.mediaUrl);
                 const isVideo =
                   media.mediaType === 'VIDEO' ||

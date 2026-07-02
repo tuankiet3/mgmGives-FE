@@ -8,6 +8,45 @@ import type {
   UpdateCampaignMeetingRequest,
 } from '../types';
 
+export const MEETING_TIME_CONFLICT_MESSAGE =
+  'This campaign already has a meeting scheduled during this time.';
+
+type ApiErrorLike = {
+  code?: unknown;
+  errorCode?: unknown;
+  message?: unknown;
+  response?: {
+    data?: {
+      code?: unknown;
+      errorCode?: unknown;
+      message?: unknown;
+    };
+  };
+};
+
+const getErrorPayloads = (error: unknown) => {
+  if (!error || typeof error !== 'object') return [];
+
+  const apiError = error as ApiErrorLike;
+  return [apiError, apiError.response?.data].filter(Boolean);
+};
+
+export const isMeetingTimeConflictError = (error: unknown) => {
+  return getErrorPayloads(error).some((payload) => {
+    const code = payload?.code;
+    const errorCode = payload?.errorCode;
+    const message = typeof payload?.message === 'string' ? payload.message : '';
+
+    return (
+      code === 4004 ||
+      code === '4004' ||
+      code === 'MEETING_TIME_CONFLICT' ||
+      errorCode === 'MEETING_TIME_CONFLICT' ||
+      message.toLowerCase().includes(MEETING_TIME_CONFLICT_MESSAGE.toLowerCase())
+    );
+  });
+};
+
 const getRawErrorMessage = (error: unknown) => {
   if (!error || typeof error !== 'object') return null;
 
@@ -29,7 +68,22 @@ const sanitizeMeetingErrorMessage = (message: string, fallback: string) => {
     lowerMessage.includes('"errors"') ||
     lowerMessage.includes('malformed syntax');
 
+  if (
+    lowerMessage.includes('webex_not_connected') ||
+    lowerMessage.includes('connect your webex account')
+  ) {
+    return 'Please connect your Webex account before creating a meeting.';
+  }
+
   if (!hasProviderPayload) return message;
+
+  if (
+    lowerMessage.includes('duration') ||
+    lowerMessage.includes('shorter than 10') ||
+    lowerMessage.includes('less than 10')
+  ) {
+    return 'Meeting must be at least 10 minutes long.';
+  }
 
   if (lowerMessage.includes('failed to create webex meeting')) {
     return 'Unable to create the meeting. Please check the start and end time, then try again.';
@@ -47,6 +101,10 @@ const sanitizeMeetingErrorMessage = (message: string, fallback: string) => {
 };
 
 const getErrorMessage = (error: unknown, fallback: string) => {
+  if (isMeetingTimeConflictError(error)) {
+    return MEETING_TIME_CONFLICT_MESSAGE;
+  }
+
   const message = getRawErrorMessage(error);
   if (message) {
     return sanitizeMeetingErrorMessage(message, fallback);

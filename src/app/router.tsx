@@ -98,6 +98,10 @@ export const router = createBrowserRouter([
             element: <SettingsPage />,
           },
           {
+            path: ROUTES.INTEGRATION_SETTINGS,
+            element: <SettingsPage />,
+          },
+          {
             path: ROUTES.MY_DONATIONS,
             element: <MyDonationsPage />,
           },

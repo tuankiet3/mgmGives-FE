@@ -1,10 +1,14 @@
 import { CheckCircle2, Loader2, PlugZap, RefreshCw, Settings, Unplug } from 'lucide-react';
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   useConnectWebex,
   useDisconnectWebex,
   useWebexStatus,
 } from '@/features/integrations/useWebexIntegration.ts';
 import { Button } from '@/shared/components/ui/Button';
+import { ROUTES } from '@/shared/constants/routes';
 
 const WEBEX_SIGNUP_URL = 'https://signup.webex.com/sign-up';
 
@@ -21,12 +25,28 @@ const formatConnectedAt = (value: string | null) => {
 };
 
 export default function SettingsPage() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const webexStatus = useWebexStatus();
   const connectWebex = useConnectWebex();
   const disconnectWebex = useDisconnectWebex();
 
   const status = webexStatus.data;
   const connectedAt = formatConnectedAt(status?.connectedAt ?? null);
+
+  useEffect(() => {
+    const webexResult = searchParams.get('webex');
+    if (!webexResult) return;
+
+    if (webexResult === 'success') {
+      toast.success('Webex connected successfully.');
+    } else if (webexResult === 'error') {
+      toast.error(searchParams.get('message') || 'Unable to connect Webex.');
+    }
+
+    webexStatus.refetch();
+    navigate(ROUTES.INTEGRATION_SETTINGS, { replace: true });
+  }, [navigate, searchParams, webexStatus]);
 
   const handleDisconnect = () => {
     if (!status?.connected) return;
