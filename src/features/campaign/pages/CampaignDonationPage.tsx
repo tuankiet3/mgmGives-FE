@@ -110,7 +110,6 @@ export default function CampaignDonationPage() {
 
   const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
   const [payOSInfo, setPayOSInfo] = useState<PayOSResponseData | null>(null);
-  const [isVerifying, setIsVerifying] = useState(false);
   const [banks, setBanks] = useState<BankInfo[]>([]);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [countdown, setCountdown] = useState(5);
@@ -225,7 +224,7 @@ export default function CampaignDonationPage() {
 
     const timer = setInterval(() => {
       checkPaymentStatus();
-    }, 3000);
+    }, 5000);
 
     return () => clearInterval(timer);
   }, [payOSInfo, paymentSuccess, checkPaymentStatus]);
@@ -307,28 +306,6 @@ export default function CampaignDonationPage() {
       toast.error(getErrorMessage(err, 'Failed to create payment link.'));
     } finally {
       setIsSubmittingPayOS(false);
-    }
-  };
-
-  const handleVerifyPayment = async () => {
-    if (!payOSInfo) return;
-    try {
-      setIsVerifying(true);
-      const res = await verifyPayOSDonation(payOSInfo.donationId);
-      if (res.success) {
-        navigate(`/campaigns/${campaignId}?payment=success&donationId=${payOSInfo.donationId}`, {
-          replace: true,
-        });
-      } else {
-        toast.error(res.message || 'Transaction not confirmed yet, please try again later.');
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error(
-        'Transaction was not paid successfully or an error occurred. Please try again later.',
-      );
-    } finally {
-      setIsVerifying(false);
     }
   };
 
@@ -661,29 +638,12 @@ export default function CampaignDonationPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 justify-center pt-6 max-w-2xl mx-auto border-t border-gray-100 mt-6">
-                  <Button
-                    type="button"
-                    onClick={handleVerifyPayment}
-                    disabled={isVerifying}
-                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50 flex-1"
-                  >
-                    {isVerifying ? (
-                      <>
-                        <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
-                        Verifying...
-                      </>
-                    ) : (
-                      'I have completed the transfer'
-                    )}
-                  </Button>
-
+                <div className="flex justify-center pt-6 max-w-2xl mx-auto border-t border-gray-100 mt-6">
                   <Button
                     type="button"
                     onClick={handleCancelPayment}
-                    disabled={isVerifying}
                     variant="outline"
-                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 px-6 py-2.5 rounded-xl cursor-pointer text-sm flex-1"
+                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 px-8 py-2.5 rounded-xl cursor-pointer text-sm font-semibold transition-colors"
                   >
                     Cancel Donation
                   </Button>

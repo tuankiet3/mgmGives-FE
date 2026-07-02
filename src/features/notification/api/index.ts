@@ -34,3 +34,10 @@ export const deleteNotification = async (id: number) => {
   );
   return data.result;
 };
+
+export const getUnreadCount = async (): Promise<number> => {
+  const { data } = await apiClient.get<ApiResponse<number>>(
+    API_ENDPOINTS.NOTIFICATIONS.UNREAD_COUNT,
+  );
+  return data.result;
+};

@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteNotification, getNotifications, markAllAsRead, markAsRead } from '../api';
+import {
+  deleteNotification,
+  getNotifications,
+  getUnreadCount,
+  markAllAsRead,
+  markAsRead,
+} from '../api';
 
 export const useNotificationsQuery = (
   page: number,
@@ -42,5 +48,14 @@ export const useDeleteNotificationMutation = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
+  });
+};
+
+export const useUnreadNotificationsCountQuery = (options?: { enabled?: boolean }) => {
+  return useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: getUnreadCount,
+    staleTime: 30_000,
+    ...options,
   });
 };

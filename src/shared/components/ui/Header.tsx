@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
 import { NotificationDropdown } from '@/features/notification/components/NotificationDropdown';
-import { useNotificationsQuery } from '@/features/notification/hooks';
+import { useUnreadNotificationsCountQuery } from '@/features/notification/hooks';
 import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
 // import {cn} from '@/shared/utils/cn';
@@ -23,10 +23,9 @@ export default function Header({ isAdmin = false }: HeaderProps) {
   const notificationRef = useRef<HTMLDivElement>(null);
 
   const isInactive = user?.status === 'INACTIVE';
-  const { data: notificationsData } = useNotificationsQuery(0, 5, {
+  const { data: unreadCount = 0 } = useUnreadNotificationsCountQuery({
     enabled: !isInactive && !!user,
   });
-  const unreadCount = notificationsData?.content.filter((n) => !n.isRead).length || 0;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -90,8 +89,8 @@ export default function Header({ isAdmin = false }: HeaderProps) {
             >
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 ring-2 ring-white text-[10px] text-white flex items-center justify-center font-bold">
-                  {unreadCount}
+                <span className="absolute -top-1 -right-1 min-w-[16px] px-1 h-4 rounded-full bg-red-500 ring-2 ring-white text-[9px] text-white flex items-center justify-center font-bold">
+                  {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
             </button>

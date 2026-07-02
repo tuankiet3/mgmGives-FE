@@ -39,5 +39,6 @@ export const API_ENDPOINTS = {
     READ: (id: number) => `notifications/${id}/read`,
     READ_ALL: 'notifications/read-all',
     DELETE: (id: number) => `notifications/${id}`,
+    UNREAD_COUNT: 'notifications/unread-count',
   },
 };
