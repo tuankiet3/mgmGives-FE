@@ -182,7 +182,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             onClick={() => navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))}
             className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-3 px-4 rounded-xl transition-colors mb-3 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
           >
-            <Heart className="w-5 h-5" /> Donate Now
+            <Heart className="w-5 h-5" /> Support Our Cause
           </button>
         )}
         {!isEnded && !isOwnCampaign && (

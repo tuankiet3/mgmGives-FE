@@ -24,6 +24,11 @@ export interface PayOSResponseData {
   donationId: number;
   checkoutUrl: string;
   amount: number;
+  qrCode?: string;
+  bin?: string;
+  accountNumber?: string;
+  accountName?: string;
+  description?: string;
 }
 
 export interface DonationResponseData {

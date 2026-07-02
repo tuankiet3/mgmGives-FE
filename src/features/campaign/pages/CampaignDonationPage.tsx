@@ -6,28 +6,57 @@ import {
   CheckCircle2,
   Clock,
   Coins,
+  Copy,
   Gift,
   MapPin,
   Package2,
   Pill,
+  QrCode,
   Shirt,
   Truck,
   User,
   Utensils,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getCampaign } from '@/features/campaign/api';
 import type { CampaignResponse as Campaign } from '@/features/campaign/types';
-import { cancelPayOSDonation, createDonation, createPayOSDonation } from '@/features/donations/api';
+import {
+  cancelPayOSDonation,
+  createDonation,
+  createPayOSDonation,
+  verifyPayOSDonation,
+} from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
-import type { DonationPayload } from '@/features/donations/types/types';
+import type { DonationPayload, PayOSResponseData } from '@/features/donations/types/types';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+
+interface BankInfo {
+  bin: string;
+  name: string;
+  shortName: string;
+  code: string;
+}
+
+const COMMON_BANKS: Record<string, string> = {
+  '970422': 'MBBank - Ngân hàng TMCP Quân đội',
+  '970415': 'VietinBank - Ngân hàng Công Thương Việt Nam',
+  '970436': 'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
+  '970418': 'BIDV - Ngân hàng Đầu tư và Phát triển Việt Nam',
+  '970405': 'Agribank - Ngân hàng Nông nghiệp & Phát triển Nông thôn Việt Nam',
+  '970407': 'Techcombank - Ngân hàng Kỹ thương Việt Nam',
+  '970416': 'ACB - Ngân hàng Á Châu',
+  '970432': 'VPBank - Ngân hàng Việt Nam Thịnh Vượng',
+  '970423': 'TPBank - Ngân hàng Tiên Phong',
+  '970403': 'Sacombank - Ngân hàng Sài Gòn Thương Tín',
+  '970437': 'HDBank - Ngân hàng Phát triển TP.HCM',
+  '970425': 'ABBANK - Ngân hàng An Bình',
+};
 
 const QUICK_AMOUNTS = [
   100000, 200000, 300000, 500000, 800000, 1300000, 2100000, 3400000, 5500000, 8900000,
@@ -80,6 +109,11 @@ export default function CampaignDonationPage() {
   const [anonymous, setAnonymous] = useState(false);
 
   const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
+  const [payOSInfo, setPayOSInfo] = useState<PayOSResponseData | null>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [banks, setBanks] = useState<BankInfo[]>([]);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+  const [countdown, setCountdown] = useState(5);
 
   const [goodsDescription, setGoodsDescription] = useState('');
   const [transactionId, setTransactionId] = useState('');
@@ -90,14 +124,14 @@ export default function CampaignDonationPage() {
   const [goodsCategory, setGoodsCategory] = useState('FOOD');
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
 
-  const refreshAfterConfirmedDonation = () => {
+  const refreshAfterConfirmedDonation = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
     queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
     queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
     queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
     queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['campaigns'] });
-  };
+  }, [queryClient, campaignId]);
 
   const handleTabChange = (tab: 'MONEY' | 'GOODS') => {
     setActiveTab(tab);
@@ -145,6 +179,77 @@ export default function CampaignDonationPage() {
     }
   }, [searchParams, setSearchParams]);
 
+  // Fetch VietQR bank list
+  useEffect(() => {
+    fetch('https://api.vietqr.io/v2/banks')
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.code === '00' && Array.isArray(res.data)) {
+          setBanks(res.data);
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching banks from VietQR:', err);
+      });
+  }, []);
+
+  const getBankDisplayName = useCallback(
+    (binCode?: string) => {
+      if (!binCode) return 'VietQR Partner Bank';
+      const found = banks.find((b) => b.bin === binCode);
+      if (found) {
+        return `${found.shortName} - ${found.name}`;
+      }
+      return COMMON_BANKS[binCode] || `VietQR Partner Bank (${binCode})`;
+    },
+    [banks],
+  );
+
+  // Auto check payment status
+  const checkPaymentStatus = useCallback(async () => {
+    if (!payOSInfo || paymentSuccess) return;
+
+    try {
+      const res = await verifyPayOSDonation(payOSInfo.donationId);
+      if (res.success) {
+        setPaymentSuccess(true);
+        toast.success('Donation processed successfully! Thank you!');
+      }
+    } catch (err) {
+      console.error('Error auto-verifying payment:', err);
+    }
+  }, [payOSInfo, paymentSuccess]);
+
+  useEffect(() => {
+    if (!payOSInfo || paymentSuccess) return;
+
+    const timer = setInterval(() => {
+      checkPaymentStatus();
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [payOSInfo, paymentSuccess, checkPaymentStatus]);
+
+  // Auto redirect after successful payment
+  useEffect(() => {
+    if (!paymentSuccess) return;
+
+    refreshAfterConfirmedDonation();
+
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          navigate(`/campaigns/${campaignId}`, { replace: true });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [paymentSuccess, campaignId, navigate, refreshAfterConfirmedDonation]);
+
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -190,9 +295,9 @@ export default function CampaignDonationPage() {
         message: message.trim() || undefined,
       });
 
-      if (res.success && res.result?.checkoutUrl) {
-        // Redirect to PayOS checkout page
-        window.location.href = res.result.checkoutUrl;
+      if (res.success && res.result) {
+        setPayOSInfo(res.result);
+        toast.success('Payment QR Code generated successfully!');
         return;
       }
 
@@ -203,6 +308,45 @@ export default function CampaignDonationPage() {
     } finally {
       setIsSubmittingPayOS(false);
     }
+  };
+
+  const handleVerifyPayment = async () => {
+    if (!payOSInfo) return;
+    try {
+      setIsVerifying(true);
+      const res = await verifyPayOSDonation(payOSInfo.donationId);
+      if (res.success) {
+        navigate(`/campaigns/${campaignId}?payment=success&donationId=${payOSInfo.donationId}`, {
+          replace: true,
+        });
+      } else {
+        toast.error(res.message || 'Transaction not confirmed yet, please try again later.');
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        'Transaction was not paid successfully or an error occurred. Please try again later.',
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleCancelPayment = async () => {
+    if (!payOSInfo) return;
+    try {
+      await cancelPayOSDonation(payOSInfo.donationId);
+      toast.error('You have cancelled the donation.');
+      setPayOSInfo(null);
+    } catch (err) {
+      console.error(err);
+      setPayOSInfo(null);
+    }
+  };
+
+  const handleCopyText = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    toast.success(`Copied ${label} to clipboard!`);
   };
 
   const handleSubmitGoods = async (e: React.FormEvent) => {
@@ -375,91 +519,266 @@ export default function CampaignDonationPage() {
         </div>
 
         {activeTab === 'MONEY' ? (
-          <div className="p-6 md:p-8 space-y-6">
-            <form onSubmit={handlePayOSCheckout} className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="amount">
-                  Donation Amount (VND) <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="amount"
-                  type="text"
-                  placeholder="e.g. 50.000, 100.000, 200.000"
-                  value={displayAmount}
-                  onChange={(e) => handleAmountChange(e.target.value)}
-                  required
-                />
-
-                <div className="flex flex-wrap gap-2 mt-2">
-                  {QUICK_AMOUNTS.map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => {
-                        setAmount(amt);
-                        setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
-                      }}
-                      className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
-                    >
-                      {new Intl.NumberFormat('vi-VN').format(amt)} đ
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
-                    Leave a dedication (optional)
-                  </Label>
-                  <span
-                    className={`text-[10px] ${
-                      message.length > 280 ? 'text-red-500 font-bold' : 'text-gray-400 font-medium'
-                    }`}
-                  >
-                    {message.length} / 280
-                  </span>
-                </div>
-                <textarea
-                  id="moneyMessage"
-                  rows={3}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                  placeholder="Leave a dedication (optional)"
-                  className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
-                  maxLength={280}
-                />
-              </div>
-
-              <div className="py-2 border-y border-gray-100/80">
-                <Checkbox
-                  id="anonymous"
-                  checked={anonymous}
-                  onChange={(e) => setAnonymous(e.target.checked)}
-                  label={
-                    <div className="grid gap-0.5 leading-none">
-                      <span className="font-semibold text-gray-700 text-sm">
-                        Donate Anonymously
-                      </span>
-                      <span className="text-xs text-gray-500 font-normal leading-normal">
-                        Your name will not be shown publicly on the campaign supporters board.
-                      </span>
+          payOSInfo ? (
+            paymentSuccess ? (
+              <div className="p-6 md:p-8 space-y-6 text-center animate-fadeIn">
+                <div className="flex flex-col items-center justify-center space-y-4 py-8">
+                  <div className="h-16 w-16 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 animate-bounce animate-duration-1000">
+                    <CheckCircle2 className="h-10 w-10" />
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-gray-900">
+                    Thank You for Your Donation!
+                  </h2>
+                  <p className="text-sm text-gray-600 max-w-md mx-auto">
+                    Your payment has been successfully processed and verified. Thank you for your
+                    generous support of this campaign!
+                  </p>
+                  <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 w-full max-w-sm">
+                    <p className="text-xs text-emerald-800 font-semibold">
+                      Redirecting to Campaign Detail page in{' '}
+                      <span className="text-sm font-bold">{countdown}</span> seconds...
+                    </p>
+                    <div className="w-full bg-emerald-200 h-1.5 rounded-full mt-2 overflow-hidden">
+                      <div
+                        className="bg-emerald-600 h-1.5 rounded-full transition-all duration-1000"
+                        style={{ width: `${(countdown / 5) * 100}%` }}
+                      ></div>
                     </div>
-                  }
-                />
+                  </div>
+                </div>
               </div>
+            ) : (
+              <div className="p-6 md:p-8 space-y-6 text-center animate-fadeIn">
+                <div className="flex items-center justify-center gap-2 mb-2">
+                  <QrCode className="h-6 w-6 text-blue-600" />
+                  <h2 className="text-xl font-extrabold text-gray-900">Scan QR Code to Pay</h2>
+                </div>
+                <p className="text-sm text-gray-500 max-w-md mx-auto mb-6">
+                  Please scan the QR code below with any mobile banking app to complete your
+                  donation securely.
+                </p>
 
-              <div className="pt-2">
-                <Button
-                  type="submit"
-                  disabled={isSubmittingPayOS || !amount || amount <= 0}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
-                </Button>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-2xl mx-auto text-left">
+                  {/* QR Code Column */}
+                  <div className="flex flex-col items-center justify-center bg-white p-4 rounded-xl border border-gray-200/60 shadow-sm">
+                    {payOSInfo.qrCode ? (
+                      <img
+                        src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
+                          payOSInfo.qrCode,
+                        )}`}
+                        alt="VietQR Payment Code"
+                        className="w-[200px] h-[200px] object-contain select-none"
+                      />
+                    ) : (
+                      <div className="w-[200px] h-[200px] bg-gray-100 flex items-center justify-center text-xs text-gray-400">
+                        Generating QR...
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Transfer Info Column */}
+                  <div className="space-y-4 flex flex-col justify-center">
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Bank Name / Bin
+                      </span>
+                      <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                        {getBankDisplayName(payOSInfo.bin)}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Account Number
+                      </span>
+                      <div className="text-sm font-bold text-gray-900 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                        <span>{payOSInfo.accountNumber}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(payOSInfo.accountNumber || '', 'Account Number')
+                          }
+                          className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                          title="Copy Account Number"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Account Holder
+                      </span>
+                      <div className="text-sm font-semibold text-gray-800 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                        <span>{payOSInfo.accountName}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(payOSInfo.accountName || '', 'Account Holder')
+                          }
+                          className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                          title="Copy Account Holder"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Amount (VND)
+                      </span>
+                      <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                        <span>{new Intl.NumberFormat('vi-VN').format(payOSInfo.amount)} đ</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(String(payOSInfo.amount), 'Amount')}
+                          className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                          title="Copy Amount"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Transaction Description
+                      </span>
+                      <div className="text-sm font-bold text-blue-700 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                        <span className="break-all">{payOSInfo.description}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText(payOSInfo.description || '', 'Description')}
+                          className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
+                          title="Copy Description"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-3 justify-center pt-6 max-w-2xl mx-auto border-t border-gray-100 mt-6">
+                  <Button
+                    type="button"
+                    onClick={handleVerifyPayment}
+                    disabled={isVerifying}
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-2.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50 flex-1"
+                  >
+                    {isVerifying ? (
+                      <>
+                        <span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
+                        Verifying...
+                      </>
+                    ) : (
+                      'I have completed the transfer'
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    onClick={handleCancelPayment}
+                    disabled={isVerifying}
+                    variant="outline"
+                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 px-6 py-2.5 rounded-xl cursor-pointer text-sm flex-1"
+                  >
+                    Cancel Donation
+                  </Button>
+                </div>
               </div>
-            </form>
-          </div>
+            )
+          ) : (
+            <div className="p-6 md:p-8 space-y-6">
+              <form onSubmit={handlePayOSCheckout} className="space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="amount">
+                    Donation Amount (VND) <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="amount"
+                    type="text"
+                    placeholder="e.g. 50.000, 100.000, 200.000"
+                    value={displayAmount}
+                    onChange={(e) => handleAmountChange(e.target.value)}
+                    required
+                  />
+
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {QUICK_AMOUNTS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => {
+                          setAmount(amt);
+                          setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
+                        }}
+                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
+                      >
+                        {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center">
+                    <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
+                      Leave a dedication (optional)
+                    </Label>
+                    <span
+                      className={`text-[10px] ${
+                        message.length > 280
+                          ? 'text-red-500 font-bold'
+                          : 'text-gray-400 font-medium'
+                      }`}
+                    >
+                      {message.length} / 280
+                    </span>
+                  </div>
+                  <textarea
+                    id="moneyMessage"
+                    rows={3}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value.slice(0, 280))}
+                    placeholder="Leave a dedication (optional)"
+                    className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                    maxLength={280}
+                  />
+                </div>
+
+                <div className="py-2 border-y border-gray-100/80">
+                  <Checkbox
+                    id="anonymous"
+                    checked={anonymous}
+                    onChange={(e) => setAnonymous(e.target.checked)}
+                    label={
+                      <div className="grid gap-0.5 leading-none">
+                        <span className="font-semibold text-gray-700 text-sm">
+                          Donate Anonymously
+                        </span>
+                        <span className="text-xs text-gray-500 font-normal leading-normal">
+                          Your name will not be shown publicly on the campaign supporters board.
+                        </span>
+                      </div>
+                    }
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <Button
+                    type="submit"
+                    disabled={isSubmittingPayOS || !amount || amount <= 0}
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          )
         ) : (
           <form onSubmit={handleSubmitGoods} className="p-6 md:p-8 space-y-5">
             <div className="space-y-2">

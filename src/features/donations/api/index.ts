@@ -78,6 +78,15 @@ export async function cancelPayOSDonation(
   return response.data;
 }
 
+export async function verifyPayOSDonation(
+  donationId: number,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
+    `/donations/payos/verify/${donationId}`,
+  );
+  return response.data;
+}
+
 export async function hideDonationMessage(
   id: number,
   hidden: boolean,
