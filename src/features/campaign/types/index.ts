@@ -1,5 +1,7 @@
 import type { Category } from '@/features/category';
 
+export * from './finalPost';
+
 export type CampaignStatus =
   | 'DRAFT'
   | 'PENDING'
@@ -66,6 +68,10 @@ export interface CampaignResponse {
   slug?: string;
   shortDescription?: string;
   roleInCampaign?: 'CAMPAIGN_ADMIN' | 'VOLUNTEER' | string | null;
+  campaignAdmin?: boolean;
+  resultPosted?: boolean;
+  resultPublishedAt?: string | null;
+  resultPublishedByName?: string | null;
 }
 
 export interface CampaignMediaResponse {

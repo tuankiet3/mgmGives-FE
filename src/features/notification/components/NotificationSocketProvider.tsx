@@ -37,35 +37,22 @@ export function NotificationSocketProvider({ children }: NotificationSocketProvi
 function getNotificationToastContent(notification: NotificationPayload) {
   switch (notification.type) {
     case 'DONATION_CONFIRMED':
-      return {
-        title: `💖 ${notification.title}`,
-        description: notification.message,
-      };
+      return { title: `💖 ${notification.title}`, description: notification.message };
 
     case 'CAMPAIGN_DONATION_CONFIRMED':
-      return {
-        title: `🎉 ${notification.title}`,
-        description: notification.message,
-      };
+      return { title: `🎉 ${notification.title}`, description: notification.message };
 
-    // case 'DONATION_FAILED':
-    //   return {
-    //     title: `⚠️ ${notification.title}`,
-    //     description: notification.message,
-    //   };
+    case 'CAMPAIGN_RESULT_POSTED':
+      return { title: `📣 ${notification.title}`, description: notification.message };
 
     default:
-      return {
-        title: notification.title,
-        description: notification.message,
-      };
+      return { title: notification.title, description: notification.message };
   }
 }
 
 function invalidateRelatedQueries(notification: NotificationPayload, queryClient: QueryClient) {
   switch (notification.type) {
     case 'DONATION_CONFIRMED':
-      // case 'DONATION_FAILED':
       queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
       queryClient.invalidateQueries({ queryKey: ['campaignDonations'] });
       queryClient.invalidateQueries({ queryKey: ['campaign'] });
@@ -77,6 +64,11 @@ function invalidateRelatedQueries(notification: NotificationPayload, queryClient
       queryClient.invalidateQueries({ queryKey: ['campaignDonations'] });
       queryClient.invalidateQueries({ queryKey: ['campaign'] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      break;
+
+    case 'CAMPAIGN_RESULT_POSTED':
+      queryClient.invalidateQueries({ queryKey: ['campaignResult'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign'] });
       break;
 
     default:

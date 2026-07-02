@@ -31,6 +31,8 @@ export const API_ENDPOINTS = {
     MEDIA: 'media',
     MEDIA_CAMPAIGN: 'media/campaign',
     MEDIA_COVER: 'media/campaign/cover',
+    RESULT: (id: number) => `campaigns/${id}/result`,
+    RESULT_GENERATE: (id: number) => `campaigns/${id}/result/generate`,
   },
   NOTIFICATIONS: {
     BASE: 'notifications',

@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { AlertTriangle, Calendar, Edit3, PiggyBank, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Calendar, Edit3, FileText, PiggyBank, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -8,6 +8,7 @@ import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
+import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
 import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
 
@@ -52,6 +53,7 @@ export default function MyCampaignsPage() {
   } = useCampaignsQuery({ userId: user?.id }, { enabled: !!user?.id });
   const deleteCampaignMutation = useDeleteCampaignMutation();
   const [campaignToDelete, setCampaignToDelete] = useState<CampaignResponse | null>(null);
+  const [finalReportCampaign, setFinalReportCampaign] = useState<CampaignResponse | null>(null);
 
   const campaigns = pageData?.content || [];
 
@@ -219,56 +221,90 @@ export default function MyCampaignsPage() {
                   )}
                 </div>
 
-                {/* Footer Controls (Only edit/delete drafts or rejected ideas) */}
+                {/* Footer Controls */}
                 <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
-                  <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
-                  <div className="flex items-center gap-2">
-                    {/* Delete button (DRAFT or REJECTED status) */}
-                    {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setCampaignToDelete(c);
-                        }}
-                        disabled={deleteCampaignMutation.isPending}
-                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors rounded-lg cursor-pointer border-gray-200 flex items-center justify-center shrink-0"
-                        title="Delete Campaign"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
+                  <div className="text-xs text-gray-400 shrink-0">
+                    Created {formatDate(c.createdAt)}
+                  </div>
 
-                    {/* Edit button (based on isEditable) */}
-                    {c.isEditable && (
+                  {/* COMPLETED: stacked layout so both buttons fit */}
+                  {c.status === 'COMPLETED' ? (
+                    <div className="flex flex-col gap-1.5 items-stretch min-w-0">
+                      <Button
+                        size="sm"
+                        onClick={() => setFinalReportCampaign(c)}
+                        className="flex items-center justify-center gap-1 cursor-pointer w-full"
+                      >
+                        <FileText className="h-3.5 w-3.5 shrink-0" />
+                        Final Report
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => handleOpenEditModal(c)}
+                        onClick={() => navigate(`/campaigns/${c.id}`)}
+                        className="flex items-center justify-center gap-1 cursor-pointer w-full"
+                      >
+                        View Details
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      {/* Delete button (DRAFT or REJECTED status) */}
+                      {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCampaignToDelete(c);
+                          }}
+                          disabled={deleteCampaignMutation.isPending}
+                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors rounded-lg cursor-pointer border-gray-200 flex items-center justify-center shrink-0"
+                          title="Delete Campaign"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+
+                      {/* Edit button (based on isEditable) */}
+                      {c.isEditable && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenEditModal(c)}
+                          className="flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit / Submit
+                        </Button>
+                      )}
+
+                      {/* View Details button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => navigate(`/campaigns/${c.id}`)}
                         className="flex items-center gap-1 cursor-pointer"
                       >
-                        <Edit3 className="h-3.5 w-3.5" />
-                        Edit / Submit
+                        View Details
                       </Button>
-                    )}
-
-                    {/* View Details button (All statuses) */}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => navigate(`/campaigns/${c.id}`)}
-                      className="flex items-center gap-1 cursor-pointer"
-                    >
-                      View Details
-                    </Button>
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {/* Final Report Editor Dialog */}
+      {finalReportCampaign && (
+        <FinalPostEditorDialog
+          isOpen
+          onClose={() => setFinalReportCampaign(null)}
+          campaign={finalReportCampaign}
+        />
       )}
 
       {/* Delete Confirmation Modal */}

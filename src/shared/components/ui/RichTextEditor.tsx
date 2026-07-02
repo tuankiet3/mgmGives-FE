@@ -178,13 +178,14 @@ export function RichTextEditor({
         }
       `}</style>
 
-      {/* Toolbar */}
+      {/* Toolbar — onMouseDown preventDefault keeps editor focus so commands always apply */}
       <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/50 p-1.5 rounded-t-md">
         <Button
           type="button"
           variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleBold().run()}
           title="Bold"
         >
@@ -195,6 +196,7 @@ export function RichTextEditor({
           variant={editor.isActive('italic') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleItalic().run()}
           title="Italic"
         >
@@ -205,6 +207,7 @@ export function RichTextEditor({
           variant={editor.isActive('underline') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleUnderline().run()}
           title="Underline"
         >
@@ -215,6 +218,7 @@ export function RichTextEditor({
           variant={editor.isActive('heading', { level: 1 }) ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 px-2"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
           title="Heading 1"
         >
@@ -225,6 +229,7 @@ export function RichTextEditor({
           variant={editor.isActive('heading', { level: 2 }) ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 px-2"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
           title="Heading 2"
         >
@@ -235,6 +240,7 @@ export function RichTextEditor({
           variant={editor.isActive('heading', { level: 3 }) ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 px-2"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
           title="Heading 3"
         >
@@ -245,6 +251,7 @@ export function RichTextEditor({
           variant={editor.isActive('bulletList') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
           title="Bullet List"
         >
@@ -255,6 +262,7 @@ export function RichTextEditor({
           variant={editor.isActive('orderedList') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
           title="Numbered List"
         >
@@ -266,6 +274,7 @@ export function RichTextEditor({
           variant={editor.isActive('link') ? 'secondary' : 'ghost'}
           size="sm"
           className="h-8 w-8 p-0"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={setLink}
           title="Link"
         >
@@ -277,6 +286,7 @@ export function RichTextEditor({
             variant="ghost"
             size="sm"
             className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => editor.chain().focus().unsetLink().run()}
             title="Remove Link"
           >
