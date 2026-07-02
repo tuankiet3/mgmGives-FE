@@ -2,13 +2,17 @@ import { Eye } from 'lucide-react';
 import type { CampaignResponse } from '@/features/campaign/types';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
 import { getMediaUrl } from '@/shared/utils/media';
+import { useCampaignMedia } from '../hooks';
 
 interface CampaignDetailGalleryProps {
   campaign: CampaignResponse;
 }
 
 export function CampaignDetailGallery({ campaign }: CampaignDetailGalleryProps) {
-  const galleryMedia = campaign.medias?.filter((media) => media.campaignId === campaign.id) ?? [];
+  const { data: campaignMedias } = useCampaignMedia(campaign.id);
+  const galleryMedias = (campaignMedias ?? campaign.medias ?? []).filter(
+    (media) => !('campaignId' in media) || media.campaignId === campaign.id,
+  );
 
   return (
     <section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
@@ -16,10 +20,10 @@ export function CampaignDetailGallery({ campaign }: CampaignDetailGalleryProps) 
         <h2 className="text-xl font-bold text-gray-900">Gallery</h2>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        {galleryMedia.length > 0 ? (
+        {galleryMedias.length > 0 ? (
           <Fancybox options={{ Carousel: { infinite: false } }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {galleryMedia.map((media, index: number) => {
+              {galleryMedias.map((media, index: number) => {
                 const srcUrl = getMediaUrl(media.url || media.mediaUrl);
                 const isVideo =
                   media.mediaType === 'VIDEO' ||

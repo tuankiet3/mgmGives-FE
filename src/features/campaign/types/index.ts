@@ -155,7 +155,7 @@ export interface CampaignMeetingRecipient {
   userId: number;
   fullName: string;
   email: string;
-  roleInCampaign: string;
+  roleInCampaign: string | null;
 }
 
 export interface CreateCampaignMeetingRequest {

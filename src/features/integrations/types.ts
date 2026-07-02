@@ -20,3 +20,5 @@ export interface PayOSConnectionRequest {
   apiKey: string;
   checksumKey: string;
 }
+
+export type WebexAuthorizeApiResult = WebexAuthorizeResponse | string;

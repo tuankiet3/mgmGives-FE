@@ -7,14 +7,22 @@ export const webexIntegrationKeys = {
 };
 
 const getErrorMessage = (error: unknown, fallback: string) => {
-  if (error && typeof error === 'object' && 'message' in error) {
+  if (!error) return fallback;
+
+  if (typeof error === 'string' && error.trim()) return error;
+
+  if (typeof error === 'object' && 'message' in error) {
     const message = (error as { message?: unknown }).message;
     if (typeof message === 'string' && message.trim()) return message;
   }
 
-  const responseMessage = (error as { response?: { data?: { message?: unknown } } })?.response?.data
-    ?.message;
-  return typeof responseMessage === 'string' && responseMessage.trim() ? responseMessage : fallback;
+  if (typeof error === 'object' && 'response' in error) {
+    const responseMessage = (error as { response?: { data?: { message?: unknown } } }).response
+      ?.data?.message;
+    if (typeof responseMessage === 'string' && responseMessage.trim()) return responseMessage;
+  }
+
+  return fallback;
 };
 
 export const useWebexStatus = (enabled = true) => {
@@ -29,7 +37,7 @@ export const useConnectWebex = () => {
   return useMutation({
     mutationFn: webexIntegrationApi.getWebexAuthorizeUrl,
     onSuccess: ({ authorizeUrl }) => {
-      window.location.href = authorizeUrl;
+      window.location.assign(authorizeUrl);
     },
     onError: (error) => {
       toast.error(getErrorMessage(error, 'Unable to start Webex connection.'));

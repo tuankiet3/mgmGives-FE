@@ -1,4 +1,5 @@
 import type {
+  WebexAuthorizeApiResult,
   WebexAuthorizeResponse,
   WebexConnectionStatus,
 } from '@/features/integrations/types.ts';
@@ -13,10 +14,20 @@ export const getWebexStatus = async (): Promise<WebexConnectionStatus> => {
 };
 
 export const getWebexAuthorizeUrl = async (): Promise<WebexAuthorizeResponse> => {
-  const response = await apiClient.get<ApiResponse<WebexAuthorizeResponse>>(
+  const response = await apiClient.get<ApiResponse<WebexAuthorizeApiResult>>(
     `${WEBEX_BASE}/oauth/authorize`,
   );
-  return response.data.result;
+  const result = response.data.result;
+
+  if (typeof result === 'string' && result.trim()) {
+    return { authorizeUrl: result };
+  }
+
+  if (typeof result === 'object' && result?.authorizeUrl?.trim()) {
+    return result;
+  }
+
+  throw new Error(response.data.message || 'Webex authorization URL was not returned.');
 };
 
 export const disconnectWebex = async (): Promise<void> => {

@@ -29,8 +29,11 @@ export default function CampaignDetailPage() {
   const campaign = response?.result;
 
   const { data: user } = useAuthUser();
+  const isSystemAdmin = user?.role === 'ADMIN';
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
-  const isCampaignAdmin = !!campaign?.campaignAdmin;
+  const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
+  const isCampaignAdmin =
+    isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
 
   const donationsProps = useCampaignDonations(id);
   const queryClient = useQueryClient();

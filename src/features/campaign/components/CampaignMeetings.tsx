@@ -111,7 +111,10 @@ const formatMeetingDate = (value: string) => {
   });
 };
 
-const formatStatus = (status: string) => status.replaceAll('_', ' ');
+const formatLabel = (value?: string | null, fallback = 'Unknown') =>
+  value ? value.replaceAll('_', ' ') : fallback;
+
+const formatStatus = (status?: string | null) => formatLabel(status);
 
 const getStatusBadgeVariant = (status: string) => {
   switch (status) {
@@ -272,7 +275,7 @@ function RecipientChecklist({
               <span className="block">
                 <span className="block font-medium text-gray-900">{recipient.fullName}</span>
                 <span className="block text-xs text-gray-500">
-                  {recipient.email} - {recipient.roleInCampaign.replaceAll('_', ' ')}
+                  {recipient.email} - {formatLabel(recipient.roleInCampaign, 'Member')}
                 </span>
               </span>
             }
@@ -490,7 +493,7 @@ function InvitedMembersTab({
             <div className="truncate text-xs text-gray-500">{member.email}</div>
           </div>
           <Badge variant="secondary" className="ml-auto">
-            {member.roleInCampaign.replaceAll('_', ' ')}
+            {formatLabel(member.roleInCampaign, 'Member')}
           </Badge>
         </div>
       ))}
