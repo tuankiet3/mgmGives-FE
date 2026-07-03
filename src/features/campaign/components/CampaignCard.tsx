@@ -105,14 +105,18 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
         <div className="mb-2 flex flex-wrap gap-1">
           {categories && categories.length > 0 ? (
             <>
-              {categories.slice(0, 3).map((cat) => (
-                <span
-                  key={cat.id}
-                  className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full"
-                >
-                  {cat.name}
-                </span>
-              ))}
+              {categories
+                .slice()
+                .sort((a, b) => a.id - b.id)
+                .slice(0, 3)
+                .map((cat) => (
+                  <span
+                    key={cat.id}
+                    className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full"
+                  >
+                    {cat.name}
+                  </span>
+                ))}
               {categories.length > 3 && (
                 <span className="text-[10px] font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-full">
                   etc

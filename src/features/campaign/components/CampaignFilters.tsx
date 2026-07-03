@@ -50,6 +50,28 @@ export function CampaignFilters({
             <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
           </ListboxButton>
           <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover shadow-md outline-none animate-in fade-in-80">
+            {selectedCategoryIds.length > 0 && (
+              <button
+                type="button"
+                className="w-full sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b p-1"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onCategoryChange([]);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onCategoryChange([]);
+                  }
+                }}
+              >
+                <div className="w-full flex items-center justify-center rounded-sm px-2 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 cursor-pointer transition-colors">
+                  Clear all selected
+                </div>
+              </button>
+            )}
             {categories.map((category) => {
               const isSelected = selectedCategoryIds.includes(category.id);
               return (
@@ -106,7 +128,7 @@ export function CampaignFilters({
         <Select value={sortBy} onValueChange={(val) => onSortChange(val as SortOption)}>
           <SelectTrigger className="flex items-center justify-center gap-2 font-medium">
             <SlidersHorizontal className="h-4 w-4 opacity-75 shrink-0" />
-            <span className="truncate">More filters</span>
+            <span className="truncate">Sorts</span>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="newest">Newest</SelectItem>
