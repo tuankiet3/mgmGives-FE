@@ -105,6 +105,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
     try {
       await joinCampaign(campaign.id);
       setIsJoined(true);
+      setIsFollowed(true);
       queryClient.setQueryData(
         ['campaign', String(campaign.id)],
         (oldData: ApiResponse<CampaignResponse> | undefined) => {
@@ -114,6 +115,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             result: {
               ...oldData.result,
               isJoined: true,
+              isFollowed: true,
               volunteersCount: (oldData.result.volunteersCount || 0) + 1,
             },
           };
@@ -204,8 +206,13 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             <button
               type="button"
               onClick={handleToggleFollow}
-              className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors cursor-pointer ${
-                isFollowed ? 'text-primary' : 'text-gray-600 hover:text-gray-900'
+              disabled={isJoined}
+              className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${
+                isJoined
+                  ? 'text-primary opacity-60 cursor-not-allowed'
+                  : isFollowed
+                    ? 'text-primary cursor-pointer'
+                    : 'text-gray-600 hover:text-gray-900 cursor-pointer'
               }`}
             >
               <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current' : ''}`} />
