@@ -1,5 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bookmark, Clock, Heart, MessageSquare, Share2, Users } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bookmark,
+  Clock,
+  Heart,
+  MessageSquare,
+  Pencil,
+  Share2,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -10,6 +20,7 @@ import {
   unfollowCampaign,
   unjoinCampaign,
 } from '@/features/campaign/api';
+import { useDeleteCampaignMutation } from '@/features/campaign/hooks/useCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
@@ -31,6 +42,29 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   const [showUnjoinConfirm, setShowUnjoinConfirm] = useState(false);
 
   const isOwnCampaign = user?.id === campaign.creatorId;
+  const isSystemAdmin = user?.role === 'ADMIN';
+  const isEditable = campaign.isEditable;
+  const isDeletable =
+    (isOwnCampaign || isSystemAdmin) &&
+    (campaign.status === 'DRAFT' ||
+      campaign.status === 'REJECTED' ||
+      campaign.status === 'PENDING');
+
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const deleteCampaignMutation = useDeleteCampaignMutation();
+
+  const handleDeleteConfirm = () => {
+    deleteCampaignMutation.mutate(campaign.id, {
+      onSuccess: () => {
+        toast.success('Campaign deleted successfully!');
+        setShowDeleteConfirm(false);
+        navigate(isOwnCampaign ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS, { replace: true });
+      },
+      onError: (err) => {
+        toast.error(err.message || 'Failed to delete campaign');
+      },
+    });
+  };
 
   useEffect(() => {
     if (campaign.isFollowed !== undefined) {
@@ -158,8 +192,55 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   };
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 top-24">
+    <div className="space-y-6 lg:sticky lg:top-0 self-start">
+      {/* Campaign Controls Card (including Rejection info if rejected) */}
+      {(isEditable || isDeletable || campaign.status === 'REJECTED') && (
+        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
+          {campaign.status === 'REJECTED' && (
+            <div className="flex items-start gap-3 bg-red-50/70 border border-red-100/50 rounded-xl p-3 text-red-700">
+              <AlertTriangle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
+              <div className="space-y-1 w-full">
+                <p className="text-sm font-semibold text-red-955">Campaign Rejected</p>
+                {campaign.rejectionReason ? (
+                  <div className="text-xs text-red-800 leading-relaxed">
+                    <span className="font-semibold text-red-900">Feedback: </span>
+                    <span className="italic">"{campaign.rejectionReason}"</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-red-700 italic">No rejection feedback was provided.</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {(isEditable || isDeletable) && (
+            <div className="flex gap-2">
+              {isEditable && (
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)))}
+                  className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer text-xs"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit / Submit
+                </button>
+              )}
+              {isDeletable && (
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  disabled={deleteCampaignMutation.isPending}
+                  className="flex-1 bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />{' '}
+                  {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
         <div className="grid grid-cols-3 gap-2 mb-6 text-center">
           <div className="bg-blue-50 rounded-xl p-3 flex flex-col items-center justify-center">
             <Heart className="w-5 h-5 text-blue-500 mb-1" />
@@ -282,6 +363,34 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           </Button>
           <Button variant="destructive" onClick={handleConfirmUnjoin} disabled={isTogglingJoin}>
             Unjoin
+          </Button>
+        </div>
+      </Dialog>
+
+      <Dialog
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        title="Delete Campaign"
+      >
+        <div className="mt-2 text-sm text-gray-500">
+          Are you sure you want to delete the campaign{' '}
+          <span className="font-semibold text-gray-900">"{campaign.title}"</span>? This action
+          cannot be undone.
+        </div>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setShowDeleteConfirm(false)}
+            disabled={deleteCampaignMutation.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={handleDeleteConfirm}
+            disabled={deleteCampaignMutation.isPending}
+          >
+            {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
           </Button>
         </div>
       </Dialog>
