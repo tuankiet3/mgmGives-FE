@@ -18,6 +18,7 @@ import {
   useUnfollowCampaign,
 } from '@/features/campaign_follower/hooks/hooks';
 import { ROUTES } from '@/shared/constants/routes';
+import { filterCardDescription } from '@/shared/utils/html';
 
 const PAGE_SIZE = 10;
 
@@ -261,10 +262,12 @@ export function FollowedCampaignsPage() {
                       </div>
 
                       <div
-                        className="mt-1 line-clamp-1 text-sm text-gray-500 prose prose-sm max-w-none [&>*]:m-0"
+                        className="mt-1 line-clamp-1 text-sm text-gray-500 prose prose-sm max-w-none break-words w-full [&>*]:m-0"
                         // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
                         dangerouslySetInnerHTML={{
-                          __html: DOMPurify.sanitize(campaign.description || ''),
+                          __html: filterCardDescription(
+                            DOMPurify.sanitize(campaign.description || ''),
+                          ),
                         }}
                       />
 

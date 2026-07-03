@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { formatCurrency } from '@/shared/utils/currency';
+import { filterCardDescription } from '@/shared/utils/html';
 import { getMediaUrl } from '@/shared/utils/media';
 import type { Campaign } from '../types';
 
@@ -130,9 +131,11 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
         </h3>
 
         <div
-          className="mb-4 line-clamp-2 flex-1 text-sm text-muted-foreground prose prose-sm max-w-none [&>*]:m-0"
+          className="mb-4 line-clamp-2 flex-1 text-sm text-muted-foreground prose prose-sm max-w-none break-words w-full [&>*]:m-0"
           // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(description || '') }}
+          dangerouslySetInnerHTML={{
+            __html: filterCardDescription(DOMPurify.sanitize(description || '')),
+          }}
         />
 
         <div className="mt-auto space-y-3">

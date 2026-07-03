@@ -31,6 +31,7 @@ import { TempDashboard } from '@/features/auth/pages';
 import { type DashboardOverviewData, getDashboardOverview } from '@/features/dashboard/api';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import { ROUTES } from '@/shared/constants/routes';
+import { filterCardDescription } from '@/shared/utils/html';
 
 const CAMPAIGN_IMAGES = [img0, img1, img2, img3, img4, img5, img6, img7, img8, img9];
 
@@ -379,10 +380,10 @@ export default function DashboardPage() {
                           {c.title}
                         </h3>
                         <div
-                          className="text-[11px] text-slate-400 leading-relaxed font-medium line-clamp-2 prose prose-sm max-w-none [&>*]:m-0"
+                          className="text-[11px] text-slate-400 leading-relaxed font-medium line-clamp-2 prose prose-sm max-w-none break-words w-full [&>*]:m-0"
                           // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
                           dangerouslySetInnerHTML={{
-                            __html: DOMPurify.sanitize(c.description || ''),
+                            __html: filterCardDescription(DOMPurify.sanitize(c.description || '')),
                           }}
                         />
                       </div>

@@ -43,7 +43,7 @@ const getStatusBadgeVariant = (status: CampaignStatus) => {
     case 'REJECTED':
       return 'destructive';
     case 'IN_PROGRESS':
-      return 'success';
+      return 'default';
     case 'COMPLETED':
       return 'secondary';
     default:

@@ -8,6 +8,7 @@ import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
+import { filterCardDescription } from '@/shared/utils/html';
 import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
 import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
@@ -22,7 +23,7 @@ const STATUS_CONFIG: Record<
   DRAFT: { label: 'Draft', variant: 'secondary' },
   PENDING: { label: 'Pending Review', variant: 'warning' },
   APPROVED: { label: 'Approved', variant: 'success' },
-  IN_PROGRESS: { label: 'Active', variant: 'default' },
+  IN_PROGRESS: { label: 'In Progress', variant: 'default' },
   REJECTED: { label: 'Rejected', variant: 'destructive' },
   COMPLETED: { label: 'Completed', variant: 'success' },
 };
@@ -158,9 +159,12 @@ export default function MyCampaignsPage() {
                   </div>
                 )}
                 {/* Header Info */}
-                <div className="p-5 flex-1 space-y-4">
+                <div className="p-4 flex-1 space-y-3">
                   <div className="flex items-start justify-between gap-4">
-                    <h3 className="font-bold text-gray-900 text-base leading-snug line-clamp-2">
+                    <h3
+                      className="font-bold text-gray-900 text-base leading-snug line-clamp-1"
+                      title={c.title}
+                    >
                       {c.title}
                     </h3>
                     <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -175,9 +179,11 @@ export default function MyCampaignsPage() {
 
                   {c.description && (
                     <div
-                      className="text-sm text-gray-500 line-clamp-3 leading-relaxed prose prose-sm max-w-none [&>*]:m-0"
+                      className="text-sm text-gray-500 line-clamp-2 leading-relaxed prose prose-sm max-w-none break-words w-full [&>*]:m-0"
                       // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
-                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(c.description) }}
+                      dangerouslySetInnerHTML={{
+                        __html: filterCardDescription(DOMPurify.sanitize(c.description)),
+                      }}
                     />
                   )}
 
@@ -222,33 +228,47 @@ export default function MyCampaignsPage() {
                 </div>
 
                 {/* Footer Controls */}
-                <div className="px-5 py-3.5 bg-gray-50/50 border-t border-gray-100 flex items-center justify-between gap-3 shrink-0">
-                  <div className="text-xs text-gray-400 shrink-0">
-                    Created {formatDate(c.createdAt)}
-                  </div>
-
-                  {/* COMPLETED: stacked layout so both buttons fit */}
+                <div className="px-4 py-3 bg-gray-50/50 border-t border-gray-100 flex flex-col gap-2 shrink-0">
+                  <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
                   {c.status === 'COMPLETED' ? (
-                    <div className="flex flex-col gap-1.5 items-stretch min-w-0">
+                    <div className="flex items-center justify-between gap-2 flex-wrap w-full">
+                      <div className="flex items-center gap-2">
+                        {/* Edit button (based on isEditable for admins) */}
+                        {c.isEditable && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenEditModal(c)}
+                            className="flex items-center gap-1 cursor-pointer"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit / Submit
+                          </Button>
+                        )}
+
+                        {/* View Details button */}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => navigate(`/campaigns/${c.id}`)}
+                          className="flex items-center gap-1 cursor-pointer"
+                        >
+                          View Details
+                        </Button>
+                      </div>
+
+                      {/* Final Report button */}
                       <Button
                         size="sm"
                         onClick={() => setFinalReportCampaign(c)}
-                        className="flex items-center justify-center gap-1 cursor-pointer w-full"
+                        className="flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <FileText className="h-3.5 w-3.5 shrink-0" />
                         Final Report
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => navigate(`/campaigns/${c.id}`)}
-                        className="flex items-center justify-center gap-1 cursor-pointer w-full"
-                      >
-                        View Details
-                      </Button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-start gap-2 flex-wrap w-full">
                       {/* Delete button (DRAFT or REJECTED status) */}
                       {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
                         <Button
@@ -260,10 +280,11 @@ export default function MyCampaignsPage() {
                             setCampaignToDelete(c);
                           }}
                           disabled={deleteCampaignMutation.isPending}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors rounded-lg cursor-pointer border-gray-200 flex items-center justify-center shrink-0"
+                          className="flex items-center gap-1 cursor-pointer text-red-500 border-red-200 hover:text-red-700 hover:bg-red-50 transition-colors"
                           title="Delete Campaign"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
                         </Button>
                       )}
 

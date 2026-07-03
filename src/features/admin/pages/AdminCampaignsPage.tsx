@@ -1,4 +1,4 @@
-import { Check, Clock, Eye, Megaphone, Search, Trash2, TrendingUp, X } from 'lucide-react';
+import { Check, Clock, Edit3, Eye, Megaphone, Search, Trash2, TrendingUp, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -44,7 +44,7 @@ const getStatusBadgeVariant = (status: CampaignStatus) => {
     case 'REJECTED':
       return 'destructive';
     case 'IN_PROGRESS':
-      return 'success';
+      return 'default';
     case 'COMPLETED':
       return 'secondary';
     default:
@@ -423,6 +423,17 @@ export default function AdminCampaignsPage() {
                         className="h-8 w-8 rounded-lg"
                       >
                         <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600" />
+                      </Button>
+
+                      {/* Edit campaign */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => navigate(`/my-campaigns/${campaign.id}/edit`)}
+                        title="Edit Campaign"
+                        className="h-8 w-8 rounded-lg"
+                      >
+                        <Edit3 className="h-4 w-4 text-gray-500 hover:text-blue-600" />
                       </Button>
 
                       {/* Delete campaign */}
