@@ -192,7 +192,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   };
 
   return (
-    <div className="space-y-6 lg:sticky lg:top-0 self-start">
+    <div className="space-y-6 sticky top-24">
       {/* Campaign Controls Card (including Rejection info if rejected) */}
       {(isEditable || isDeletable || campaign.status === 'REJECTED') && (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
@@ -240,22 +240,30 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         </div>
       )}
 
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-        <div className="grid grid-cols-3 gap-2 mb-6 text-center">
-          <div className="bg-blue-50 rounded-xl p-3 flex flex-col items-center justify-center">
-            <Heart className="w-5 h-5 text-blue-500 mb-1" />
-            <span className="font-bold text-gray-900">{campaign.donorsCount || 0}</span>
-            <span className="text-xs text-gray-500">Donors</span>
+      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_12px_38px_rgba(0,0,0,0.03)] border border-gray-100/70">
+        <div className="grid grid-cols-3 gap-2.5 mb-6 text-center">
+          <div className="bg-rose-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-rose-100/30 transition-all duration-300 hover:bg-rose-50/70">
+            <Heart className="w-5 h-5 text-rose-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
+            <span className="font-bold text-gray-900 text-base">{campaign.donorsCount || 0}</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
+              Donors
+            </span>
           </div>
-          <div className="bg-green-50 rounded-xl p-3 flex flex-col items-center justify-center">
-            <Users className="w-5 h-5 text-green-500 mb-1" />
-            <span className="font-bold text-gray-900">{campaign.volunteersCount || 0}</span>
-            <span className="text-xs text-gray-500">Volunteers</span>
+          <div className="bg-emerald-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-emerald-100/30 transition-all duration-300 hover:bg-emerald-50/70">
+            <Users className="w-5 h-5 text-emerald-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
+            <span className="font-bold text-gray-900 text-base">
+              {campaign.volunteersCount || 0}
+            </span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
+              Volunteers
+            </span>
           </div>
-          <div className="bg-orange-50 rounded-xl p-3 flex flex-col items-center justify-center">
-            <Clock className="w-5 h-5 text-orange-500 mb-1" />
-            <span className="font-bold text-gray-900">{daysLeft}</span>
-            <span className="text-xs text-gray-500">Days left</span>
+          <div className="bg-amber-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-amber-100/30 transition-all duration-300 hover:bg-amber-50/70">
+            <Clock className="w-5 h-5 text-amber-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
+            <span className="font-bold text-gray-900 text-base">{daysLeft}</span>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
+              Days left
+            </span>
           </div>
         </div>
 
@@ -263,9 +271,9 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           <button
             type="button"
             onClick={() => navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))}
-            className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-3 px-4 rounded-xl transition-colors mb-3 flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            className="w-full bg-gradient-to-r from-primary to-blue-600 hover:from-primary/90 hover:to-blue-500 active:scale-[0.97] text-white font-bold py-3.5 px-4 rounded-2xl transition-all duration-300 mb-3 flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(37,99,235,0.2)] hover:shadow-[0_8px_24px_rgba(37,99,235,0.3)] cursor-pointer"
           >
-            <Heart className="w-5 h-5" /> Support Our Cause
+            <Heart className="w-5 h-5 fill-current" /> Support Our Cause
           </button>
         )}
         {!isEnded && !isOwnCampaign && (
@@ -273,53 +281,59 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             type="button"
             onClick={handleToggleJoin}
             disabled={isTogglingJoin}
-            className={`w-full hover:shadow-md font-medium py-3 px-4 rounded-xl transition-colors mb-3 flex items-center justify-center gap-2 shadow-sm cursor-pointer ${
+            className={`w-full font-semibold py-3 px-4 rounded-2xl transition-all duration-300 mb-3 flex items-center justify-center gap-2 border cursor-pointer ${
               isJoined
-                ? 'bg-green-50 text-green-700 hover:bg-green-100 border border-green-200'
-                : 'bg-white text-black border border-gray-100'
+                ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/15'
+                : 'bg-white text-primary border-primary/30 hover:border-primary/45 hover:bg-primary/5 hover:shadow-xs'
             }`}
           >
             <Users className="w-5 h-5" /> {isJoined ? 'Joined as Volunteer' : 'Join as Volunteer'}
           </button>
         )}
-        <div className="flex gap-4 border-t border-gray-100 pt-4">
+        <div className="flex gap-4 border-t border-gray-100 pt-4 mt-4">
           {!isOwnCampaign && (
             <button
               type="button"
               onClick={handleToggleFollow}
               disabled={isJoined}
-              className={`flex-1 flex items-center justify-center gap-2 text-sm font-medium transition-colors ${
+              className={`flex-1 flex items-center justify-center gap-2 text-sm font-semibold transition-all duration-200 cursor-pointer rounded-xl py-2 hover:bg-slate-50 ${
                 isJoined
-                  ? 'text-primary opacity-60 cursor-not-allowed'
+                  ? 'text-primary opacity-60 cursor-not-allowed bg-slate-50/50'
                   : isFollowed
-                    ? 'text-primary cursor-pointer'
-                    : 'text-gray-600 hover:text-gray-900 cursor-pointer'
+                    ? 'text-primary'
+                    : 'text-gray-500 hover:text-gray-800'
               }`}
             >
-              <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current' : ''}`} />
+              <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current text-primary' : ''}`} />
               {isFollowed ? 'Followed' : 'Follow'}
             </button>
           )}
           <button
             type="button"
-            className="flex-1 flex items-center justify-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors"
+            className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-800 hover:bg-slate-50 transition-all duration-200 cursor-pointer rounded-xl py-2"
           >
             <Share2 className="w-4 h-4" /> Share
           </button>
         </div>
       </div>
 
-      <div className="bg-orange-50 rounded-2xl p-5 border border-orange-100">
-        <Heart className="w-5 h-5 text-orange-400 mb-3" />
-        <h4 className="font-bold text-gray-900 text-sm mb-1">
-          100% of donations go directly to the beneficiaries.
-        </h4>
-        <p className="text-xs text-gray-600">mgm-tp covers all platform & transaction fees.</p>
+      <div className="bg-amber-50/45 rounded-3xl p-5 border border-amber-100/70 shadow-xs flex gap-3.5 items-start">
+        <Heart className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+        <div>
+          <h4 className="font-bold text-gray-900 text-sm mb-1 leading-snug">
+            100% of donations go directly to the beneficiaries.
+          </h4>
+          <p className="text-xs text-gray-500 leading-normal">
+            mgm-tp covers all platform & transaction fees.
+          </p>
+        </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-5 border border-gray-100 flex gap-4 items-start shadow-sm cursor-pointer hover:border-gray-200 transition-colors">
+      <div className="bg-white rounded-3xl p-5 border border-gray-100/80 flex gap-4 items-start shadow-[0_4px_20px_rgba(0,0,0,0.01)] cursor-pointer hover:border-gray-200 hover:shadow-xs transition-all duration-300">
         <MessageSquare className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
-        <p className="text-sm text-gray-600">Have questions? Contact the campaign organizer.</p>
+        <p className="text-sm text-gray-600 leading-relaxed font-medium">
+          Have questions? Contact the campaign organizer.
+        </p>
       </div>
 
       <Dialog

@@ -28,6 +28,7 @@ interface CampaignDetailSupportersProps {
   wallTotalPages: number;
   paginatedWall: DonationResponseData[];
   isCampaignAdmin: boolean;
+  hideTabSelector?: boolean;
 }
 
 export function CampaignDetailSupporters({
@@ -47,6 +48,7 @@ export function CampaignDetailSupporters({
   wallTotalPages,
   paginatedWall,
   isCampaignAdmin,
+  hideTabSelector = false,
 }: CampaignDetailSupportersProps) {
   const formatVND = (value: number) => {
     return new Intl.NumberFormat('vi-VN', {
@@ -68,38 +70,46 @@ export function CampaignDetailSupporters({
   };
 
   return (
-    <section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 overflow-hidden">
+    <div className="overflow-hidden">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-        <div className="flex bg-gray-100 rounded-full p-1 text-sm font-medium shrink-0">
-          <button
-            type="button"
-            onClick={() => setMainTab('LEDGER')}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              mainTab === 'LEDGER'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Supporters Ledger ({donations.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMainTab('WALL');
-              setWallPage(0);
-            }}
-            className={`px-4 py-2 rounded-full transition-all cursor-pointer ${
-              mainTab === 'WALL'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Messages Wall ({wallDonations.length})
-          </button>
-        </div>
+        {!hideTabSelector ? (
+          <div className="flex bg-slate-100/80 rounded-full p-1 text-sm font-semibold shrink-0 border border-slate-200/20">
+            <button
+              type="button"
+              onClick={() => setMainTab('LEDGER')}
+              className={`px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                mainTab === 'LEDGER'
+                  ? 'bg-white text-gray-900 shadow-sm border border-gray-100/30'
+                  : 'text-gray-500 hover:text-gray-950'
+              }`}
+            >
+              Supporters Ledger ({donations.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMainTab('WALL');
+                setWallPage(0);
+              }}
+              className={`px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                mainTab === 'WALL'
+                  ? 'bg-white text-gray-900 shadow-sm border border-gray-100/30'
+                  : 'text-gray-500 hover:text-gray-950'
+              }`}
+            >
+              Messages Wall ({wallDonations.length})
+            </button>
+          </div>
+        ) : (
+          <div className="text-lg font-bold text-gray-900 font-display">
+            {mainTab === 'LEDGER'
+              ? `Contributions (${donations.length})`
+              : `Messages (${wallDonations.length})`}
+          </div>
+        )}
 
         {mainTab === 'LEDGER' && (
-          <div className="flex bg-gray-100 rounded-full p-1 text-xs font-medium">
+          <div className="flex bg-slate-100/80 rounded-full p-1 text-xs font-semibold border border-slate-200/20">
             {(['ALL', 'MONEY', 'GOODS'] as const).map((tab) => (
               <button
                 key={tab}
@@ -108,10 +118,10 @@ export function CampaignDetailSupporters({
                   setTypeFilter(tab);
                   setCurrentPage(0);
                 }}
-                className={`px-3 py-1.5 rounded-full transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                   typeFilter === tab
-                    ? 'bg-white text-gray-900 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-900'
+                    ? 'bg-white text-gray-900 shadow-sm border border-gray-100/30'
+                    : 'text-gray-500 hover:text-gray-950'
                 }`}
               >
                 {tab.charAt(0) + tab.slice(1).toLowerCase()}
@@ -126,17 +136,17 @@ export function CampaignDetailSupporters({
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-gray-50/50 hover:bg-gray-50/50">
-                  <TableHead className="font-semibold text-gray-900 text-sm w-[180px]">
+                <TableRow className="bg-slate-50/60 hover:bg-slate-50/60 border-b border-gray-100/70">
+                  <TableHead className="font-bold text-gray-800 text-xs uppercase tracking-wider w-[180px] py-3.5">
                     Donor
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-900 text-sm w-[100px]">
+                  <TableHead className="font-bold text-gray-800 text-xs uppercase tracking-wider w-[100px] py-3.5">
                     Type
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-900 text-sm">
+                  <TableHead className="font-bold text-gray-800 text-xs uppercase tracking-wider py-3.5">
                     Contribution Details
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-900 text-sm w-[140px]">
+                  <TableHead className="font-bold text-gray-800 text-xs uppercase tracking-wider w-[140px] py-3.5">
                     Date
                   </TableHead>
                 </TableRow>
@@ -146,7 +156,7 @@ export function CampaignDetailSupporters({
                   <TableRow>
                     <TableCell
                       colSpan={4}
-                      className="text-center py-12 text-sm text-gray-500 italic"
+                      className="text-center py-16 text-sm text-gray-400 italic"
                     >
                       No contributions recorded yet. Be the first to donate!
                     </TableCell>
@@ -155,39 +165,42 @@ export function CampaignDetailSupporters({
                   paginatedDonations.map((d) => {
                     const isAnon = d.isAnonymous;
                     return (
-                      <TableRow key={d.id} className="hover:bg-gray-50/50 transition-colors">
-                        <TableCell className="font-medium text-gray-900">
+                      <TableRow
+                        key={d.id}
+                        className="hover:bg-slate-50/20 border-b border-gray-100/40 transition-colors"
+                      >
+                        <TableCell className="font-medium text-gray-900 py-4">
                           {isAnon ? (
-                            <span className="text-sm font-medium text-gray-500 flex items-center gap-1.5">
-                              <EyeOff className="h-4 w-4 text-gray-400" />
+                            <span className="text-sm font-medium text-gray-400 flex items-center gap-1.5">
+                              <EyeOff className="h-4 w-4 text-gray-300" />
                               Anonymous
                             </span>
                           ) : (
-                            <span className="text-sm font-semibold text-gray-900">
+                            <span className="text-sm font-bold text-gray-900">
                               {d.donorName || 'Donor'}
                             </span>
                           )}
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5 text-sm font-medium text-gray-600">
+                        <TableCell className="py-4">
+                          <div className="flex items-center text-xs font-semibold">
                             {d.type === 'MONEY' ? (
-                              <>
-                                <Coins className="h-4 w-4 text-emerald-500" />
+                              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-100/30">
+                                <Coins className="h-3.5 w-3.5 text-emerald-650" />
                                 Money
-                              </>
+                              </span>
                             ) : (
-                              <>
-                                <Gift className="h-4 w-4 text-purple-500" />
+                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full border border-purple-100/30">
+                                <Gift className="h-3.5 w-3.5 text-purple-650" />
                                 Goods
-                              </>
+                              </span>
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="py-4">
                           <div className="space-y-2">
                             {d.type === 'MONEY' ? (
                               isCampaignAdmin ? (
-                                <span className="text-sm font-bold text-gray-900">
+                                <span className="text-base font-extrabold text-slate-900 font-display">
                                   {d.amount != null ? formatVND(d.amount) : '—'}
                                 </span>
                               ) : (
@@ -196,35 +209,42 @@ export function CampaignDetailSupporters({
                                 </span>
                               )
                             ) : (
-                              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                {d.goodsCategory &&
-                                  d.goodsCategory.split(',').map((cat) => {
-                                    const cleanCat = cat.trim();
-                                    if (!cleanCat) return null;
-                                    const formattedCat =
-                                      cleanCat.charAt(0).toUpperCase() +
-                                      cleanCat.slice(1).toLowerCase();
-                                    return (
-                                      <span
-                                        key={cleanCat}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700"
-                                      >
-                                        {formattedCat}
-                                      </span>
-                                    );
-                                  })}
-                                {d.deliveryMethod && (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-                                    {d.deliveryMethod === 'COURIER' ? 'Shipped' : 'In-person'}
-                                  </span>
-                                )}
+                              <div className="space-y-1.5">
+                                <span className="text-sm font-bold text-slate-900">{d.detail}</span>
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {d.goodsCategory &&
+                                    d.goodsCategory.split(',').map((cat) => {
+                                      const cleanCat = cat.trim();
+                                      if (!cleanCat) return null;
+                                      const formattedCat =
+                                        cleanCat.charAt(0).toUpperCase() +
+                                        cleanCat.slice(1).toLowerCase();
+                                      return (
+                                        <span
+                                          key={cleanCat}
+                                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
+                                        >
+                                          {formattedCat}
+                                        </span>
+                                      );
+                                    })}
+                                  {d.deliveryMethod && (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-650 border border-blue-100/20">
+                                      {d.deliveryMethod === 'COURIER' ? 'Shipped' : 'In-person'}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             )}
                             {d.message && (
-                              <p className="text-xs text-gray-600 italic max-w-lg bg-gray-50 rounded-lg px-3 py-2 border-l-2 border-primary/40 flex items-start gap-1.5">
-                                <MessageSquare className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
+                              <p className="text-xs text-slate-650 italic max-w-lg bg-slate-50/75 rounded-2xl px-4 py-3 border-l-2 border-primary/50 flex items-start gap-2 shadow-xs">
+                                <MessageSquare className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
                                 <span
-                                  className={d.isMessageHidden ? 'line-through text-gray-400' : ''}
+                                  className={
+                                    d.isMessageHidden
+                                      ? 'line-through text-gray-300'
+                                      : 'not-italic font-medium text-slate-600'
+                                  }
                                 >
                                   "{d.message}"
                                 </span>
@@ -232,9 +252,9 @@ export function CampaignDetailSupporters({
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm text-gray-500">
-                          <div className="flex items-center gap-1.5 font-medium">
-                            <Clock className="h-4 w-4 text-gray-400" />
+                        <TableCell className="text-sm text-gray-500 py-4">
+                          <div className="flex items-center gap-1.5 font-medium text-xs text-gray-400">
+                            <Clock className="h-4 w-4 text-gray-350" />
                             {formatDate(d.createdAt)}
                           </div>
                         </TableCell>
@@ -247,17 +267,17 @@ export function CampaignDetailSupporters({
           </div>
 
           {totalPages > 1 && (
-            <div className="flex justify-between items-center pt-4 border-t border-gray-100 mt-4">
+            <div className="flex justify-between items-center pt-5 border-t border-gray-150/40 mt-5">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.max(p - 1, 0))}
                 disabled={currentPage === 0}
-                className="cursor-pointer text-xs rounded-full"
+                className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
               >
                 Previous
               </Button>
-              <span className="text-xs text-gray-500 font-medium">
+              <span className="text-xs text-gray-450 font-semibold">
                 Page {currentPage + 1} of {totalPages}
               </span>
               <Button
@@ -265,7 +285,7 @@ export function CampaignDetailSupporters({
                 size="sm"
                 onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages - 1))}
                 disabled={currentPage === totalPages - 1}
-                className="cursor-pointer text-xs rounded-full"
+                className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
               >
                 Next
               </Button>
@@ -275,7 +295,7 @@ export function CampaignDetailSupporters({
       ) : (
         <div className="space-y-4">
           {paginatedWall.length === 0 ? (
-            <div className="text-center py-12 text-sm text-gray-500 italic">
+            <div className="text-center py-16 text-sm text-gray-400 italic">
               No dedication messages posted yet. Be the first to leave a message!
             </div>
           ) : (
@@ -286,47 +306,52 @@ export function CampaignDetailSupporters({
                   return (
                     <div
                       key={d.id}
-                      className={`rounded-2xl border p-5 transition-all duration-200 ${
+                      className={`rounded-3xl border p-5 sm:p-6 transition-all duration-300 ${
                         d.isMessageHidden
-                          ? 'bg-amber-50/30 border-amber-200 shadow-sm'
-                          : 'bg-white border-gray-100 shadow-sm hover:shadow-md hover:border-gray-200'
+                          ? 'bg-amber-50/20 border-amber-200/60 shadow-xs'
+                          : 'bg-slate-50/20 border-slate-100/70 shadow-sm hover:shadow-md hover:border-gray-200/60 hover:bg-slate-50/50'
                       }`}
                     >
                       <div className="flex justify-between items-start gap-4 flex-wrap sm:flex-nowrap">
-                        <div className="space-y-1.5">
+                        <div className="space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-bold text-gray-900">
                               {isAnon ? (
-                                <span className="text-sm font-medium text-gray-500 inline-flex items-center gap-1.5">
-                                  <EyeOff className="h-4 w-4 text-gray-400" />
+                                <span className="text-sm font-semibold text-gray-400 inline-flex items-center gap-1.5 bg-slate-100/60 px-2.5 py-0.5 rounded-full border border-slate-200/20">
+                                  <EyeOff className="h-3.5 w-3.5 text-gray-450" />
                                   Anonymous
                                 </span>
                               ) : (
-                                d.donorName || 'Donor'
+                                <span className="font-bold text-slate-900">
+                                  {d.donorName || 'Donor'}
+                                </span>
                               )}
                             </span>
-                            <span className="text-xs text-gray-400 font-medium">•</span>
-                            <span className="text-xs text-gray-500 font-medium flex items-center gap-1.5">
-                              <Clock className="h-4 w-4 text-gray-400" />
+                            <span className="text-xs text-gray-300 font-medium">•</span>
+                            <span className="text-xs text-gray-400 font-semibold flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 text-gray-300" />
                               {formatDate(d.createdAt)}
                             </span>
                             {d.isMessageHidden && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-850 shadow-xs border border-amber-200/30 animate-pulse">
                                 Hidden by Admin
                               </span>
                             )}
                           </div>
 
-                          <div className="inline-flex items-center gap-2 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100 text-xs font-semibold text-gray-700 mt-1">
+                          <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.015)] text-xs font-bold text-slate-700 mt-1">
                             {d.type === 'MONEY' ? (
                               <>
                                 <Coins className="h-4 w-4 text-emerald-500" />
                                 {isCampaignAdmin ? (
-                                  <span>
-                                    Donated {d.amount != null ? formatVND(d.amount) : '—'}
+                                  <span className="text-slate-800">
+                                    Donated{' '}
+                                    <span className="text-emerald-700 font-extrabold">
+                                      {d.amount != null ? formatVND(d.amount) : '—'}
+                                    </span>
                                   </span>
                                 ) : (
-                                  <span>
+                                  <span className="text-slate-800">
                                     Donated{' '}
                                     <span className="font-bold text-gray-400 tracking-[0.2em] select-none">
                                       *****
@@ -337,7 +362,10 @@ export function CampaignDetailSupporters({
                             ) : (
                               <>
                                 <Gift className="h-4 w-4 text-purple-500" />
-                                <span>Donated</span>
+                                <span className="text-slate-800">
+                                  Donated Goods:{' '}
+                                  <span className="text-purple-700 font-extrabold">{d.detail}</span>
+                                </span>
                                 {d.goodsCategory &&
                                   d.goodsCategory.split(',').map((cat) => {
                                     const cleanCat = cat.trim();
@@ -348,7 +376,7 @@ export function CampaignDetailSupporters({
                                     return (
                                       <span
                                         key={cleanCat}
-                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700"
+                                        className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
                                       >
                                         {formattedCat}
                                       </span>
@@ -364,7 +392,7 @@ export function CampaignDetailSupporters({
                             variant="outline"
                             size="sm"
                             onClick={() => handleToggleMessageHide(d.id, !!d.isMessageHidden)}
-                            className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold border-gray-200 cursor-pointer text-gray-600 hover:text-gray-900 transition-colors bg-white hover:bg-gray-50 rounded-lg"
+                            className="flex items-center gap-1.5 py-1.5 px-3.5 text-xs font-bold border-gray-200 cursor-pointer text-gray-650 hover:text-gray-900 transition-colors bg-white hover:bg-slate-50/70 rounded-xl shadow-xs"
                           >
                             {d.isMessageHidden ? (
                               <>
@@ -381,13 +409,13 @@ export function CampaignDetailSupporters({
                         )}
                       </div>
 
-                      <div className="mt-4 text-sm leading-relaxed text-gray-700 font-medium italic pl-4 border-l-2 border-primary/40">
+                      <div className="mt-4.5 text-sm leading-relaxed text-slate-700 pl-4 border-l-2 border-primary/40 font-medium bg-white/40 p-3 rounded-r-2xl border border-l-0 border-slate-100/30 shadow-xs">
                         {d.isMessageHidden && isCampaignAdmin ? (
-                          <span className="text-gray-400 line-through">
+                          <span className="text-gray-300 line-through italic">
                             "{d.message || 'No dedication message'}"
                           </span>
                         ) : (
-                          <span>"{d.message}"</span>
+                          <span className="text-slate-700">"{d.message}"</span>
                         )}
                       </div>
                     </div>
@@ -396,17 +424,17 @@ export function CampaignDetailSupporters({
               </div>
 
               {wallTotalPages > 1 && (
-                <div className="flex justify-between items-center pt-4 border-t border-gray-100 mt-6">
+                <div className="flex justify-between items-center pt-5 border-t border-gray-150/40 mt-6">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setWallPage((p) => Math.max(p - 1, 0))}
                     disabled={wallPage === 0}
-                    className="cursor-pointer text-xs rounded-full"
+                    className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
                   >
                     Previous
                   </Button>
-                  <span className="text-xs text-gray-500 font-medium">
+                  <span className="text-xs text-gray-450 font-semibold">
                     Page {wallPage + 1} of {wallTotalPages}
                   </span>
                   <Button
@@ -414,7 +442,7 @@ export function CampaignDetailSupporters({
                     size="sm"
                     onClick={() => setWallPage((p) => Math.min(p + 1, wallTotalPages - 1))}
                     disabled={wallPage === wallTotalPages - 1}
-                    className="cursor-pointer text-xs rounded-full"
+                    className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
                   >
                     Next
                   </Button>
@@ -424,6 +452,6 @@ export function CampaignDetailSupporters({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }

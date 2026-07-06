@@ -374,7 +374,7 @@ function MeetingCard({
   onView: (meetingId: number) => void;
 }) {
   return (
-    <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition-colors hover:border-gray-200 hover:bg-gray-50">
+    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs transition-all duration-300 hover:border-gray-200/80 hover:bg-slate-50/50 hover:shadow-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -1022,14 +1022,14 @@ export function CampaignMeetings({
   };
 
   return (
-    <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <div className="space-y-6">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+        <div className="flex items-center gap-2 text-lg font-bold text-gray-900 font-display">
           <CalendarClock className="h-5 w-5 text-primary" />
-          Meetings
-        </h2>
+          Campaign Meetings
+        </div>
         {canManageMeetings && (
-          <Button onClick={handleOpenCreateMeeting} size="sm">
+          <Button onClick={handleOpenCreateMeeting} size="sm" className="rounded-xl shadow-xs">
             <Plus className="h-4 w-4" />
             Create Meeting
           </Button>
@@ -1058,13 +1058,13 @@ export function CampaignMeetings({
       </div>
 
       {meetingsQuery.isLoading ? (
-        <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-4 py-8 text-sm text-gray-500">
+        <div className="flex items-center gap-2 rounded-2xl bg-slate-50/50 px-4 py-4 text-xs text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading meetings...
         </div>
       ) : meetings.length === 0 ? (
-        <div className="rounded-lg bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-          No meetings found.
+        <div className="rounded-2xl bg-slate-50/50 px-4 py-4 text-center text-xs font-semibold text-gray-400 border border-slate-100/30">
+          No meetings scheduled yet.
         </div>
       ) : (
         <div className="space-y-3">
@@ -1374,6 +1374,6 @@ export function CampaignMeetings({
           </div>
         </form>
       </Dialog>
-    </section>
+    </div>
   );
 }
