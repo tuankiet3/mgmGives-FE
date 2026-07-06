@@ -120,7 +120,7 @@ export default function CampaignDonationPage() {
   const [isSubmittingGoods, setIsSubmittingGoods] = useState(false);
 
   const [message, setMessage] = useState('');
-  const [goodsCategory, setGoodsCategory] = useState('FOOD');
+  const [goodsCategories, setGoodsCategories] = useState<string[]>(['FOOD']);
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
 
   const refreshAfterConfirmedDonation = useCallback(() => {
@@ -326,6 +326,20 @@ export default function CampaignDonationPage() {
     toast.success(`Copied ${label} to clipboard!`);
   };
 
+  const handleCategoryToggle = (value: string) => {
+    setGoodsCategories((prev) => {
+      if (prev.includes(value)) {
+        if (prev.length === 1) {
+          toast.error('Please select at least one category');
+          return prev;
+        }
+        return prev.filter((c) => c !== value);
+      } else {
+        return [...prev, value];
+      }
+    });
+  };
+
   const handleSubmitGoods = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -349,7 +363,7 @@ export default function CampaignDonationPage() {
         transactionId: deliveryMethod === 'COURIER' ? transactionId : '',
         anonymous: goodsAnonymous,
         message: message.trim() || undefined,
-        goodsCategory,
+        goodsCategory: goodsCategories.join(','),
         deliveryMethod,
       };
 
@@ -769,13 +783,13 @@ export default function CampaignDonationPage() {
                   { value: 'OTHER', label: 'Other Items', icon: Package2 },
                 ].map((cat) => {
                   const Icon = cat.icon;
-                  const isSelected = goodsCategory === cat.value;
+                  const isSelected = goodsCategories.includes(cat.value);
 
                   return (
                     <button
                       key={cat.value}
                       type="button"
-                      onClick={() => setGoodsCategory(cat.value)}
+                      onClick={() => handleCategoryToggle(cat.value)}
                       className={`flex flex-col items-center justify-center p-4 rounded-xl border text-center transition-all cursor-pointer group select-none relative ${
                         isSelected
                           ? 'border-blue-600 bg-blue-50/40 ring-2 ring-blue-600/10 shadow-sm scale-[1.02]'

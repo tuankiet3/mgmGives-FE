@@ -186,26 +186,38 @@ export function CampaignDetailSupporters({
                         <TableCell>
                           <div className="space-y-2">
                             {d.type === 'MONEY' ? (
-                              <span className="text-sm font-bold text-gray-900">
-                                {d.amount != null ? formatVND(d.amount) : '—'}
-                              </span>
-                            ) : (
-                              <div className="space-y-1.5">
-                                <span className="text-sm font-semibold text-gray-900">
-                                  {d.detail}
+                              isCampaignAdmin ? (
+                                <span className="text-sm font-bold text-gray-900">
+                                  {d.amount != null ? formatVND(d.amount) : '—'}
                                 </span>
-                                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                  {d.goodsCategory && (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700">
-                                      {d.goodsCategory}
-                                    </span>
-                                  )}
-                                  {d.deliveryMethod && (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-                                      {d.deliveryMethod === 'COURIER' ? 'Shipped' : 'In-person'}
-                                    </span>
-                                  )}
-                                </div>
+                              ) : (
+                                <span className="text-sm font-bold text-gray-400 tracking-[0.2em] select-none">
+                                  *****
+                                </span>
+                              )
+                            ) : (
+                              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                {d.goodsCategory &&
+                                  d.goodsCategory.split(',').map((cat) => {
+                                    const cleanCat = cat.trim();
+                                    if (!cleanCat) return null;
+                                    const formattedCat =
+                                      cleanCat.charAt(0).toUpperCase() +
+                                      cleanCat.slice(1).toLowerCase();
+                                    return (
+                                      <span
+                                        key={cleanCat}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700"
+                                      >
+                                        {formattedCat}
+                                      </span>
+                                    );
+                                  })}
+                                {d.deliveryMethod && (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
+                                    {d.deliveryMethod === 'COURIER' ? 'Shipped' : 'In-person'}
+                                  </span>
+                                )}
                               </div>
                             )}
                             {d.message && (
@@ -309,17 +321,39 @@ export function CampaignDetailSupporters({
                             {d.type === 'MONEY' ? (
                               <>
                                 <Coins className="h-4 w-4 text-emerald-500" />
-                                <span>Donated {d.amount != null ? formatVND(d.amount) : '—'}</span>
+                                {isCampaignAdmin ? (
+                                  <span>
+                                    Donated {d.amount != null ? formatVND(d.amount) : '—'}
+                                  </span>
+                                ) : (
+                                  <span>
+                                    Donated{' '}
+                                    <span className="font-bold text-gray-400 tracking-[0.2em] select-none">
+                                      *****
+                                    </span>
+                                  </span>
+                                )}
                               </>
                             ) : (
                               <>
                                 <Gift className="h-4 w-4 text-purple-500" />
-                                <span>Donated: {d.detail}</span>
-                                {d.goodsCategory && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">
-                                    {d.goodsCategory}
-                                  </span>
-                                )}
+                                <span>Donated</span>
+                                {d.goodsCategory &&
+                                  d.goodsCategory.split(',').map((cat) => {
+                                    const cleanCat = cat.trim();
+                                    if (!cleanCat) return null;
+                                    const formattedCat =
+                                      cleanCat.charAt(0).toUpperCase() +
+                                      cleanCat.slice(1).toLowerCase();
+                                    return (
+                                      <span
+                                        key={cleanCat}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700"
+                                      >
+                                        {formattedCat}
+                                      </span>
+                                    );
+                                  })}
                               </>
                             )}
                           </div>
