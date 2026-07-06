@@ -10,6 +10,7 @@ export * from './CampaignFilters';
 export * from './CampaignFinalReportBody';
 export * from './CampaignFinalReportHeader';
 export * from './CampaignFinalReportStats';
+export * from './CampaignFormWizard';
 export * from './CampaignMeetings';
 export * from './CampaignSearch';
 export * from './FinalPostEditorDialog';

@@ -8,7 +8,12 @@ export interface CheckboxProps extends InputHTMLAttributes<HTMLInputElement> {
 const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, label, ...props }, ref) => {
     return (
-      <label className="flex items-start gap-2 cursor-pointer">
+      <label
+        className={cn(
+          'flex items-start gap-2',
+          props.disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer',
+        )}
+      >
         <div className="relative flex items-center pt-0.5">
           <input
             type="checkbox"

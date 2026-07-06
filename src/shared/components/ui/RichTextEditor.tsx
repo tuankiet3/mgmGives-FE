@@ -6,7 +6,6 @@ import StarterKit from '@tiptap/starter-kit';
 import DOMPurify from 'dompurify';
 import {
   Bold,
-  Heading1,
   Heading2,
   Heading3,
   Italic,
@@ -19,23 +18,29 @@ import {
 import * as React from 'react';
 
 import { Button } from '@/shared/components/ui/Button';
+import { cn } from '@/shared/utils/cn';
 
 export interface RichTextEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  disabled?: boolean;
+  error?: boolean;
 }
 
 export function RichTextEditor({
   value,
   onChange,
   placeholder = 'Write campaign description...',
+  disabled = false,
+  error = false,
 }: RichTextEditorProps) {
   const editor = useEditor({
+    editable: !disabled,
     extensions: [
       StarterKit.configure({
         heading: {
-          levels: [1, 2, 3, 4, 5, 6],
+          levels: [2, 3, 4, 5, 6],
         },
         blockquote: false,
         codeBlock: false,
@@ -55,48 +60,39 @@ export function RichTextEditor({
         },
       }),
     ],
-    content: value,
+    content: DOMPurify.sanitize(value),
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
-      const sanitized = DOMPurify.sanitize(html, {
-        ALLOWED_TAGS: [
-          'h1',
-          'h2',
-          'h3',
-          'h4',
-          'h5',
-          'h6',
-          'p',
-          'ul',
-          'ol',
-          'li',
-          'strong',
-          'em',
-          'br',
-          'b',
-          'i',
-          'u',
-          'a',
-        ],
-        ALLOWED_ATTR: ['href', 'target', 'rel'],
-      });
-      onChange(sanitized);
+      // If Tiptap editor is empty, it returns '<p></p>' or '<p><br></p>'.
+      // We want to pass empty string to trigger validation correctly.
+      const isEmpty =
+        html === '<p></p>' || html === '<p><br></p>' || editor.getText().trim() === '';
+      onChange(isEmpty ? '' : html);
     },
   });
 
+  // Keep editor content synchronized with form state if it updates externally
   React.useEffect(() => {
-    if (editor && value !== editor.getHTML()) {
-      editor.commands.setContent(value);
+    if (!editor) return;
+    if (editor.isFocused) return;
+    const currentHtml = editor.getHTML();
+    const sanitizedValue = DOMPurify.sanitize(value);
+    if (sanitizedValue !== currentHtml && !(value === '' && currentHtml === '<p></p>')) {
+      editor.commands.setContent(sanitizedValue);
     }
   }, [value, editor]);
 
-  if (!editor) {
-    return null;
-  }
+  // Keep editability synchronized with disabled prop
+  React.useEffect(() => {
+    if (editor) {
+      editor.setEditable(!disabled);
+    }
+  }, [disabled, editor]);
 
-  const setLink = () => {
+  const setLink = React.useCallback(() => {
+    if (!editor) return;
     const previousUrl = editor.getAttributes('link').href;
-    const url = window.prompt('Enter Link URL:', previousUrl);
+    const url = window.prompt('URL', previousUrl);
 
     if (url === null) {
       return;
@@ -108,10 +104,21 @@ export function RichTextEditor({
     }
 
     editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
-  };
+  }, [editor]);
+
+  if (!editor) {
+    return null;
+  }
 
   return (
-    <div className="flex flex-col rounded-md border border-input bg-background focus-within:ring-1 focus-within:ring-ring">
+    <div
+      className={cn(
+        'flex flex-col rounded-md border bg-background focus-within:ring-1 focus-within:ring-ring transition-all duration-200',
+        error
+          ? 'border-red-500 ring-1 ring-red-500/20 focus-within:ring-red-500'
+          : 'border-input focus-within:ring-primary/20',
+      )}
+    >
       <style>{`
         .tiptap p.is-editor-empty:first-child::before {
           color: #9ca3af;
@@ -122,12 +129,6 @@ export function RichTextEditor({
         }
         .tiptap:focus {
           outline: none;
-        }
-        .tiptap h1 {
-          font-size: 1.8em;
-          font-weight: bold;
-          margin-top: 0.8em;
-          margin-bottom: 0.4em;
         }
         .tiptap h2 {
           font-size: 1.5em;
@@ -141,18 +142,9 @@ export function RichTextEditor({
           margin-top: 0.8em;
           margin-bottom: 0.4em;
         }
-        .tiptap h4 {
-          font-size: 1.15em;
-          font-weight: bold;
-          margin-top: 0.8em;
-          margin-bottom: 0.4em;
-        }
-        .tiptap h5,
-        .tiptap h6 {
-          font-size: 1em;
-          font-weight: bold;
-          margin-top: 0.8em;
-          margin-bottom: 0.4em;
+        .tiptap p {
+          margin-top: 0.5em;
+          margin-bottom: 0.5em;
         }
         .tiptap ul {
           list-style-type: disc;
@@ -179,7 +171,12 @@ export function RichTextEditor({
       `}</style>
 
       {/* Toolbar — onMouseDown preventDefault keeps editor focus so commands always apply */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/50 p-1.5 rounded-t-md">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-1 border-b border-input bg-muted/50 p-1.5 rounded-t-md transition-all duration-200',
+          disabled && 'opacity-50 pointer-events-none',
+        )}
+      >
         <Button
           type="button"
           variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
@@ -212,17 +209,6 @@ export function RichTextEditor({
           title="Underline"
         >
           <UnderlineIcon className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant={editor.isActive('heading', { level: 1 }) ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 px-2"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-          title="Heading 1"
-        >
-          <Heading1 className="h-4 w-4" />
         </Button>
         <Button
           type="button"

@@ -4,6 +4,7 @@ import {
   type UseQueryOptions,
   useMutation,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query';
 import { campaignApi, type GetCampaignsParams, type PageResponse } from '../api/campaignApi';
 import type { CampaignRequest, CampaignResponse } from '../types';
@@ -38,24 +39,44 @@ export const useCampaignQuery = (
 export const useCreateCampaignMutation = (
   options?: UseMutationOptions<CampaignResponse, Error, CampaignRequest>,
 ) => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ...restOptions } = options || {};
   return useMutation<CampaignResponse, Error, CampaignRequest>({
     mutationFn: (data: CampaignRequest) => campaignApi.createCampaign(data),
-    ...options,
+    ...restOptions,
+    onSuccess: (data, variables, context, mutationContext) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      onSuccess?.(data, variables, context, mutationContext);
+    },
   });
 };
 
 export const useUpdateCampaignMutation = (
   options?: UseMutationOptions<CampaignResponse, Error, { id: number; data: CampaignRequest }>,
 ) => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ...restOptions } = options || {};
   return useMutation<CampaignResponse, Error, { id: number; data: CampaignRequest }>({
     mutationFn: ({ id, data }) => campaignApi.updateCampaign(id, data),
-    ...options,
+    ...restOptions,
+    onSuccess: (data, variables, context, mutationContext) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign', variables.id] });
+      onSuccess?.(data, variables, context, mutationContext);
+    },
   });
 };
 
 export const useDeleteCampaignMutation = (options?: UseMutationOptions<void, Error, number>) => {
+  const queryClient = useQueryClient();
+  const { onSuccess, ...restOptions } = options || {};
   return useMutation<void, Error, number>({
     mutationFn: (id: number) => campaignApi.deleteCampaign(id),
-    ...options,
+    ...restOptions,
+    onSuccess: (data, variables, context, mutationContext) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign', variables] });
+      onSuccess?.(data, variables, context, mutationContext);
+    },
   });
 };

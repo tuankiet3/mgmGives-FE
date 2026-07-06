@@ -9,18 +9,23 @@ import { campaignApi } from '../api/campaignApi';
 import type { CampaignMedia, CampaignRequest, CampaignResponse } from '../types';
 import { useCreateCampaignMutation, useUpdateCampaignMutation } from './useCampaigns';
 
+export const isEmptyHtml = (html?: string | null) => {
+  if (!html) return true;
+  const text = html.replace(/<[^>]*>/g, '').trim();
+  return text.length === 0;
+};
+
 export const campaignSchema = z
   .object({
     title: z.string().min(1, 'Title is required').max(255, 'Title is too long'),
     description: z.string().optional().nullable(),
-    categories: z.array(z.number()),
+    categories: z.array(z.number()).min(1, 'At least one category is required'),
     acceptsMoney: z.boolean(),
     acceptsGoods: z.boolean(),
     target: z.string().or(z.number()).optional().nullable(),
     startDate: z
       .string()
-      .optional()
-      .nullable()
+      .min(1, 'Start date is required')
       .refine(
         (val) => {
           if (!val) return true;
@@ -33,7 +38,7 @@ export const campaignSchema = z
         },
         { message: 'Start date cannot be in the past' },
       ),
-    endDate: z.string().optional().nullable(),
+    endDate: z.string().min(1, 'End date is required'),
     priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
   })
   .refine(
@@ -63,6 +68,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
   const [submittingType, setSubmittingType] = useState<'DRAFT' | 'PENDING' | null>(null);
   const [uploadedMedia, setUploadedMedia] = useState<CampaignMedia[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [hasAttemptedNext, setHasAttemptedNext] = useState(false);
   const lastOpenedRef = useRef<boolean>(false);
   const lastCampaignIdRef = useRef<number | null | undefined>(undefined);
 
@@ -80,9 +86,11 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     setError,
     clearErrors,
     control,
-    formState: { errors, isSubmitting, isDirty },
+    trigger,
+    formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<CampaignFormValues>({
     resolver: zodResolver(campaignSchema),
+    mode: 'onBlur',
     defaultValues: {
       title: '',
       description: '',
@@ -124,7 +132,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           target: campaign.target || '',
           startDate: campaign.startDate ? campaign.startDate.slice(0, 10) : '',
           endDate: campaign.endDate ? campaign.endDate.slice(0, 10) : '',
-          priority: campaign.priority,
+          priority: campaign.priority ?? 'NORMAL',
         });
       } else {
         setActiveId(null);
@@ -141,6 +149,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         });
       }
       setSubmittingType(null);
+      setHasAttemptedNext(false);
     }
   }, [isOpen, campaign, reset]);
 
@@ -181,8 +190,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     }
   }, [activeId]);
 
-  // Click-outside handler removed because it is managed inside the Combobox component now
-
   const handleToggleCategory = (id: number) => {
     if (selectedCategoryIds.includes(id)) {
       setValue(
@@ -196,7 +203,19 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     clearErrors('categories');
   };
 
-  const handleMediaUpload = async (file: File, mediaType: 'image' | 'video') => {
+  const handleMediaUpload = async (file: File, mediaType: 'image' | 'video' | 'gallery-image') => {
+    const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+    const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
+
+    if (mediaType !== 'video' && file.size > MAX_IMAGE_SIZE) {
+      toast.error('Image size must be less than 5MB');
+      return;
+    }
+    if (mediaType === 'video' && file.size > MAX_VIDEO_SIZE) {
+      toast.error('Video size must be less than 50MB');
+      return;
+    }
+
     setIsUploading(true);
     try {
       let currentCampaignId = activeId;
@@ -212,7 +231,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         target: currentValues.target ? Number(currentValues.target) : null,
         startDate: currentValues.startDate ? `${currentValues.startDate}T00:00:00` : null,
         endDate: currentValues.endDate ? `${currentValues.endDate}T23:59:59` : null,
-        priority: currentValues.priority || 'NORMAL',
+        priority: currentValues.priority ?? 'NORMAL',
         status: 'DRAFT',
       };
 
@@ -227,7 +246,9 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       const isCover = mediaType === 'image';
       const newMedia = await campaignApi.uploadCampaignMedia(currentCampaignId, file, isCover);
       setUploadedMedia((prev) => [...prev, newMedia]);
-      toast.success(`${mediaType === 'image' ? 'Cover image' : 'Video'} uploaded successfully!`);
+      toast.success(
+        `${isCover ? 'Cover image' : mediaType === 'video' ? 'Video' : 'Gallery image'} uploaded successfully!`,
+      );
       onSuccess?.();
     } catch (err: unknown) {
       const error = err as { message?: string };
@@ -249,9 +270,50 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     }
   };
 
-  const handleAction = async (isSubmit: boolean) => {
+  const handleAutoSaveDraft = async () => {
+    const values = getValues();
+    const rawTarget =
+      typeof values.target === 'string' ? values.target.replace(/\D/g, '') : values.target;
+    const parsedTarget =
+      rawTarget !== null && rawTarget !== undefined && rawTarget !== ''
+        ? Number.parseInt(rawTarget.toString(), 10)
+        : null;
+
+    const payload: CampaignRequest = {
+      title: values.title?.trim() || `Draft Campaign - ${new Date().toISOString().slice(0, 10)}`,
+      description: values.description || null,
+      categories: values.categories || [],
+      acceptsMoney: values.acceptsMoney,
+      acceptsGoods: values.acceptsGoods,
+      target: values.acceptsMoney ? parsedTarget : null,
+      startDate: values.startDate ? `${values.startDate}T00:00:00` : null,
+      endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
+      priority: values.priority ?? 'NORMAL',
+      status: 'DRAFT',
+    };
+
+    try {
+      if (activeId) {
+        await updateCampaignMutation.mutateAsync({
+          id: activeId,
+          data: payload,
+        });
+        toast.success('Draft auto-saved on server');
+      } else {
+        const created = await createCampaignMutation.mutateAsync(payload);
+        setActiveId(created.id);
+        lastCampaignIdRef.current = created.id;
+        toast.success('Draft saved on server');
+      }
+      onSuccess?.();
+    } catch (err: unknown) {
+      console.error('Failed to auto-save draft:', err);
+    }
+  };
+
+  const handleAction = async (isSubmit: boolean, shouldClose = false) => {
     setSubmittingType(isSubmit ? 'PENDING' : 'DRAFT');
-    handleSubmit(
+    return handleSubmit(
       async (values) => {
         // Parse Goal Amount from string (stripping formatting commas)
         const rawTarget =
@@ -269,8 +331,16 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
             toast.error('At least one cover image is required for submission');
             hasErrors = true;
           }
-          if (!values.description?.trim()) {
+          if (isEmptyHtml(values.description)) {
             setError('description', { message: 'Description is required for submission' });
+            hasErrors = true;
+          }
+          if (!values.startDate) {
+            setError('startDate', { message: 'Start date is required for submission' });
+            hasErrors = true;
+          }
+          if (!values.endDate) {
+            setError('endDate', { message: 'End date is required for submission' });
             hasErrors = true;
           }
           if (!values.categories || values.categories.length === 0) {
@@ -305,7 +375,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: values.startDate ? `${values.startDate}T00:00:00` : null,
           endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
           status: isSubmit ? 'PENDING' : 'DRAFT',
-          priority: values.priority,
+          priority: values.priority ?? 'NORMAL',
         };
 
         // 3. Execute Create/Update Mutation
@@ -316,8 +386,12 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
               id: activeId,
               data: payload,
             });
-            if (isSubmit) {
-              toast.success('Campaign idea submitted successfully!');
+            if (isSubmit || shouldClose) {
+              toast.success(
+                isSubmit
+                  ? 'Campaign idea submitted successfully!'
+                  : 'Draft campaign saved successfully!',
+              );
               onSuccess?.();
               onClose();
             } else {
@@ -331,15 +405,19 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
                 target: updated.target || '',
                 startDate: updated.startDate ? updated.startDate.slice(0, 10) : '',
                 endDate: updated.endDate ? updated.endDate.slice(0, 10) : '',
-                priority: updated.priority,
+                priority: updated.priority ?? 'NORMAL',
               });
               onSuccess?.();
             }
           } else {
             // Create Mode (POST)
             const created = await createCampaignMutation.mutateAsync(payload);
-            if (isSubmit) {
-              toast.success('Campaign idea submitted successfully!');
+            if (isSubmit || shouldClose) {
+              toast.success(
+                isSubmit
+                  ? 'Campaign idea submitted successfully!'
+                  : 'Draft campaign saved successfully!',
+              );
               onSuccess?.();
               onClose();
             } else {
@@ -370,17 +448,25 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     errors,
     isSubmitting,
     isDirty,
+    dirtyFields,
     submittingType,
     selectedCategoryIds,
     handleToggleCategory,
     handleAction,
     watch,
+    getValues,
     setValue,
+    setError,
+    trigger,
+    reset,
     activeId,
     uploadedMedia,
     isUploading,
     handleMediaUpload,
     handleMediaDelete,
+    handleAutoSaveDraft,
     allCategories,
+    hasAttemptedNext,
+    setHasAttemptedNext,
   };
 }

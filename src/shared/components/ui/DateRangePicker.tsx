@@ -1,4 +1,5 @@
 import { CalendarIcon } from 'lucide-react';
+import { useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { Button } from '@/shared/components/ui/Button';
 import { Calendar } from '@/shared/components/ui/Calendar';
@@ -9,9 +10,28 @@ export interface DateRangePickerProps {
   value?: { from?: Date; to?: Date };
   onChange?: (range: { from?: Date; to?: Date } | undefined) => void;
   className?: string;
+  disabled?: boolean;
+  error?: boolean;
+  onBlur?: () => void;
 }
 
-export function DateRangePicker({ value, onChange, className }: DateRangePickerProps) {
+export function DateRangePicker({
+  value,
+  onChange,
+  className,
+  disabled = false,
+  error = false,
+  onBlur,
+}: DateRangePickerProps) {
+  const [open, setOpen] = useState(false);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen && onBlur) {
+      onBlur();
+    }
+  };
+
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
@@ -26,13 +46,20 @@ export function DateRangePicker({ value, onChange, className }: DateRangePickerP
 
   return (
     <div className={cn('grid gap-2', className)}>
-      <Popover>
+      <Popover
+        open={disabled ? false : open}
+        onOpenChange={disabled ? undefined : handleOpenChange}
+      >
         <PopoverTrigger asChild>
           <Button
             id="date"
             variant="outline"
+            disabled={disabled}
             className={cn(
-              'w-full justify-start text-left font-normal h-10',
+              'w-full justify-start text-left font-normal h-10 disabled:opacity-70 disabled:cursor-not-allowed transition-all duration-200 border',
+              error
+                ? 'border-red-500 ring-1 ring-red-500/20 focus-visible:ring-red-500 focus-visible:border-red-500'
+                : 'border-input focus-visible:ring-primary/20',
               !value?.from && 'text-muted-foreground',
             )}
           >

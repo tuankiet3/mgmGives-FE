@@ -17,6 +17,9 @@ export interface ComboboxProps {
   onToggle: (id: number) => void;
   onSuggest?: (name: string) => void;
   placeholder?: string;
+  disabled?: boolean;
+  error?: boolean;
+  onBlur?: () => void;
 }
 
 export function Combobox({
@@ -25,9 +28,19 @@ export function Combobox({
   onToggle,
   onSuggest,
   placeholder = 'Select options...',
+  disabled = false,
+  error = false,
+  onBlur,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen && onBlur) {
+      onBlur();
+    }
+  };
 
   const selectedOptions = options.filter((o) => selectedIds.includes(o.id));
 
@@ -43,13 +56,22 @@ export function Combobox({
 
   return (
     <div className="flex flex-col gap-2">
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={disabled ? false : open}
+        onOpenChange={disabled ? undefined : handleOpenChange}
+      >
         <PopoverTrigger asChild>
           <Button
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            className="w-full justify-between h-auto min-h-[40px] px-3 py-2 text-left font-normal border-input hover:bg-background"
+            disabled={disabled}
+            className={cn(
+              'w-full justify-between h-auto min-h-[40px] px-3 py-2 text-left font-normal border hover:bg-background disabled:opacity-70 disabled:cursor-not-allowed transition-all duration-200',
+              error
+                ? 'border-red-500 ring-1 ring-red-500/20 focus-visible:ring-red-500 focus-visible:border-red-500'
+                : 'border-input focus-visible:ring-primary/20',
+            )}
           >
             <div className="flex flex-wrap gap-1.5 items-center max-w-[90%]">
               {selectedOptions.length > 0 ? (
@@ -57,16 +79,22 @@ export function Combobox({
                   <Badge
                     key={opt.id}
                     variant="secondary"
-                    className="flex items-center gap-1 py-0.5 pl-2 pr-1 text-xs"
+                    className={cn(
+                      'flex items-center gap-1 py-0.5 pl-2 pr-1 text-xs',
+                      disabled ? 'cursor-not-allowed pr-2 opacity-80' : 'cursor-pointer',
+                    )}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (disabled) return;
                       onToggle(opt.id);
                     }}
                   >
                     {opt.name}
-                    <span className="rounded-full hover:bg-muted p-0.5">
-                      <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-                    </span>
+                    {!disabled && (
+                      <span className="rounded-full hover:bg-muted p-0.5">
+                        <X className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+                      </span>
+                    )}
                   </Badge>
                 ))
               ) : (
