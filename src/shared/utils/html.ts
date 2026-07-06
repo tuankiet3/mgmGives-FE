@@ -1,3 +1,38 @@
+import DOMPurify from 'dompurify';
+
+export const sanitizeAnnouncementContent = (html: string) =>
+  DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: [
+      'h1',
+      'h2',
+      'h3',
+      'p',
+      'br',
+      'strong',
+      'em',
+      'b',
+      'i',
+      'u',
+      'ul',
+      'ol',
+      'li',
+      'a',
+      'img',
+      'video',
+    ],
+    ALLOWED_ATTR: [
+      'href',
+      'target',
+      'rel',
+      'src',
+      'alt',
+      'title',
+      'data-text-align',
+      'controls',
+      'preload',
+    ],
+  });
+
 /**
  * Helper to filter campaign descriptions for card displays.
  * It removes disallowed tags (h1-h6, ul, ol) along with their text content,
@@ -66,3 +101,15 @@ export function filterCardDescription(html: string): string {
     return html;
   }
 }
+
+export const htmlToText = (html: string): string => {
+  if (!html) return '';
+  try {
+    const element = document.createElement('div');
+    element.innerHTML = html;
+    return element.textContent?.trim() ?? '';
+  } catch (e) {
+    console.error('Failed to convert HTML to text', e);
+    return html;
+  }
+};

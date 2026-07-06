@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { adminRoutes } from '@/features/admin/router';
+import { AnnouncementDetailPage } from '@/features/announcement';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
@@ -17,7 +18,6 @@ import PublicRoute from '@/shared/components/PublicRoute';
 import RootNotFoundRedirect from '@/shared/components/RootNotFoundRedirect';
 import { ROUTES } from '@/shared/constants/routes';
 import { AppLayout } from '@/shared/layouts';
-import AnnouncementsPage from '@/shared/layouts/AnnouncementsPage';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
@@ -71,6 +71,10 @@ export const router = createBrowserRouter([
             element: <CampaignFinalReportPage />,
           },
           {
+            path: ROUTES.CAMPAIGN_ANNOUNCEMENT_DETAIL,
+            element: <AnnouncementDetailPage />,
+          },
+          {
             path: ROUTES.MY_CAMPAIGNS,
             element: <MyCampaignsPage />,
           },
@@ -85,10 +89,6 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.FOLLOWED_CAMPAIGNS,
             element: <FollowedCampaignsPage />,
-          },
-          {
-            path: ROUTES.ANNOUNCEMENTS,
-            element: <AnnouncementsPage />,
           },
           {
             path: ROUTES.NOTIFICATIONS,

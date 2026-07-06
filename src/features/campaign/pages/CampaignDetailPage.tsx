@@ -5,6 +5,7 @@ import {
   ExternalLink,
   FileText,
   Image,
+  Megaphone,
   Pencil,
   Users,
 } from 'lucide-react';
@@ -12,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { CampaignAnnouncements } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
@@ -30,6 +32,15 @@ import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useCampaignDetails, useCampaignDonations } from '../hooks';
 import { useCampaignResult } from '../hooks/useFinalPost';
 
+type CampaignDetailTab = 'details' | 'gallery' | 'updates' | 'meetings' | 'supporters';
+
+const isCampaignDetailTab = (value: string | null): value is CampaignDetailTab =>
+  value === 'details' ||
+  value === 'gallery' ||
+  value === 'updates' ||
+  value === 'meetings' ||
+  value === 'supporters';
+
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: response, isLoading, error } = useCampaignDetails(id || '');
@@ -47,13 +58,13 @@ export default function CampaignDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'details' | 'gallery' | 'meetings' | 'supporters'>(
-    'details',
-  );
+  const tabParam = searchParams.get('tab');
+  const activeTab: CampaignDetailTab = isCampaignDetailTab(tabParam) ? tabParam : 'details';
 
   const tabs = [
     { id: 'details', label: 'Details', icon: FileText },
     { id: 'gallery', label: 'Gallery', icon: Image },
+    { id: 'updates', label: 'Announcement', icon: Megaphone },
     { id: 'meetings', label: 'Meetings', icon: CalendarRange },
     { id: 'supporters', label: 'Supporters', icon: Users },
   ] as const;
@@ -117,6 +128,23 @@ export default function CampaignDetailPage() {
   }
 
   const resultPath = ROUTES.CAMPAIGN_RESULT.replace(':id', String(campaign.id));
+
+  const handleTabChange = (tabId: CampaignDetailTab) => {
+    const nextSearchParams = new URLSearchParams(searchParams);
+
+    if (tabId === 'updates') {
+      nextSearchParams.set('tab', tabId);
+    } else {
+      nextSearchParams.delete('tab');
+      nextSearchParams.delete('editAnnouncementId');
+    }
+
+    setSearchParams(nextSearchParams, { replace: true });
+
+    if (tabId === 'supporters') {
+      donationsProps.setMainTab('LEDGER');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50/60 via-zinc-50/30 to-slate-100/40 py-8 px-4 sm:px-6 lg:px-8">
@@ -230,12 +258,7 @@ export default function CampaignDetailPage() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      if (tab.id === 'supporters') {
-                        donationsProps.setMainTab('LEDGER');
-                      }
-                    }}
+                    onClick={() => handleTabChange(tab.id)}
                     className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer shrink-0 ${
                       isActive
                         ? 'bg-primary/10 text-primary shadow-xs'
@@ -256,6 +279,13 @@ export default function CampaignDetailPage() {
             >
               {activeTab === 'details' && <CampaignDetailAbout campaign={campaign} />}
               {activeTab === 'gallery' && <CampaignDetailGallery campaign={campaign} />}
+              {activeTab === 'updates' && (
+                <CampaignAnnouncements
+                  campaignId={campaign.id}
+                  campaignName={campaign.title}
+                  canManage={isCampaignAdmin}
+                />
+              )}
               {activeTab === 'meetings' && (
                 <CampaignMeetings
                   campaignId={campaign.id}

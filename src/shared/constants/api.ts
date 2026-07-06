@@ -34,6 +34,11 @@ export const API_ENDPOINTS = {
     RESULT: (id: number) => `campaigns/${id}/result`,
     RESULT_GENERATE: (id: number) => `campaigns/${id}/result/generate`,
   },
+  ANNOUNCEMENTS: {
+    BASE: (campaignId: number) => `campaigns/${campaignId}/announcements`,
+    DETAIL: (campaignId: number, announcementId: number) =>
+      `campaigns/${campaignId}/announcements/${announcementId}`,
+  },
   NOTIFICATIONS: {
     BASE: 'notifications',
     READ: (id: number) => `notifications/${id}/read`,

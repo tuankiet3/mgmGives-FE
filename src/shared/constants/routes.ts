@@ -15,7 +15,6 @@ export const ROUTES = {
   CREATE_CAMPAIGN: '/my-campaigns/new',
   EDIT_CAMPAIGN: '/my-campaigns/:id/edit',
   FOLLOWED_CAMPAIGNS: '/followed-campaigns',
-  ANNOUNCEMENTS: '/announcements',
   NOTIFICATIONS: '/notifications',
   PROFILE: '/profile',
   SETTINGS: '/settings',
@@ -25,6 +24,7 @@ export const ROUTES = {
   CAMPAIGN_DETAIL: '/campaigns/:id',
   CAMPAIGN_DONATE: '/campaigns/:id/donate',
   CAMPAIGN_RESULT: '/campaigns/:id/result',
+  CAMPAIGN_ANNOUNCEMENT_DETAIL: '/campaigns/:campaignId/announcements/:announcementId',
 
   // Admin routes
   ADMIN: '/admin',
