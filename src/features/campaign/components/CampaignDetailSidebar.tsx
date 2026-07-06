@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bookmark,
   Clock,
+  Flag,
   Heart,
   MessageSquare,
   Pencil,
@@ -20,11 +21,17 @@ import {
   unfollowCampaign,
   unjoinCampaign,
 } from '@/features/campaign/api';
-import { useDeleteCampaignMutation } from '@/features/campaign/hooks/useCampaigns';
+import { campaignQueryKeys } from '@/features/campaign/constants/queryKeys';
+import {
+  useDeleteCampaignMutation,
+  useEndCampaignMutation,
+} from '@/features/campaign/hooks/useCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
-import { Button } from '@/shared/components/ui/Button';
-import { Dialog } from '@/shared/components/ui/Dialog';
+import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
+
+const ACTION_BUTTON_BASE =
+  'flex-1 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-xs';
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
@@ -50,8 +57,27 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       campaign.status === 'REJECTED' ||
       campaign.status === 'PENDING');
 
+  const isEndable = campaign.status === 'IN_PROGRESS' && (campaign.campaignAdmin || isSystemAdmin);
+
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const deleteCampaignMutation = useDeleteCampaignMutation();
+
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const endCampaignMutation = useEndCampaignMutation();
+
+  const handleEndConfirm = () => {
+    endCampaignMutation.mutate(campaign.id, {
+      onSuccess: () => {
+        toast.success('Campaign ended successfully!');
+        setShowEndConfirm(false);
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.all });
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists });
+      },
+      onError: (err) => {
+        toast.error(err.message || 'Failed to end campaign');
+      },
+    });
+  };
 
   const handleDeleteConfirm = () => {
     deleteCampaignMutation.mutate(campaign.id, {
@@ -92,7 +118,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       await followCampaign(campaign.id);
       setIsFollowed(true);
       queryClient.setQueryData(
-        ['campaign', String(campaign.id)],
+        campaignQueryKeys.detail(String(campaign.id)),
         (oldData: ApiResponse<CampaignResponse> | undefined) => {
           if (!oldData?.result) return oldData;
           return { ...oldData, result: { ...oldData.result, isFollowed: true } };
@@ -112,7 +138,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       await unfollowCampaign(campaign.id);
       setIsFollowed(false);
       queryClient.setQueryData(
-        ['campaign', String(campaign.id)],
+        campaignQueryKeys.detail(String(campaign.id)),
         (oldData: ApiResponse<CampaignResponse> | undefined) => {
           if (!oldData?.result) return oldData;
           return { ...oldData, result: { ...oldData.result, isFollowed: false } };
@@ -141,7 +167,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       setIsJoined(true);
       setIsFollowed(true);
       queryClient.setQueryData(
-        ['campaign', String(campaign.id)],
+        campaignQueryKeys.detail(String(campaign.id)),
         (oldData: ApiResponse<CampaignResponse> | undefined) => {
           if (!oldData?.result) return oldData;
           return {
@@ -169,7 +195,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       await unjoinCampaign(campaign.id);
       setIsJoined(false);
       queryClient.setQueryData(
-        ['campaign', String(campaign.id)],
+        campaignQueryKeys.detail(String(campaign.id)),
         (oldData: ApiResponse<CampaignResponse> | undefined) => {
           if (!oldData?.result) return oldData;
           return {
@@ -194,7 +220,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   return (
     <div className="space-y-6 sticky top-24">
       {/* Campaign Controls Card (including Rejection info if rejected) */}
-      {(isEditable || isDeletable || campaign.status === 'REJECTED') && (
+      {(isEditable || isDeletable || isEndable || campaign.status === 'REJECTED') && (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
           {campaign.status === 'REJECTED' && (
             <div className="flex items-start gap-3 bg-red-50/70 border border-red-100/50 rounded-xl p-3 text-red-700">
@@ -213,13 +239,24 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             </div>
           )}
 
-          {(isEditable || isDeletable) && (
+          {(isEditable || isDeletable || isEndable) && (
             <div className="flex gap-2">
+              {isEndable && (
+                <button
+                  type="button"
+                  onClick={() => setShowEndConfirm(true)}
+                  disabled={endCampaignMutation.isPending}
+                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-orange-50 text-orange-600 border border-orange-200 hover:border-orange-300`}
+                >
+                  <Flag className="w-3.5 h-3.5" />{' '}
+                  {endCampaignMutation.isPending ? 'Ending...' : 'End Campaign'}
+                </button>
+              )}
               {isEditable && (
                 <button
                   type="button"
                   onClick={() => navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)))}
-                  className="flex-1 bg-primary hover:bg-primary/90 text-white font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer text-xs"
+                  className={`${ACTION_BUTTON_BASE} bg-primary hover:bg-primary/90 text-white`}
                 >
                   <Pencil className="w-3.5 h-3.5" /> Edit / Submit
                 </button>
@@ -229,7 +266,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
                   type="button"
                   onClick={() => setShowDeleteConfirm(true)}
                   disabled={deleteCampaignMutation.isPending}
-                  className="flex-1 bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-xs"
+                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />{' '}
                   {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
@@ -336,78 +373,57 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         </p>
       </div>
 
-      <Dialog
+      <ConfirmDialog
         isOpen={showUnfollowConfirm}
         onClose={() => setShowUnfollowConfirm(false)}
+        onConfirm={handleConfirmUnfollow}
         title="Unfollow Campaign"
+        confirmLabel="Unfollow"
+        isPending={isToggling}
       >
-        <div className="mt-2 text-sm text-gray-500">
-          Are you sure you want to unfollow this campaign? You will no longer receive updates about
-          it.
-        </div>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button
-            variant="outline"
-            onClick={() => setShowUnfollowConfirm(false)}
-            disabled={isToggling}
-          >
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={handleConfirmUnfollow} disabled={isToggling}>
-            Unfollow
-          </Button>
-        </div>
-      </Dialog>
+        Are you sure you want to unfollow this campaign? You will no longer receive updates about
+        it.
+      </ConfirmDialog>
 
-      <Dialog
+      <ConfirmDialog
         isOpen={showUnjoinConfirm}
         onClose={() => setShowUnjoinConfirm(false)}
+        onConfirm={handleConfirmUnjoin}
         title="Unjoin Volunteer"
+        confirmLabel="Unjoin"
+        isPending={isTogglingJoin}
       >
-        <div className="mt-2 text-sm text-gray-500">
-          Are you sure you want to unjoin as a volunteer for this campaign?
-        </div>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button
-            variant="outline"
-            onClick={() => setShowUnjoinConfirm(false)}
-            disabled={isTogglingJoin}
-          >
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={handleConfirmUnjoin} disabled={isTogglingJoin}>
-            Unjoin
-          </Button>
-        </div>
-      </Dialog>
+        Are you sure you want to unjoin as a volunteer for this campaign?
+      </ConfirmDialog>
 
-      <Dialog
+      <ConfirmDialog
+        isOpen={showEndConfirm}
+        onClose={() => setShowEndConfirm(false)}
+        onConfirm={handleEndConfirm}
+        title="End Campaign"
+        confirmLabel="End Campaign"
+        pendingLabel="Ending..."
+        isPending={endCampaignMutation.isPending}
+      >
+        Are you sure you want to end the campaign{' '}
+        <span className="font-semibold text-gray-900">"{campaign.title}"</span> now? It will be
+        marked as completed, donations and volunteer sign-ups will stop, and this action cannot be
+        undone.
+      </ConfirmDialog>
+
+      <ConfirmDialog
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={handleDeleteConfirm}
         title="Delete Campaign"
+        confirmLabel="Delete"
+        pendingLabel="Deleting..."
+        isPending={deleteCampaignMutation.isPending}
       >
-        <div className="mt-2 text-sm text-gray-500">
-          Are you sure you want to delete the campaign{' '}
-          <span className="font-semibold text-gray-900">"{campaign.title}"</span>? This action
-          cannot be undone.
-        </div>
-        <div className="mt-6 flex justify-end gap-3">
-          <Button
-            variant="outline"
-            onClick={() => setShowDeleteConfirm(false)}
-            disabled={deleteCampaignMutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={handleDeleteConfirm}
-            disabled={deleteCampaignMutation.isPending}
-          >
-            {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
-          </Button>
-        </div>
-      </Dialog>
+        Are you sure you want to delete the campaign{' '}
+        <span className="font-semibold text-gray-900">"{campaign.title}"</span>? This action cannot
+        be undone.
+      </ConfirmDialog>
     </div>
   );
 }

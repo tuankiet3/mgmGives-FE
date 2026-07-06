@@ -60,6 +60,13 @@ export const updateCampaign = async (
   return response.data.result;
 };
 
+export const endCampaign = async (id: number): Promise<CampaignResponse> => {
+  const response = await apiClient.put<ApiResponse<CampaignResponse>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${id}/end`,
+  );
+  return response.data.result;
+};
+
 export const deleteCampaign = async (id: number): Promise<void> => {
   console.log('campaignApi.deleteCampaign called for ID:', id);
   const url = `${API_ENDPOINTS.CAMPAIGN.BASE}/${id}`;
@@ -302,6 +309,7 @@ export const deleteCampaignMeetingAttachment = async (
 export const campaignApi = {
   createCampaign,
   updateCampaign,
+  endCampaign,
   deleteCampaign,
   getCampaigns,
   getCampaignById,

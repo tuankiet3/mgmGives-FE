@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { campaignApi, type GetCampaignsParams, type PageResponse } from '../api/campaignApi';
+import { campaignQueryKeys } from '../constants/queryKeys';
 import type { CampaignRequest, CampaignResponse } from '../types';
 
 export const useCampaignsQuery = (
@@ -14,7 +15,7 @@ export const useCampaignsQuery = (
   options?: Omit<UseQueryOptions<PageResponse<CampaignResponse>, Error>, 'queryKey' | 'queryFn'>,
 ) => {
   return useQuery<PageResponse<CampaignResponse>, Error>({
-    queryKey: ['campaigns', params],
+    queryKey: campaignQueryKeys.list(params),
     queryFn: async () => {
       const res = await campaignApi.getCampaigns(params);
       return res.result;
@@ -29,7 +30,7 @@ export const useCampaignQuery = (
   options?: Omit<UseQueryOptions<CampaignResponse, Error>, 'queryKey' | 'queryFn'>,
 ) => {
   return useQuery<CampaignResponse, Error>({
-    queryKey: ['campaign', id],
+    queryKey: campaignQueryKeys.detail(id),
     queryFn: () => campaignApi.getCampaignById(id),
     enabled: !!id,
     ...options,
@@ -78,5 +79,14 @@ export const useDeleteCampaignMutation = (options?: UseMutationOptions<void, Err
       queryClient.invalidateQueries({ queryKey: ['campaign', variables] });
       onSuccess?.(data, variables, context, mutationContext);
     },
+  });
+};
+
+export const useEndCampaignMutation = (
+  options?: UseMutationOptions<CampaignResponse, Error, number>,
+) => {
+  return useMutation<CampaignResponse, Error, number>({
+    mutationFn: (id: number) => campaignApi.endCampaign(id),
+    ...options,
   });
 };
