@@ -1,9 +1,6 @@
-import type {
-  ApiResponse,
-  FollowedCampaignResponse,
-  PageResponse,
-} from '@/features/campaign_follower/types/types';
+import type { FollowedCampaignResponse } from '@/features/campaign_follower/types/types';
 import { apiClient } from '@/lib/apiClient';
+import type { ApiResponse, PageResponse } from '@/shared/types';
 
 export interface GetFollowedCampaignsParams {
   page?: number;

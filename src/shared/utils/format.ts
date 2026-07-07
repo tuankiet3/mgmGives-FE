@@ -19,3 +19,37 @@ export const parseNumberFromCommas = (value: string | null | undefined): number 
   if (!cleanValue) return null;
   return Number.parseInt(cleanValue, 10);
 };
+
+/**
+ * Formats a date string as a short date.
+ * Example: "2026-07-06" -> "06 Jul 2026"
+ */
+export const formatDate = (date: string): string =>
+  new Date(date).toLocaleDateString('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+
+/**
+ * Formats a date string as a short date with time.
+ * Example: "2026-07-06T10:30:00" -> "06 Jul 2026, 10:30 AM"
+ */
+export const formatDateTime = (date: string): string =>
+  new Date(date).toLocaleString('en-US', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+/**
+ * Converts an enum-like value to a readable label.
+ * Example: "IN_PROGRESS" -> "In Progress"
+ */
+export const formatLabel = (value: string): string =>
+  value
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase());

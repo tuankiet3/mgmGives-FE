@@ -9,17 +9,3 @@ export interface FollowedCampaignResponse {
   priority: string;
   followedAt: string;
 }
-
-export interface PageResponse<T> {
-  content: T[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-  last: boolean;
-}
-
-export interface ApiResponse<T> {
-  message?: string;
-  result: T;
-}

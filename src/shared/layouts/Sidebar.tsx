@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Compass, Heart, LayoutDashboard, Plus, Sparkles, Star } from 'lucide-react';
+import { Compass, Heart, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
@@ -12,6 +12,7 @@ const navItems = [
   { label: 'Browse Campaigns', to: ROUTES.CAMPAIGNS, icon: Compass },
   { label: 'My Campaigns', to: ROUTES.MY_CAMPAIGNS, icon: Star },
   { label: 'Followed Campaigns', to: ROUTES.FOLLOWED_CAMPAIGNS, icon: Heart },
+  { label: 'Joined Campaigns', to: ROUTES.JOINED_CAMPAIGNS, icon: Users },
 ];
 
 export default function Sidebar() {

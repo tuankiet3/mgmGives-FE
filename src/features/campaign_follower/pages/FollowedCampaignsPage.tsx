@@ -18,6 +18,9 @@ import {
   useUnfollowCampaign,
 } from '@/features/campaign_follower/hooks/hooks';
 import { ROUTES } from '@/shared/constants/routes';
+import { getPriorityClassName, getStatusClassName } from '@/shared/utils/badge';
+import { formatCurrency } from '@/shared/utils/currency';
+import { formatDate, formatDateTime, formatLabel } from '@/shared/utils/format';
 import { filterCardDescription } from '@/shared/utils/html';
 
 const PAGE_SIZE = 10;
@@ -30,68 +33,6 @@ const skeletonItems = [
   'followed-campaign-skeleton-5',
   'followed-campaign-skeleton-6',
 ];
-
-function formatDate(date: string) {
-  return new Date(date).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function formatDateTime(date: string) {
-  return new Date(date).toLocaleString('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatLabel(value: string) {
-  return value
-    .replaceAll('_', ' ')
-    .toLowerCase()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-function getStatusClassName(status: string) {
-  switch (status) {
-    case 'APPROVED':
-    case 'ACTIVE':
-      return 'bg-green-50 text-green-700 border-green-200';
-    case 'PENDING':
-      return 'bg-yellow-50 text-yellow-700 border-yellow-200';
-    case 'CLOSED':
-      return 'bg-gray-100 text-gray-700 border-gray-200';
-    case 'REJECTED':
-      return 'bg-red-50 text-red-700 border-red-200';
-    default:
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-  }
-}
-
-function getPriorityClassName(priority: string) {
-  switch (priority) {
-    case 'HIGH':
-      return 'bg-red-50 text-red-700 border-red-200';
-    case 'MEDIUM':
-      return 'bg-orange-50 text-orange-700 border-orange-200';
-    case 'LOW':
-      return 'bg-gray-50 text-gray-700 border-gray-200';
-    default:
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-  }
-}
 
 export function FollowedCampaignsPage() {
   const [page, setPage] = useState(0);
