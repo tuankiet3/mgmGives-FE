@@ -77,7 +77,7 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
     <div
       role="button"
       tabIndex={0}
-      className="flex flex-col overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
+      className="flex flex-col h-[480px] overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
       onClick={() => navigate(`/campaigns/${campaign.id}`)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -189,7 +189,7 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
             >
               View details
             </Button>
-            {getDaysLeftText() !== 'Ended' && (
+            {getDaysLeftText() !== 'Ended' && status !== 'APPROVED' && (
               <Button
                 variant="default"
                 className="flex-1"

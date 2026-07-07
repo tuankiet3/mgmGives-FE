@@ -75,9 +75,10 @@ export function useBrowseCampaigns() {
     return rawCampaigns.filter(
       (c) =>
         ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status) &&
-        (!user?.id || c.creatorId !== user.id),
+        (!user?.id || c.creatorId !== user.id) &&
+        (sortBy !== 'ending_soon' || c.status !== 'COMPLETED'),
     );
-  }, [data?.content, user?.id]);
+  }, [data?.content, user?.id, sortBy]);
 
   const totalPages = data?.totalPages || 0;
   const totalElements = data?.totalElements || campaigns.length;

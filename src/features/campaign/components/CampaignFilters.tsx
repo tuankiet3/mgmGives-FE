@@ -1,5 +1,5 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { Activity, ChevronDown, Flag, Tag } from 'lucide-react';
 import type { Category } from '@/features/category';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import {
@@ -18,10 +18,8 @@ interface CampaignFiltersProps {
   onCategoryChange: (categoryIds: number[]) => void;
   status: string;
   onStatusChange: (status: string) => void;
-  priority: string;
-  onPriorityChange: (priority: string) => void;
-  sortBy: SortOption;
-  onSortChange: (sort: SortOption) => void;
+  priority?: string;
+  onPriorityChange?: (priority: string) => void;
 }
 
 export function CampaignFilters({
@@ -32,21 +30,22 @@ export function CampaignFilters({
   onStatusChange,
   priority,
   onPriorityChange,
-  sortBy,
-  onSortChange,
 }: CampaignFiltersProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto">
       <div className="w-full sm:w-[180px] relative z-10">
         <Listbox value={selectedCategoryIds} onChange={onCategoryChange} multiple>
           <ListboxButton className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-            <span className="block truncate text-left">
-              {selectedCategoryIds.length === 0
-                ? 'All categories'
-                : selectedCategoryIds.length === 1
-                  ? categories.find((c) => c.id === selectedCategoryIds[0])?.name || '1 category'
-                  : `${selectedCategoryIds.length} categories`}
-            </span>
+            <div className="flex items-center gap-2 truncate">
+              <Tag className="h-4 w-4 opacity-50 shrink-0" />
+              <span className="block truncate text-left">
+                {selectedCategoryIds.length === 0
+                  ? 'All categories'
+                  : selectedCategoryIds.length === 1
+                    ? categories.find((c) => c.id === selectedCategoryIds[0])?.name || '1 category'
+                    : `${selectedCategoryIds.length} categories`}
+              </span>
+            </div>
             <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
           </ListboxButton>
           <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover shadow-md outline-none animate-in fade-in-80">
@@ -98,7 +97,10 @@ export function CampaignFilters({
       <div className="w-full sm:w-[140px]">
         <Select value={status} onValueChange={onStatusChange}>
           <SelectTrigger>
-            <SelectValue placeholder="Status" />
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Status" />
+            </div>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All statuses</SelectItem>
@@ -112,7 +114,10 @@ export function CampaignFilters({
       <div className="w-full sm:w-[140px]">
         <Select value={priority} onValueChange={onPriorityChange}>
           <SelectTrigger>
-            <SelectValue placeholder="Priority" />
+            <div className="flex items-center gap-2">
+              <Flag className="h-4 w-4 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Priority" />
+            </div>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All priorities</SelectItem>
@@ -123,19 +128,30 @@ export function CampaignFilters({
           </SelectContent>
         </Select>
       </div>
+    </div>
+  );
+}
 
-      <div className="w-full sm:w-[140px]">
-        <Select value={sortBy} onValueChange={(val) => onSortChange(val as SortOption)}>
-          <SelectTrigger className="flex items-center justify-center gap-2 font-medium">
-            <SlidersHorizontal className="h-4 w-4 opacity-75 shrink-0" />
-            <span className="truncate">Sorts</span>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="newest">Newest</SelectItem>
-            <SelectItem value="ending_soon">Ending Soon</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+/** Standalone sort dropdown, used in the section header */
+export function CampaignSortSelect({
+  sortBy,
+  onSortChange,
+}: {
+  sortBy: SortOption;
+  onSortChange: (sort: SortOption) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground whitespace-nowrap">Sort:</span>
+      <Select value={sortBy} onValueChange={(val) => onSortChange(val as SortOption)}>
+        <SelectTrigger className="w-[120px] h-9 border-0 shadow-none font-semibold text-foreground focus:ring-0 px-1 gap-1">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="newest">Newest</SelectItem>
+          <SelectItem value="ending_soon">Ending Soon</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
   );
 }
