@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarRange,
   ChevronRight,
@@ -8,6 +8,7 @@ import {
   Megaphone,
   Pencil,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -15,9 +16,12 @@ import { toast } from 'sonner';
 
 import { CampaignAnnouncements } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';
+import { FinalPostEditorDialog, useCampaignResult } from '@/features/campaign';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
+import { getMyDonations } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import { Button } from '@/shared/components/ui/Button';
+import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import {
@@ -28,18 +32,9 @@ import {
   CampaignDetailSupporters,
   CampaignMeetings,
 } from '../components';
-import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useCampaignDetails, useCampaignDonations } from '../hooks';
-import { useCampaignResult } from '../hooks/useFinalPost';
 
-type CampaignDetailTab = 'details' | 'gallery' | 'updates' | 'meetings' | 'supporters';
-
-const isCampaignDetailTab = (value: string | null): value is CampaignDetailTab =>
-  value === 'details' ||
-  value === 'gallery' ||
-  value === 'updates' ||
-  value === 'meetings' ||
-  value === 'supporters';
+type CampaignDetailTab = 'details' | 'gallery' | 'announcements' | 'meetings' | 'supporters';
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -58,16 +53,15 @@ export default function CampaignDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const tabParam = searchParams.get('tab');
-  const activeTab: CampaignDetailTab = isCampaignDetailTab(tabParam) ? tabParam : 'details';
+  const [activeTab, setActiveTab] = useState<CampaignDetailTab>('details');
 
   const tabs = [
     { id: 'details', label: 'Details', icon: FileText },
     { id: 'gallery', label: 'Gallery', icon: Image },
-    { id: 'updates', label: 'Announcement', icon: Megaphone },
+    { id: 'announcements', label: 'Announcement', icon: Megaphone },
     { id: 'meetings', label: 'Meetings', icon: CalendarRange },
     { id: 'supporters', label: 'Supporters', icon: Users },
-  ] as const;
+  ];
 
   const isCompleted = campaign?.status === 'COMPLETED';
   const { data: campaignResult, isLoading: isLoadingFinalPost } = useCampaignResult(
@@ -96,6 +90,34 @@ export default function CampaignDetailPage() {
     }
   }, [searchParams, id, queryClient, setSearchParams]);
 
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'announcements') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveTab('announcements');
+    } else if (tabParam === 'approvals') {
+      navigate(`/campaigns/${id}/approvals`, { replace: true });
+    }
+  }, [searchParams, id, navigate]);
+
+  const rejectedDonationId = searchParams.get('rejectedDonationId');
+
+  const { data: myDonationsResp } = useQuery({
+    queryKey: ['myDonations'],
+    queryFn: getMyDonations,
+    enabled: !!user && !!rejectedDonationId,
+  });
+
+  const rejectedDonation = myDonationsResp?.result?.find(
+    (d) => d.id === Number(rejectedDonationId) && d.status === 'FAILED',
+  );
+
+  const closeRejectModal = () => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.delete('rejectedDonationId');
+    setSearchParams(newParams, { replace: true });
+  };
+
   // Subscribe to real-time update events via WebSocket
   useDashboardSocket(() => {
     const campaignIdNum = Number(id);
@@ -103,6 +125,7 @@ export default function CampaignDetailPage() {
       queryClient.invalidateQueries({
         queryKey: donationQueryKeys.campaignDonations(campaignIdNum),
       });
+      queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignIdNum] });
       queryClient.invalidateQueries({ queryKey: ['campaign', id] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     }
@@ -132,7 +155,7 @@ export default function CampaignDetailPage() {
   const handleTabChange = (tabId: CampaignDetailTab) => {
     const nextSearchParams = new URLSearchParams(searchParams);
 
-    if (tabId === 'updates') {
+    if (tabId === 'announcements') {
       nextSearchParams.set('tab', tabId);
     } else {
       nextSearchParams.delete('tab');
@@ -258,7 +281,11 @@ export default function CampaignDetailPage() {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => handleTabChange(tab.id)}
+                    onClick={() => {
+                      const tabId = tab.id as CampaignDetailTab;
+                      setActiveTab(tabId);
+                      handleTabChange(tabId);
+                    }}
                     className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer shrink-0 ${
                       isActive
                         ? 'bg-primary/10 text-primary shadow-xs'
@@ -279,7 +306,7 @@ export default function CampaignDetailPage() {
             >
               {activeTab === 'details' && <CampaignDetailAbout campaign={campaign} />}
               {activeTab === 'gallery' && <CampaignDetailGallery campaign={campaign} />}
-              {activeTab === 'updates' && (
+              {activeTab === 'announcements' && (
                 <CampaignAnnouncements
                   campaignId={campaign.id}
                   campaignName={campaign.title}
@@ -327,6 +354,38 @@ export default function CampaignDetailPage() {
           />
         )}
       </div>
+
+      <Dialog
+        isOpen={!!rejectedDonation}
+        onClose={closeRejectModal}
+        title="Donation Rejected"
+        className="max-w-md"
+      >
+        <div className="space-y-4 text-center">
+          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+            <XCircle className="h-6 w-6 text-red-600" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900">Your donation was rejected</h3>
+          <p className="text-sm text-gray-500">
+            We're sorry, but the campaign administrator has rejected your recent manual donation
+            transfer for <span className="font-semibold text-gray-700">{campaign.title}</span>.
+          </p>
+          {rejectedDonation?.rejectReason && (
+            <div className="mt-4 p-4 bg-red-50 rounded-lg text-left border border-red-100">
+              <p className="text-sm font-semibold text-red-800 mb-1">Reason from Admin:</p>
+              <p className="text-sm text-red-700">{rejectedDonation.rejectReason}</p>
+            </div>
+          )}
+          <div className="mt-6 flex justify-end">
+            <Button
+              onClick={closeRejectModal}
+              className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white cursor-pointer px-8 py-2 rounded-xl"
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

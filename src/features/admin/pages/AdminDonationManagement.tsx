@@ -1,7 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
-import { Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Coins, EyeOff, Filter, Gift, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
+  confirmDonation,
   type DonationStatus,
   type DonationType,
   getAdminDonations,
@@ -26,6 +29,10 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     label: 'Failed',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
   },
+  PENDING: {
+    label: 'Pending',
+    className: 'bg-amber-100 text-amber-800 hover:bg-amber-100 font-semibold border-0',
+  },
 };
 
 export default function AdminDonationManagement() {
@@ -33,6 +40,18 @@ export default function AdminDonationManagement() {
   const [typeFilter, setTypeFilter] = useState<DonationType | ''>('');
   const [page, setPage] = useState(0);
   const [size] = useState(10);
+
+  const confirmMutation = useMutation({
+    mutationFn: (id: number) => confirmDonation(id),
+    onSuccess: () => {
+      toast.success('Donation confirmed successfully!');
+      refetch();
+    },
+    onError: (err: unknown) => {
+      const error = err as { message?: string };
+      toast.error(error.message || 'Failed to confirm donation');
+    },
+  });
 
   // Fetch admin donations
   const {
@@ -50,6 +69,11 @@ export default function AdminDonationManagement() {
         size,
       }),
     staleTime: 5000,
+  });
+
+  // Subscribe to real-time update events via WebSocket
+  useDashboardSocket(() => {
+    refetch();
   });
 
   const donations = response?.result?.content || [];
@@ -117,6 +141,7 @@ export default function AdminDonationManagement() {
           className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
         >
           <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
           <option value="SUCCESSFUL">Successful</option>
           <option value="FAILED">Failed</option>
         </select>
@@ -252,7 +277,30 @@ export default function AdminDonationManagement() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <span className="text-xs text-gray-400">—</span>
+                        {donation.status === 'PENDING' ? (
+                          <Button
+                            size="sm"
+                            disabled={confirmMutation.isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  'Are you sure you want to approve this donation? Please verify that the money has reached the bank account.',
+                                )
+                              ) {
+                                confirmMutation.mutate(donation.id);
+                              }
+                            }}
+                            className="bg-green-650 hover:bg-green-700 text-white font-semibold text-xs py-1 px-3 rounded-lg cursor-pointer"
+                          >
+                            {confirmMutation.isPending &&
+                            confirmMutation.variables === donation.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                            ) : null}
+                            Approve
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-gray-400">—</span>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

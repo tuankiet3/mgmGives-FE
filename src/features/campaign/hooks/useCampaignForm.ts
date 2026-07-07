@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import * as z from 'zod';
 
 import { useCategories } from '@/features/category/hooks/useCategories';
+import { usePayOSStatus } from '@/features/integrations/usePayOSIntegration';
 import { campaignApi } from '../api/campaignApi';
 import type { CampaignMedia, CampaignRequest, CampaignResponse } from '../types';
 import { useCreateCampaignMutation, useUpdateCampaignMutation } from './useCampaigns';
@@ -40,6 +41,9 @@ export const campaignSchema = z
       ),
     endDate: z.string().min(1, 'End date is required'),
     priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
+    donationMethod: z.enum(['MANUAL_QR', 'PAYOS', 'HYBRID']),
+    qrImageUrl: z.string().nullable().optional(),
+    qrBankInfo: z.string().max(500).nullable().optional(),
   })
   .refine(
     (data) => {
@@ -51,6 +55,21 @@ export const campaignSchema = z
     {
       message: 'Start date must be before end date',
       path: ['endDate'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (
+        data.acceptsMoney &&
+        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+      ) {
+        return !!data.qrImageUrl;
+      }
+      return true;
+    },
+    {
+      message: 'A QR image is required for this donation method.',
+      path: ['qrImageUrl'],
     },
   );
 
@@ -101,8 +120,14 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       startDate: '',
       endDate: '',
       priority: 'NORMAL',
+      donationMethod: 'PAYOS',
+      qrImageUrl: null,
+      qrBankInfo: '',
     },
   });
+
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const { data: payOSStatus } = usePayOSStatus(watch('acceptsMoney'));
 
   const selectedCategoryIds = watch('categories') || [];
 
@@ -133,6 +158,9 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: campaign.startDate ? campaign.startDate.slice(0, 10) : '',
           endDate: campaign.endDate ? campaign.endDate.slice(0, 10) : '',
           priority: campaign.priority ?? 'NORMAL',
+          donationMethod: campaign.donationMethod ?? 'PAYOS',
+          qrImageUrl: campaign.qrImageUrl || null,
+          qrBankInfo: campaign.qrBankInfo || '',
         });
       } else {
         setActiveId(null);
@@ -146,6 +174,9 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: '',
           endDate: '',
           priority: 'NORMAL',
+          donationMethod: 'PAYOS',
+          qrImageUrl: null,
+          qrBankInfo: '',
         });
       }
       setSubmittingType(null);
@@ -233,6 +264,9 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
         endDate: currentValues.endDate ? `${currentValues.endDate}T23:59:59` : null,
         priority: currentValues.priority ?? 'NORMAL',
         status: 'DRAFT',
+        donationMethod: currentValues.donationMethod ?? 'PAYOS',
+        qrImageUrl: currentValues.qrImageUrl || null,
+        qrBankInfo: currentValues.qrBankInfo || null,
       };
 
       if (!currentCampaignId) {
@@ -290,6 +324,9 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
       priority: values.priority ?? 'NORMAL',
       status: 'DRAFT',
+      donationMethod: values.donationMethod ?? 'PAYOS',
+      qrImageUrl: values.qrImageUrl || null,
+      qrBankInfo: values.qrBankInfo || null,
     };
 
     try {
@@ -313,6 +350,106 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
 
   const handleAction = async (isSubmit: boolean, shouldClose = false) => {
     setSubmittingType(isSubmit ? 'PENDING' : 'DRAFT');
+
+    if (!isSubmit) {
+      // Save Draft logic: bypass full zodResolver validation to allow saving incomplete drafts
+      const values = getValues();
+      if (!values.title?.trim()) {
+        toast.error('Title is required to save a draft.');
+        setSubmittingType(null);
+        return;
+      }
+
+      const rawTarget =
+        typeof values.target === 'string' ? values.target.replace(/\D/g, '') : values.target;
+      const parsedTarget =
+        rawTarget !== null && rawTarget !== undefined && rawTarget !== ''
+          ? Number.parseInt(rawTarget.toString(), 10)
+          : null;
+
+      const payload: CampaignRequest = {
+        title: values.title,
+        description: values.description || null,
+        categories: values.categories || [],
+        acceptsMoney: values.acceptsMoney,
+        acceptsGoods: values.acceptsGoods,
+        target: values.acceptsMoney ? parsedTarget : null,
+        startDate: values.startDate ? `${values.startDate}T00:00:00` : null,
+        endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
+        status: 'DRAFT',
+        priority: values.priority ?? 'NORMAL',
+        donationMethod: values.donationMethod ?? 'PAYOS',
+        qrImageUrl: values.qrImageUrl || null,
+        qrBankInfo: values.qrBankInfo || null,
+      };
+
+      try {
+        if (activeId) {
+          // Edit Mode
+          const updated = await updateCampaignMutation.mutateAsync({
+            id: activeId,
+            data: payload,
+          });
+          if (shouldClose) {
+            toast.success('Draft campaign saved successfully!');
+            onSuccess?.();
+            onClose();
+          } else {
+            toast.success('Draft updated successfully!');
+            reset({
+              title: updated.title,
+              description: updated.description || '',
+              categories: (updated.categories || []).map((c) => c.id),
+              acceptsMoney: updated.acceptsMoney,
+              acceptsGoods: updated.acceptsGoods,
+              target: updated.target || '',
+              startDate: updated.startDate ? updated.startDate.slice(0, 10) : '',
+              endDate: updated.endDate ? updated.endDate.slice(0, 10) : '',
+              priority: updated.priority ?? 'NORMAL',
+              donationMethod: updated.donationMethod ?? 'PAYOS',
+              qrImageUrl: updated.qrImageUrl || null,
+              qrBankInfo: updated.qrBankInfo || '',
+            });
+            onSuccess?.();
+          }
+        } else {
+          // Create Mode
+          const created = await createCampaignMutation.mutateAsync(payload);
+          if (shouldClose) {
+            toast.success('Draft campaign saved successfully!');
+            onSuccess?.();
+            onClose();
+          } else {
+            toast.success('Draft saved successfully!');
+            setActiveId(created.id);
+            lastCampaignIdRef.current = created.id;
+            reset({
+              title: created.title,
+              description: created.description || '',
+              categories: (created.categories || []).map((c) => c.id),
+              acceptsMoney: created.acceptsMoney,
+              acceptsGoods: created.acceptsGoods,
+              target: created.target || '',
+              startDate: created.startDate ? created.startDate.slice(0, 10) : '',
+              endDate: created.endDate ? created.endDate.slice(0, 10) : '',
+              priority: created.priority ?? 'NORMAL',
+              donationMethod: created.donationMethod ?? 'PAYOS',
+              qrImageUrl: created.qrImageUrl || null,
+              qrBankInfo: created.qrBankInfo || '',
+            });
+            onSuccess?.();
+          }
+        }
+      } catch (err: unknown) {
+        const error = err as { message?: string };
+        toast.error(error.message || 'Failed to save campaign');
+      } finally {
+        setSubmittingType(null);
+      }
+      return;
+    }
+
+    // Submit mode (runs hook form validation resolver)
     return handleSubmit(
       async (values) => {
         // Parse Goal Amount from string (stripping formatting commas)
@@ -324,44 +461,51 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
             : null;
 
         // 1. Validate required fields for PENDING submission
-        if (isSubmit) {
-          let hasErrors = false;
-          const hasCoverImage = uploadedMedia.some((m) => m.isCover);
-          if (!hasCoverImage) {
-            toast.error('At least one cover image is required for submission');
-            hasErrors = true;
+        let hasErrors = false;
+        const hasCoverImage = uploadedMedia.some((m) => m.isCover);
+        if (!hasCoverImage) {
+          toast.error('At least one cover image is required for submission');
+          hasErrors = true;
+        }
+        if (isEmptyHtml(values.description)) {
+          setError('description', { message: 'Description is required for submission' });
+          hasErrors = true;
+        }
+        if (!values.startDate) {
+          setError('startDate', { message: 'Start date is required for submission' });
+          hasErrors = true;
+        }
+        if (!values.endDate) {
+          setError('endDate', { message: 'End date is required for submission' });
+          hasErrors = true;
+        }
+        if (!values.categories || values.categories.length === 0) {
+          setError('categories', { message: 'At least one category is required for submission' });
+          hasErrors = true;
+        }
+        if (!values.acceptsMoney && !values.acceptsGoods) {
+          toast.error('Campaign must accept money, goods, or both');
+          hasErrors = true;
+        }
+        if (values.acceptsMoney && parsedTarget === null) {
+          setError('target', { message: 'Target amount is required for submission' });
+          hasErrors = true;
+        } else if (parsedTarget !== null && parsedTarget <= 0) {
+          setError('target', { message: 'Target amount must be a positive number' });
+          hasErrors = true;
+        }
+        if (values.acceptsMoney) {
+          const method = values.donationMethod || 'PAYOS';
+          if (method === 'PAYOS' || method === 'HYBRID') {
+            if (!payOSStatus?.connected) {
+              toast.error('You must connect your PayOS account before submitting.');
+              hasErrors = true;
+            }
           }
-          if (isEmptyHtml(values.description)) {
-            setError('description', { message: 'Description is required for submission' });
-            hasErrors = true;
-          }
-          if (!values.startDate) {
-            setError('startDate', { message: 'Start date is required for submission' });
-            hasErrors = true;
-          }
-          if (!values.endDate) {
-            setError('endDate', { message: 'End date is required for submission' });
-            hasErrors = true;
-          }
-          if (!values.categories || values.categories.length === 0) {
-            setError('categories', { message: 'At least one category is required for submission' });
-            hasErrors = true;
-          }
-          if (!values.acceptsMoney && !values.acceptsGoods) {
-            toast.error('Campaign must accept money, goods, or both');
-            hasErrors = true;
-          }
-          if (values.acceptsMoney && parsedTarget === null) {
-            setError('target', { message: 'Target amount is required for submission' });
-            hasErrors = true;
-          } else if (parsedTarget !== null && parsedTarget <= 0) {
-            setError('target', { message: 'Target amount must be a positive number' });
-            hasErrors = true;
-          }
-          if (hasErrors) {
-            setSubmittingType(null);
-            return;
-          }
+        }
+        if (hasErrors) {
+          setSubmittingType(null);
+          return;
         }
 
         // 2. Build payload
@@ -374,68 +518,50 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           target: values.acceptsMoney ? parsedTarget : null,
           startDate: values.startDate ? `${values.startDate}T00:00:00` : null,
           endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
-          status: isSubmit ? 'PENDING' : 'DRAFT',
+          status: 'PENDING',
           priority: values.priority ?? 'NORMAL',
+          donationMethod: values.donationMethod ?? 'PAYOS',
+          qrImageUrl: values.qrImageUrl || null,
+          qrBankInfo: values.qrBankInfo || null,
         };
 
         // 3. Execute Create/Update Mutation
         try {
           if (activeId) {
             // Edit Mode (PUT)
-            const updated = await updateCampaignMutation.mutateAsync({
+            await updateCampaignMutation.mutateAsync({
               id: activeId,
               data: payload,
             });
-            if (isSubmit || shouldClose) {
-              toast.success(
-                isSubmit
-                  ? 'Campaign idea submitted successfully!'
-                  : 'Draft campaign saved successfully!',
-              );
-              onSuccess?.();
-              onClose();
-            } else {
-              toast.success('Draft updated successfully!');
-              reset({
-                title: updated.title,
-                description: updated.description || '',
-                categories: (updated.categories || []).map((c) => c.id),
-                acceptsMoney: updated.acceptsMoney,
-                acceptsGoods: updated.acceptsGoods,
-                target: updated.target || '',
-                startDate: updated.startDate ? updated.startDate.slice(0, 10) : '',
-                endDate: updated.endDate ? updated.endDate.slice(0, 10) : '',
-                priority: updated.priority ?? 'NORMAL',
-              });
-              onSuccess?.();
-            }
+            toast.success('Campaign idea submitted successfully!');
+            onSuccess?.();
+            onClose();
           } else {
             // Create Mode (POST)
-            const created = await createCampaignMutation.mutateAsync(payload);
-            if (isSubmit || shouldClose) {
-              toast.success(
-                isSubmit
-                  ? 'Campaign idea submitted successfully!'
-                  : 'Draft campaign saved successfully!',
-              );
-              onSuccess?.();
-              onClose();
-            } else {
-              toast.success('Draft saved successfully!');
-              setActiveId(created.id); // transition to Edit Mode dynamically
-              lastCampaignIdRef.current = created.id;
-              onSuccess?.();
-            }
+            await createCampaignMutation.mutateAsync(payload);
+            toast.success('Campaign idea submitted successfully!');
+            onSuccess?.();
+            onClose();
           }
         } catch (err: unknown) {
           const error = err as { message?: string };
-          toast.error(error.message || 'Failed to save campaign');
+          toast.error(error.message || 'Failed to submit campaign');
         } finally {
           setSubmittingType(null);
         }
       },
-      () => {
+      (errors) => {
         setSubmittingType(null);
+        console.error('Validation errors:', errors);
+
+        // Show validation errors to user
+        const errorMessages = Object.values(errors)
+          .map((err) => err?.message)
+          .filter((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0);
+
+        if (errorMessages.length > 0) {
+          toast.error(`Please correct the following errors:\n• ${errorMessages.join('\n• ')}`);
+        }
       },
     )();
   };

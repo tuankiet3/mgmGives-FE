@@ -57,6 +57,27 @@ export async function confirmDonation(
   return response.data;
 }
 
+export async function confirmCampaignDonation(
+  id: number,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/confirm`,
+  );
+  return response.data;
+}
+
+export async function rejectCampaignDonation(
+  id: number,
+  reason?: string,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/reject`,
+    null,
+    { params: { reason } },
+  );
+  return response.data;
+}
+
 // PayOS Actions
 
 export async function createPayOSDonation(

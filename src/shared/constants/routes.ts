@@ -25,6 +25,7 @@ export const ROUTES = {
   CAMPAIGN_DETAIL: '/campaigns/:id',
   CAMPAIGN_DONATE: '/campaigns/:id/donate',
   CAMPAIGN_RESULT: '/campaigns/:id/result',
+  CAMPAIGN_APPROVALS: '/campaigns/:id/approvals',
   CAMPAIGN_ANNOUNCEMENT_DETAIL: '/campaigns/:campaignId/announcements/:announcementId',
 
   // Admin routes

@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Bookmark,
@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Pencil,
   Share2,
+  ShieldCheck,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import {
   useEndCampaignMutation,
 } from '@/features/campaign/hooks/useCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
+import { getCampaignDonations } from '@/features/donations/api';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -50,6 +52,24 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
 
   const isOwnCampaign = user?.id === campaign.creatorId;
   const isSystemAdmin = user?.role === 'ADMIN';
+  const isCampaignCreator = campaign.creatorId && user?.id === campaign.creatorId;
+  const isCampaignMemberAdmin = campaign.roleInCampaign === 'CAMPAIGN_ADMIN';
+  const isCampaignAdmin =
+    isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign.campaignAdmin;
+
+  const { data: pendingDonations = [] } = useQuery({
+    queryKey: ['campaignPendingDonations', campaign.id],
+    queryFn: async () => {
+      const res = await getCampaignDonations(campaign.id);
+      if (!res.success) {
+        throw new Error(res.message || 'Failed to load donations.');
+      }
+      return res.result || [];
+    },
+    select: (donations) => donations.filter((d) => d.status === 'PENDING'),
+    enabled: isCampaignAdmin,
+  });
+
   const isEditable = campaign.isEditable;
   const isDeletable =
     (isOwnCampaign || isSystemAdmin) &&
@@ -277,6 +297,46 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         </div>
       )}
 
+      {isCampaignAdmin && (
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col gap-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-gray-100">
+            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
+              <ShieldCheck className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Campaign Admin Console</h3>
+              <p className="text-[10px] text-gray-400 font-medium font-sans">
+                Verify transfers & manage campaign
+              </p>
+            </div>
+          </div>
+
+          <div className="flex justify-between items-center bg-slate-50/75 border border-slate-100 rounded-xl p-3.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-gray-500 font-medium">Pending Manual QR</span>
+              <span className="text-lg font-extrabold text-gray-900">
+                {pendingDonations.length} transfers
+              </span>
+            </div>
+            {pendingDonations.length > 0 && (
+              <span className="flex h-2.5 w-2.5 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))}
+            className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-xs cursor-pointer"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Review Approvals
+          </button>
+        </div>
+      )}
+
       <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_12px_38px_rgba(0,0,0,0.03)] border border-gray-100/70">
         <div className="grid grid-cols-3 gap-2.5 mb-6 text-center">
           <div className="bg-rose-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-rose-100/30 transition-all duration-300 hover:bg-rose-50/70">
@@ -303,6 +363,27 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             </span>
           </div>
         </div>
+
+        {campaign.acceptsMoney && (
+          <div className="mb-4 p-3.5 bg-slate-50/50 rounded-2xl border border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-gray-500 font-semibold uppercase tracking-wider text-[10px]">
+              Donation methods
+            </span>
+            <div className="flex gap-1.5 font-bold">
+              {(campaign.donationMethod === 'PAYOS' || campaign.donationMethod === 'HYBRID') && (
+                <span className="px-2.5 py-1 bg-blue-50 text-blue-750 border border-blue-100 rounded-lg">
+                  PayOS Gateway
+                </span>
+              )}
+              {(campaign.donationMethod === 'MANUAL_QR' ||
+                campaign.donationMethod === 'HYBRID') && (
+                <span className="px-2.5 py-1 bg-emerald-50 text-emerald-750 border border-emerald-100 rounded-lg">
+                  Manual QR Transfer
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         {!isEnded && !isOwnCampaign && (
           <button

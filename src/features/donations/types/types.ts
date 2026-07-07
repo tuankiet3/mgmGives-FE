@@ -1,5 +1,5 @@
 export type DonationType = 'MONEY' | 'GOODS';
-export type DonationStatus = 'SUCCESSFUL' | 'FAILED';
+export type DonationStatus = 'SUCCESSFUL' | 'FAILED' | 'PENDING';
 
 export interface DonationPayload {
   campaignId: number;

@@ -147,8 +147,12 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     const target = values.target;
 
     if (!acceptsMoney && !acceptsGoods) return false;
-    if (acceptsMoney && (!target || Number(target) <= 0)) return false;
-    return !errors.target;
+    if (acceptsMoney) {
+      if (!target || Number(target) <= 0) return false;
+      const method = values.donationMethod || 'PAYOS';
+      if ((method === 'MANUAL_QR' || method === 'HYBRID') && !values.qrImageUrl) return false;
+    }
+    return !errors.target && !errors.qrImageUrl;
   };
 
   const stepStates: Record<number, 'unvisited' | 'incomplete' | 'complete'> = {
@@ -369,6 +373,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
             control={control}
             errors={errors}
             watch={watch}
+            setValue={setValue}
             disabled={!isEditable}
           />
         )}
@@ -415,7 +420,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
               <Button
                 type="button"
                 variant="outline"
-                disabled={isSubmitting || !isDirty}
+                disabled={isSubmitting}
                 onClick={handleSaveEdit}
                 className="flex items-center gap-1.5 cursor-pointer"
               >

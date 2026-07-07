@@ -212,22 +212,21 @@ export function CampaignDetailSupporters({
                               <div className="space-y-1.5">
                                 <span className="text-sm font-bold text-slate-900">{d.detail}</span>
                                 <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                  {d.goodsCategory &&
-                                    d.goodsCategory.split(',').map((cat) => {
-                                      const cleanCat = cat.trim();
-                                      if (!cleanCat) return null;
-                                      const formattedCat =
-                                        cleanCat.charAt(0).toUpperCase() +
-                                        cleanCat.slice(1).toLowerCase();
-                                      return (
-                                        <span
-                                          key={cleanCat}
-                                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
-                                        >
-                                          {formattedCat}
-                                        </span>
-                                      );
-                                    })}
+                                  {d.goodsCategory?.split(',').map((cat) => {
+                                    const cleanCat = cat.trim();
+                                    if (!cleanCat) return null;
+                                    const formattedCat =
+                                      cleanCat.charAt(0).toUpperCase() +
+                                      cleanCat.slice(1).toLowerCase();
+                                    return (
+                                      <span
+                                        key={cleanCat}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
+                                      >
+                                        {formattedCat}
+                                      </span>
+                                    );
+                                  })}
                                   {d.deliveryMethod && (
                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-650 border border-blue-100/20">
                                       {d.deliveryMethod === 'COURIER' ? 'Shipped' : 'In-person'}
@@ -366,22 +365,21 @@ export function CampaignDetailSupporters({
                                   Donated Goods:{' '}
                                   <span className="text-purple-700 font-extrabold">{d.detail}</span>
                                 </span>
-                                {d.goodsCategory &&
-                                  d.goodsCategory.split(',').map((cat) => {
-                                    const cleanCat = cat.trim();
-                                    if (!cleanCat) return null;
-                                    const formattedCat =
-                                      cleanCat.charAt(0).toUpperCase() +
-                                      cleanCat.slice(1).toLowerCase();
-                                    return (
-                                      <span
-                                        key={cleanCat}
-                                        className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
-                                      >
-                                        {formattedCat}
-                                      </span>
-                                    );
-                                  })}
+                                {d.goodsCategory?.split(',').map((cat) => {
+                                  const cleanCat = cat.trim();
+                                  if (!cleanCat) return null;
+                                  const formattedCat =
+                                    cleanCat.charAt(0).toUpperCase() +
+                                    cleanCat.slice(1).toLowerCase();
+                                  return (
+                                    <span
+                                      key={cleanCat}
+                                      className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
+                                    >
+                                      {formattedCat}
+                                    </span>
+                                  );
+                                })}
                               </>
                             )}
                           </div>

@@ -1,5 +1,6 @@
 export * from './CampaignCard';
 export * from './CampaignDetailAbout';
+export * from './CampaignDetailApprovals';
 export * from './CampaignDetailGallery';
 export * from './CampaignDetailHeader';
 export * from './CampaignDetailProgress';

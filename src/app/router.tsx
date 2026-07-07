@@ -4,7 +4,12 @@ import { AnnouncementDetailPage } from '@/features/announcement';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
-import { BrowseCampaignPage, CampaignDetailPage, CampaignDonationPage } from '@/features/campaign';
+import {
+  BrowseCampaignPage,
+  CampaignDetailApprovalsPage,
+  CampaignDetailPage,
+  CampaignDonationPage,
+} from '@/features/campaign';
 import CampaignFinalReportPage from '@/features/campaign/pages/CampaignFinalReportPage';
 import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
 import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
@@ -66,6 +71,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.CAMPAIGN_DONATE,
             element: <CampaignDonationPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGN_APPROVALS,
+            element: <CampaignDetailApprovalsPage />,
           },
           {
             path: ROUTES.CAMPAIGN_RESULT,

@@ -72,7 +72,13 @@ export interface CampaignResponse {
   resultPosted?: boolean;
   resultPublishedAt?: string | null;
   resultPublishedByName?: string | null;
+  donationMethod?: DonationMethod;
+  qrImageUrl?: string | null;
+  qrBankInfo?: string | null;
+  creatorHasPayOS?: boolean;
 }
+
+export type DonationMethod = 'MANUAL_QR' | 'PAYOS' | 'HYBRID';
 
 export interface CampaignMediaResponse {
   id: number;
@@ -124,6 +130,9 @@ export interface CampaignRequest {
   endDate?: string | null;
   status?: CampaignStatus;
   priority?: CampaignPriority;
+  donationMethod?: DonationMethod;
+  qrImageUrl?: string | null;
+  qrBankInfo?: string | null;
 }
 
 export interface CampaignMeeting {

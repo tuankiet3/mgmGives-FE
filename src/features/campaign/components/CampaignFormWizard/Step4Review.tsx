@@ -403,6 +403,42 @@ export function Step4Review({
                 )}
               </div>
             </div>
+
+            {values.acceptsMoney && (
+              <>
+                <div className="space-y-1">
+                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
+                    Payment Method
+                  </span>
+                  <p className="text-gray-850 font-medium mt-1">
+                    {values.donationMethod === 'PAYOS' && 'PayOS Gateway'}
+                    {values.donationMethod === 'MANUAL_QR' && 'Manual QR Code'}
+                    {values.donationMethod === 'HYBRID' && 'Hybrid (PayOS + Manual QR)'}
+                  </p>
+                </div>
+
+                {(values.donationMethod === 'MANUAL_QR' || values.donationMethod === 'HYBRID') && (
+                  <div className="space-y-1">
+                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
+                      Transfer QR Code
+                    </span>
+                    {values.qrImageUrl ? (
+                      <div className="relative w-20 h-20 border border-gray-250 rounded-lg overflow-hidden mt-1 p-1 bg-white shadow-xs">
+                        <img
+                          src={values.qrImageUrl}
+                          alt="QR Code preview"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-red-500 font-semibold text-xs block mt-1">
+                        Missing QR Image
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>

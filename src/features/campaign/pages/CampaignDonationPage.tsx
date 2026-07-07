@@ -43,6 +43,32 @@ interface BankInfo {
   code: string;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Draft',
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  IN_PROGRESS: 'In Progress',
+  REJECTED: 'Rejected',
+  COMPLETED: 'Completed',
+};
+
+const getStatusBadgeClass = (status: string) => {
+  switch (status) {
+    case 'APPROVED':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-100';
+    case 'IN_PROGRESS':
+      return 'bg-blue-50 text-blue-700 border-blue-100';
+    case 'PENDING':
+      return 'bg-amber-50 text-amber-750 border-amber-150';
+    case 'REJECTED':
+      return 'bg-red-50 text-red-700 border-red-100';
+    case 'COMPLETED':
+      return 'bg-gray-50 text-gray-700 border-gray-200';
+    default:
+      return 'bg-blue-50 text-blue-700 border-blue-100';
+  }
+};
+
 const COMMON_BANKS: Record<string, string> = {
   '970422': 'MBBank - Ngân hàng TMCP Quân đội',
   '970415': 'VietinBank - Ngân hàng Công Thương Việt Nam',
@@ -109,6 +135,8 @@ export default function CampaignDonationPage() {
   const [anonymous, setAnonymous] = useState(false);
 
   const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<'PAYOS' | 'MANUAL_QR'>('PAYOS');
+  const [isSubmittingManualQR, setIsSubmittingManualQR] = useState(false);
   const [payOSInfo, setPayOSInfo] = useState<PayOSResponseData | null>(null);
   const [banks, setBanks] = useState<BankInfo[]>([]);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -162,6 +190,12 @@ export default function CampaignDonationPage() {
       fetchCampaignData();
     }
   }, [campaignId]);
+
+  useEffect(() => {
+    if (campaign) {
+      setSelectedMethod(campaign.donationMethod === 'MANUAL_QR' ? 'MANUAL_QR' : 'PAYOS');
+    }
+  }, [campaign]);
 
   // Handle PayOS redirect back to this page
   useEffect(() => {
@@ -269,6 +303,52 @@ export default function CampaignDonationPage() {
     const numValue = Number(cleanValue);
     setAmount(numValue);
     setDisplayAmount(new Intl.NumberFormat('vi-VN').format(numValue));
+  };
+
+  const handleManualQRSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (amount == null) {
+      toast.error('Amount is required for money donations');
+      return;
+    }
+
+    if (amount <= 0) {
+      toast.error('Amount must be greater than zero');
+      return;
+    }
+
+    if (!transactionId.trim()) {
+      toast.error('Transaction ID / reference code is required');
+      return;
+    }
+
+    try {
+      setIsSubmittingManualQR(true);
+
+      const res = await createDonation({
+        campaignId,
+        donationType: 'MONEY',
+        amount,
+        transactionId: transactionId.trim(),
+        anonymous,
+        message: message.trim() || undefined,
+      });
+
+      if (res.success) {
+        toast.success('Your donation record has been submitted for verification! Thank you!');
+        refreshAfterConfirmedDonation();
+        navigate(`/campaigns/${campaignId}`);
+        return;
+      }
+
+      toast.error(res.message || 'Failed to submit donation.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setIsSubmittingManualQR(false);
+    }
   };
 
   const handlePayOSCheckout = async (e: React.FormEvent) => {
@@ -450,10 +530,10 @@ export default function CampaignDonationPage() {
               </h1>
             </div>
             <Badge
-              className="text-[10px] uppercase font-bold bg-blue-50 text-blue-700 border border-blue-100"
+              className={`text-[10px] uppercase font-bold border ${getStatusBadgeClass(campaign.status)}`}
               variant="secondary"
             >
-              Active
+              {STATUS_LABELS[campaign.status] || campaign.status}
             </Badge>
           </div>
 
@@ -490,7 +570,11 @@ export default function CampaignDonationPage() {
             <Coins
               className={`h-4 w-4 ${activeTab === 'MONEY' ? 'text-blue-500' : 'text-gray-400'}`}
             />
-            Donate Money (PayOS)
+            {campaign.donationMethod === 'PAYOS'
+              ? 'Donate Money (PayOS)'
+              : campaign.donationMethod === 'MANUAL_QR'
+                ? 'Donate Money (Manual QR)'
+                : 'Donate Money'}
           </button>
 
           <button
@@ -665,92 +749,286 @@ export default function CampaignDonationPage() {
               </div>
             )
           ) : (
-            <div className="p-6 md:p-8 space-y-6">
-              <form onSubmit={handlePayOSCheckout} className="space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="amount">
-                    Donation Amount (VND) <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="amount"
-                    type="text"
-                    placeholder="e.g. 50.000, 100.000, 200.000"
-                    value={displayAmount}
-                    onChange={(e) => handleAmountChange(e.target.value)}
-                    required
-                  />
-
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {QUICK_AMOUNTS.map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() => {
-                          setAmount(amt);
-                          setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
-                        }}
-                        className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
-                      >
-                        {new Intl.NumberFormat('vi-VN').format(amt)} đ
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
-                      Leave a dedication (optional)
-                    </Label>
-                    <span
-                      className={`text-[10px] ${
-                        message.length > 280
-                          ? 'text-red-500 font-bold'
-                          : 'text-gray-400 font-medium'
+            <div className="space-y-6">
+              {/* Sub-picker for Hybrid Mode */}
+              {campaign.donationMethod === 'HYBRID' && (
+                <div className="px-6 md:px-8 pt-6 pb-0">
+                  <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMethod('PAYOS');
+                        setAmount(undefined);
+                        setDisplayAmount('');
+                      }}
+                      className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                        selectedMethod === 'PAYOS'
+                          ? 'bg-white text-blue-755 shadow-xs'
+                          : 'text-gray-500 hover:text-gray-800'
                       }`}
                     >
-                      {message.length} / 280
-                    </span>
+                      <QrCode className="h-4 w-4" /> PayOS Gateway
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMethod('MANUAL_QR');
+                        setAmount(undefined);
+                        setDisplayAmount('');
+                      }}
+                      className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                        selectedMethod === 'MANUAL_QR'
+                          ? 'bg-white text-emerald-755 shadow-xs'
+                          : 'text-gray-500 hover:text-gray-800'
+                      }`}
+                    >
+                      <Coins className="h-4 w-4" /> Manual QR Transfer
+                    </button>
                   </div>
-                  <textarea
-                    id="moneyMessage"
-                    rows={3}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                    placeholder="Leave a dedication (optional)"
-                    className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
-                    maxLength={280}
-                  />
                 </div>
+              )}
 
-                <div className="py-2 border-y border-gray-100/80">
-                  <Checkbox
-                    id="anonymous"
-                    checked={anonymous}
-                    onChange={(e) => setAnonymous(e.target.checked)}
-                    label={
-                      <div className="grid gap-0.5 leading-none">
-                        <span className="font-semibold text-gray-700 text-sm">
-                          Donate Anonymously
-                        </span>
-                        <span className="text-xs text-gray-500 font-normal leading-normal">
-                          Your name will not be shown publicly on the campaign supporters board.
+              {selectedMethod === 'PAYOS' ? (
+                <div className="p-6 md:p-8 space-y-6">
+                  <form onSubmit={handlePayOSCheckout} className="space-y-5">
+                    <div className="space-y-2">
+                      <Label htmlFor="amount">
+                        Donation Amount (VND) <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        id="amount"
+                        type="text"
+                        placeholder="e.g. 50.000, 100.000, 200.000"
+                        value={displayAmount}
+                        onChange={(e) => handleAmountChange(e.target.value)}
+                        required
+                      />
+
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        {QUICK_AMOUNTS.map((amt) => (
+                          <button
+                            key={amt}
+                            type="button"
+                            onClick={() => {
+                              setAmount(amt);
+                              setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
+                            }}
+                            className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
+                          >
+                            {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                        <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
+                          Leave a dedication (optional)
+                        </Label>
+                        <span
+                          className={`text-[10px] ${
+                            message.length > 280
+                              ? 'text-red-500 font-bold'
+                              : 'text-gray-400 font-medium'
+                          }`}
+                        >
+                          {message.length} / 280
                         </span>
                       </div>
-                    }
-                  />
-                </div>
+                      <textarea
+                        id="moneyMessage"
+                        rows={3}
+                        value={message}
+                        onChange={(e) => setMessage(e.target.value.slice(0, 280))}
+                        placeholder="Leave a dedication (optional)"
+                        className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                        maxLength={280}
+                      />
+                    </div>
 
-                <div className="pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isSubmittingPayOS || !amount || amount <= 0}
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
-                  </Button>
+                    <div className="py-2 border-y border-gray-100/80">
+                      <Checkbox
+                        id="anonymous"
+                        checked={anonymous}
+                        onChange={(e) => setAnonymous(e.target.checked)}
+                        label={
+                          <div className="grid gap-0.5 leading-none">
+                            <span className="font-semibold text-gray-700 text-sm">
+                              Donate Anonymously
+                            </span>
+                            <span className="text-xs text-gray-500 font-normal leading-normal">
+                              Your name will not be shown publicly on the campaign supporters board.
+                            </span>
+                          </div>
+                        }
+                      />
+                    </div>
+
+                    <div className="pt-2">
+                      <Button
+                        type="submit"
+                        disabled={isSubmittingPayOS || !amount || amount <= 0}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
+                      </Button>
+                    </div>
+                  </form>
                 </div>
-              </form>
+              ) : (
+                <form
+                  onSubmit={handleManualQRSubmit}
+                  className="p-6 md:p-8 space-y-5 animate-fadeIn"
+                >
+                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-150 flex flex-col md:flex-row gap-6 items-center">
+                    <div className="w-48 h-48 border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0">
+                      {campaign.qrImageUrl ? (
+                        <img
+                          src={campaign.qrImageUrl}
+                          alt="VietQR Payment Code"
+                          className="w-full h-full object-contain p-2"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gray-100 flex items-center justify-center text-xs text-gray-400">
+                          No QR Code uploaded
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-3 w-full">
+                      <h3 className="text-sm font-bold text-gray-900">Transfer Instructions</h3>
+                      <p className="text-xs text-gray-550 leading-relaxed">
+                        1. Scan the QR code with any banking app to transfer manually.
+                        <br />
+                        2. Transfer the exact amount first, then input the details below.
+                      </p>
+                      {campaign.qrBankInfo && (
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                            Bank details
+                          </span>
+                          <div className="text-sm font-semibold text-gray-800 bg-white px-3 py-2 rounded-xl border border-gray-205 flex items-center justify-between">
+                            <span>{campaign.qrBankInfo}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyText(campaign.qrBankInfo || '', 'Bank details')
+                              }
+                              className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                              title="Copy details"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="manualAmount">
+                      Donation Amount (VND) <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="manualAmount"
+                      type="text"
+                      placeholder="e.g. 50.000, 100.000, 200.000"
+                      value={displayAmount}
+                      onChange={(e) => handleAmountChange(e.target.value)}
+                      required
+                    />
+
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {QUICK_AMOUNTS.map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => {
+                            setAmount(amt);
+                            setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
+                          }}
+                          className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
+                        >
+                          {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="manualTxId">
+                      Transaction ID / Reference Code <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="manualTxId"
+                      placeholder="e.g. BANK-98317 or FT2607xxx"
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      required
+                    />
+                    <p className="text-[10px] text-gray-400">
+                      Please provide the transaction transfer reference/ID from your banking
+                      receipt.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <Label htmlFor="manualMessage" className="font-semibold text-gray-700">
+                        Leave a dedication (optional)
+                      </Label>
+                      <span
+                        className={`text-[10px] ${
+                          message.length > 280
+                            ? 'text-red-500 font-bold'
+                            : 'text-gray-400 font-medium'
+                        }`}
+                      >
+                        {message.length} / 280
+                      </span>
+                    </div>
+                    <textarea
+                      id="manualMessage"
+                      rows={3}
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value.slice(0, 280))}
+                      placeholder="Leave a dedication (optional)"
+                      className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                      maxLength={280}
+                    />
+                  </div>
+
+                  <div className="py-2 border-y border-gray-100/80">
+                    <Checkbox
+                      id="manualAnonymous"
+                      checked={anonymous}
+                      onChange={(e) => setAnonymous(e.target.checked)}
+                      label={
+                        <div className="grid gap-0.5 leading-none">
+                          <span className="font-semibold text-gray-700 text-sm">
+                            Donate Anonymously
+                          </span>
+                          <span className="text-xs text-gray-500 font-normal leading-normal">
+                            Your name will not be shown publicly on the campaign supporters board.
+                          </span>
+                        </div>
+                      }
+                    />
+                  </div>
+
+                  <div className="pt-2">
+                    <Button
+                      type="submit"
+                      disabled={
+                        isSubmittingManualQR || !amount || amount <= 0 || !transactionId.trim()
+                      }
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isSubmittingManualQR ? 'Submitting...' : "I've Completed the Transfer"}
+                    </Button>
+                  </div>
+                </form>
+              )}
             </div>
           )
         ) : (
