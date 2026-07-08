@@ -10,9 +10,20 @@ import type { Campaign } from '../types';
 
 interface CampaignCardProps {
   campaign: Campaign;
+  /** Replaces the donors/volunteers/days-left row with custom content */
+  metaSlot?: React.ReactNode;
+  /** Replaces the Donate button with custom content (View details is always shown) */
+  actionSlot?: React.ReactNode;
+  /** State forwarded to react-router navigate() — used to preserve sidebar active item */
+  navigationState?: Record<string, unknown>;
 }
 
-export function CampaignCard({ campaign }: CampaignCardProps) {
+export function CampaignCard({
+  campaign,
+  metaSlot,
+  actionSlot,
+  navigationState,
+}: CampaignCardProps) {
   const navigate = useNavigate();
 
   const {
@@ -77,11 +88,11 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
     <div
       role="button"
       tabIndex={0}
-      className="flex flex-col h-[480px] overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
-      onClick={() => navigate(`/campaigns/${campaign.id}`)}
+      className="flex flex-col h-full overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
+      onClick={() => navigate(`/campaigns/${campaign.id}`, { state: navigationState })}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
-          navigate(`/campaigns/${campaign.id}`);
+          navigate(`/campaigns/${campaign.id}`, { state: navigationState });
         }
       }}
     >
@@ -164,19 +175,21 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
                 style={{ width: `${progressPercentage}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pt-0.5">
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1">
-                  <Heart className="h-3.5 w-3.5 opacity-70 shrink-0" />
-                  <span>{donorsCount} donors</span>
+            {metaSlot ?? (
+              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium pt-0.5">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    <Heart className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                    <span>{donorsCount} donors</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                    <span>{volunteersCount || 0} volunteers</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 opacity-70 shrink-0" />
-                  <span>{volunteersCount || 0} volunteers</span>
-                </div>
+                <span>{getDaysLeftText()}</span>
               </div>
-              <span>{getDaysLeftText()}</span>
-            </div>
+            )}
           </div>
           <div className="flex gap-3 pt-2">
             <Button
@@ -184,23 +197,24 @@ export function CampaignCard({ campaign }: CampaignCardProps) {
               className="flex-1"
               onClick={(e) => {
                 e.stopPropagation();
-                navigate(`/campaigns/${campaign.id}`);
+                navigate(`/campaigns/${campaign.id}`, { state: navigationState });
               }}
             >
               View details
             </Button>
-            {getDaysLeftText() !== 'Ended' && status !== 'APPROVED' && (
-              <Button
-                variant="default"
-                className="flex-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(`/campaigns/${campaign.id}/donate`);
-                }}
-              >
-                Donate
-              </Button>
-            )}
+            {actionSlot ??
+              (getDaysLeftText() !== 'Ended' && (
+                <Button
+                  variant="default"
+                  className="flex-1"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/campaigns/${campaign.id}/donate`, { state: navigationState });
+                  }}
+                >
+                  Donate
+                </Button>
+              ))}
           </div>
         </div>
       </div>

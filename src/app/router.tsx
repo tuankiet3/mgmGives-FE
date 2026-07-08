@@ -9,11 +9,11 @@ import {
   CampaignDetailApprovalsPage,
   CampaignDetailPage,
   CampaignDonationPage,
+  FollowedCampaignsPage,
 } from '@/features/campaign';
 import CampaignFinalReportPage from '@/features/campaign/pages/CampaignFinalReportPage';
 import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
 import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
-import { FollowedCampaignsPage } from '@/features/campaign_follower/pages/FollowedCampaignsPage.tsx';
 import { JoinedCampaignsPage } from '@/features/campaign_member/pages/JoinedCampaignsPage';
 import { DashboardPage } from '@/features/dashboard';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';

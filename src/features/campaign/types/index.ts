@@ -214,3 +214,20 @@ export interface CampaignMeetingAttachment {
   mediaType: 'IMAGE' | 'VIDEO' | string;
   isCover: boolean;
 }
+
+export interface FollowedCampaignResponse {
+  campaignId: number;
+  title: string;
+  description: string;
+  status: string;
+  startDate: string;
+  endDate: string;
+  target: number;
+  currentRaised?: number;
+  donorsCount?: number;
+  volunteersCount?: number;
+  priority: string;
+  followedAt: string;
+  coverImageUrl?: string | null;
+  categories?: Category[];
+}

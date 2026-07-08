@@ -17,6 +17,7 @@ import type {
   CampaignResponse,
   CampaignStatus,
   CreateCampaignMeetingRequest,
+  FollowedCampaignResponse,
   UpdateCampaignMeetingNotesRequest,
   UpdateCampaignMeetingRequest,
 } from '../types';
@@ -27,6 +28,8 @@ export interface PageResponse<T> {
   totalPages: number;
   size: number;
   number: number;
+  first: boolean;
+  last: boolean;
   empty: boolean;
 }
 
@@ -68,11 +71,8 @@ export const endCampaign = async (id: number): Promise<CampaignResponse> => {
 };
 
 export const deleteCampaign = async (id: number): Promise<void> => {
-  console.log('campaignApi.deleteCampaign called for ID:', id);
   const url = `${API_ENDPOINTS.CAMPAIGN.BASE}/${id}`;
-  console.log('Sending DELETE request to:', url);
   await apiClient.delete<ApiResponse<void>>(url);
-  console.log('apiClient.delete resolved successfully');
 };
 
 export const getCampaigns = async (
@@ -126,6 +126,39 @@ export const followCampaign = async (campaignId: number): Promise<void> => {
 export const unfollowCampaign = async (campaignId: number): Promise<void> => {
   await apiClient.delete(`campaigns/followed/${campaignId}`);
 };
+
+export interface GetFollowedCampaignsParams {
+  page?: number;
+  size?: number;
+  keyword?: string;
+  status?: string;
+  priority?: string;
+  categoryIds?: number[];
+}
+
+export async function getFollowedCampaigns({
+  page = 0,
+  size = 9,
+  keyword,
+  status,
+  priority,
+  categoryIds,
+}: GetFollowedCampaignsParams): Promise<PageResponse<FollowedCampaignResponse>> {
+  const response = await apiClient.get<ApiResponse<PageResponse<FollowedCampaignResponse>>>(
+    'campaigns/followed',
+    {
+      params: {
+        page,
+        size,
+        ...(keyword && keyword.trim() ? { keyword: keyword.trim() } : {}),
+        ...(status && status !== 'ALL' ? { status } : {}),
+        ...(priority && priority !== 'ALL' ? { priority } : {}),
+        ...(categoryIds && categoryIds.length > 0 ? { categoryIds: categoryIds.join(',') } : {}),
+      },
+    },
+  );
+  return response.data.result;
+}
 
 export const joinCampaign = async (campaignId: number): Promise<void> => {
   await apiClient.post(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`);
@@ -319,6 +352,7 @@ export const campaignApi = {
   getMediaUrl,
   followCampaign,
   unfollowCampaign,
+  getFollowedCampaigns,
   joinCampaign,
   unjoinCampaign,
   uploadCampaignMedia,
