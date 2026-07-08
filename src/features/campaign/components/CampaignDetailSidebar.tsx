@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Bookmark,
+  ClipboardList,
   Clock,
   Flag,
   Heart,
@@ -240,7 +241,12 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   return (
     <div className="space-y-6 sticky top-24">
       {/* Campaign Controls Card (including Rejection info if rejected) */}
-      {(isEditable || isDeletable || isEndable || campaign.status === 'REJECTED') && (
+      {(isEditable ||
+        isDeletable ||
+        isEndable ||
+        campaign.status === 'REJECTED' ||
+        isCampaignAdmin ||
+        isJoined) && (
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
           {campaign.status === 'REJECTED' && (
             <div className="flex items-start gap-3 bg-red-50/70 border border-red-100/50 rounded-xl p-3 text-red-700">
@@ -293,6 +299,18 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
                 </button>
               )}
             </div>
+          )}
+
+          {(isCampaignAdmin || isJoined) && (
+            <button
+              type="button"
+              onClick={() =>
+                navigate(ROUTES.CAMPAIGN_TASKS.replace(':campaignId', String(campaign.id)))
+              }
+              className="w-full bg-primary/10 hover:bg-primary/20 text-primary font-bold py-2.5 px-3 rounded-xl border border-primary/25 hover:border-primary/40 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer text-xs shadow-sm hover:shadow-md active:scale-[0.97]"
+            >
+              <ClipboardList className="w-4 h-4 text-primary shrink-0" /> Task Board
+            </button>
           )}
         </div>
       )}

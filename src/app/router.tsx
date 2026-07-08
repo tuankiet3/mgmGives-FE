@@ -9,6 +9,7 @@ import {
   CampaignDetailApprovalsPage,
   CampaignDetailPage,
   CampaignDonationPage,
+  CampaignTaskBoardPage,
   FollowedCampaignsPage,
 } from '@/features/campaign';
 import CampaignFinalReportPage from '@/features/campaign/pages/CampaignFinalReportPage';
@@ -67,6 +68,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.CAMPAIGN_DETAIL,
             element: <CampaignDetailPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGN_TASKS,
+            element: <CampaignTaskBoardPage />,
           },
           {
             path: ROUTES.CAMPAIGN_DONATE,
