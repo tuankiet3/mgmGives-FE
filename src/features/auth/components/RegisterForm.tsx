@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Circle } from 'lucide-react';
+import { Check, Circle, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, Input, Label } from '@/shared/components/ui/';
 import { ROUTES } from '@/shared/constants/routes';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
+import { getGoogleOAuthLoginUrl } from '../api';
 import { useRegisterMutation } from '../hooks/useRegisterMutation';
 
 export function RegisterForm() {
@@ -53,6 +54,10 @@ export function RegisterForm() {
       email: formData.email,
       password: formData.password,
     });
+  };
+
+  const handleGoogleSignUp = () => {
+    window.location.assign(getGoogleOAuthLoginUrl());
   };
 
   return (
@@ -174,6 +179,22 @@ export function RegisterForm() {
         className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
       >
         {isPending ? 'Creating account...' : 'Create account'}
+      </Button>
+
+      <div className="flex items-center gap-3" aria-hidden="true">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-xs font-medium uppercase text-muted-foreground">or</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        className="h-11 w-full text-base font-semibold"
+        onClick={handleGoogleSignUp}
+      >
+        <UserPlus className="h-5 w-5" />
+        Sign up with Google
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
