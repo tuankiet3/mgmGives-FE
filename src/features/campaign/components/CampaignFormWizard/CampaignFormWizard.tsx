@@ -1,18 +1,28 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Upload } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { type NavigateFunction, useBlocker } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { type NavigateFunction, useBlocker, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
+import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
-// Types and Hooks
-import { isEmptyHtml, useCampaignForm } from '../../hooks/useCampaignForm';
+import { cn } from '@/shared/utils/cn';
+
+import { useCampaignForm } from '../../hooks/useCampaignForm';
 import type { CampaignResponse } from '../../types';
 // Subcomponents
 import { FormStepper } from './FormStepper';
+import { getFooterState } from './footerActions';
 import { Step1BasicInfo } from './Step1BasicInfo';
 import { Step2Media } from './Step2Media';
 import { Step3Donation } from './Step3Donation';
 import { Step4Review } from './Step4Review';
+import {
+  getDirtySteps,
+  getStepStates,
+  isStep1Valid,
+  isStep2Valid,
+  isStep3Valid,
+} from './stepState';
 import { UnsavedChangesBanner } from './UnsavedChangesBanner';
 
 interface CampaignFormWizardProps {
@@ -24,7 +34,6 @@ interface CampaignFormWizardProps {
 export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignFormWizardProps) {
   const isEditMode = campaignId !== null;
   const isEditable = campaign ? campaign.isEditable : true;
-
   const {
     register,
     control,
@@ -49,6 +58,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     allCategories,
     hasAttemptedNext,
     setHasAttemptedNext,
+    payOSConnected,
   } = useCampaignForm({
     isOpen: true,
     onClose: () => navigate(ROUTES.MY_CAMPAIGNS),
@@ -57,11 +67,26 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
 
   // Wizard state
   const [currentStep, setCurrentStep] = useState(1);
-  const [visitedSteps, setVisitedSteps] = useState<Set<number>>(new Set([1]));
+  const [visitedSteps, setVisitedSteps] = useState<Set<number>>(() => {
+    if (campaign) {
+      return new Set([1, 2, 3, 4]);
+    }
+    return new Set([1]);
+  });
+
+  const bypassExitGuardRef = useRef(false);
+  const location = useLocation();
+
+  // Reset bypass on successful path change
+  useEffect(() => {
+    bypassExitGuardRef.current = false;
+    void location.pathname;
+  }, [location.pathname]);
 
   // Sync route replacement when draft gets created dynamically
   useEffect(() => {
     if (activeId && String(activeId) !== String(campaignId)) {
+      bypassExitGuardRef.current = true;
       navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(activeId)), { replace: true });
     }
   }, [activeId, campaignId, navigate]);
@@ -69,7 +94,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
   // browser beforeunload guard
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty && isEditable) {
+      if (!bypassExitGuardRef.current && isDirty && isEditable) {
         e.preventDefault();
         e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
       }
@@ -81,90 +106,45 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
   // SPA route change guard
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      isDirty && isEditable && currentLocation.pathname !== nextLocation.pathname,
+      !bypassExitGuardRef.current &&
+      isDirty &&
+      isEditable &&
+      currentLocation.pathname !== nextLocation.pathname,
   );
+
+  const [showExitDialog, setShowExitDialog] = useState(false);
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      const confirm = window.confirm('You have unsaved changes. Are you sure you want to leave?');
-      if (confirm) {
-        blocker.proceed();
-      } else {
-        blocker.reset();
-      }
+      setShowExitDialog(true);
     }
-  }, [blocker]);
+  }, [blocker.state]);
+
+  const handleStay = () => {
+    setShowExitDialog(false);
+    if (blocker.reset) {
+      blocker.reset();
+    }
+  };
+
+  const handleLeave = () => {
+    setShowExitDialog(false);
+    if (blocker.proceed) {
+      blocker.proceed();
+    }
+  };
 
   // Derive dirty state per step
-  const dirtySteps: Record<number, boolean> = {
-    1: ['title', 'categories', 'startDate', 'endDate', 'priority'].some(
-      (field) => dirtyFields[field as keyof typeof dirtyFields],
-    ),
-    2: !!dirtyFields.description, // Step 2 uses local form description, media is direct to DB
-    3: ['acceptsMoney', 'acceptsGoods', 'target'].some(
-      (field) => dirtyFields[field as keyof typeof dirtyFields],
-    ),
-    4: false,
-  };
+  const dirtySteps = getDirtySteps(dirtyFields);
 
-  // Derive completion state per step (for three-state stepper)
-  const isStep1Valid = () => {
-    const values = getValues();
-    const hasBasicFields = !!(
-      values.title?.trim() &&
-      values.categories &&
-      values.categories.length > 0 &&
-      values.startDate &&
-      values.endDate &&
-      values.priority
-    );
-    if (!hasBasicFields) return false;
-    return !(
-      errors.title ||
-      errors.categories ||
-      errors.startDate ||
-      errors.endDate ||
-      errors.priority
-    );
-  };
-
-  const isStep2Valid = () => {
-    const values = getValues();
-    const hasCoverImage = uploadedMedia.some((m) => m.isCover);
-    const hasBasicFields = !!(
-      hasCoverImage &&
-      values.description &&
-      !isEmptyHtml(values.description)
-    );
-    if (!hasBasicFields) return false;
-    return !errors.description;
-  };
-
-  const isStep3Valid = () => {
-    const values = getValues();
-    const acceptsMoney = values.acceptsMoney;
-    const acceptsGoods = values.acceptsGoods;
-    const target = values.target;
-
-    if (!acceptsMoney && !acceptsGoods) return false;
-    if (acceptsMoney) {
-      if (!target || Number(target) <= 0) return false;
-      const method = values.donationMethod || 'PAYOS';
-      if ((method === 'MANUAL_QR' || method === 'HYBRID') && !values.qrImageUrl) return false;
-    }
-    return !errors.target && !errors.qrImageUrl;
-  };
-
-  const stepStates: Record<number, 'unvisited' | 'incomplete' | 'complete'> = {
-    1: visitedSteps.has(1) ? (isStep1Valid() ? 'complete' : 'incomplete') : 'unvisited',
-    2: visitedSteps.has(2) ? (isStep2Valid() ? 'complete' : 'incomplete') : 'unvisited',
-    3: visitedSteps.has(3) ? (isStep3Valid() ? 'complete' : 'incomplete') : 'unvisited',
-    4: visitedSteps.has(4)
-      ? isStep1Valid() && isStep2Valid() && isStep3Valid()
-        ? 'complete'
-        : 'incomplete'
-      : 'unvisited',
-  };
+  const stepStates = getStepStates({
+    values: getValues(),
+    errors,
+    uploadedMedia,
+    payOSConnected,
+    visitedSteps,
+    isEditMode,
+  });
 
   // Navigation Logic
   const handleNext = async () => {
@@ -178,9 +158,13 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       }
     }
 
-    // 2. Auto-save draft on step transition during creation
-    if (!isEditMode) {
-      await handleAutoSaveDraft();
+    // 2. Auto-save draft on step transition during creation ONLY when leaving step 1
+    if (!isEditMode && currentStep === 1) {
+      const saveResult = await handleAutoSaveDraft();
+      if (!saveResult.ok) {
+        toast.error('Failed to auto-save draft. Cannot proceed.');
+        return;
+      }
     }
 
     // 3. Move to next step
@@ -189,30 +173,32 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     setCurrentStep(nextStep);
   };
 
-  const handlePrevious = async () => {
+  const handlePrevious = () => {
     if (currentStep > 1) {
-      // Auto-save draft on step transition during creation
-      if (!isEditMode) {
-        await handleAutoSaveDraft();
-      }
       setCurrentStep(currentStep - 1);
     }
   };
 
   const handleStepClick = async (step: number) => {
+    if (step === currentStep) return;
+
     // Validate only when leaving step 1
-    if (currentStep === 1 && step !== 1) {
+    if (currentStep === 1) {
       const isValid = await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
       if (!isValid) {
         setHasAttemptedNext(true);
         toast.error('Please resolve Step 1 errors first.');
         return;
       }
-    }
 
-    // Auto-save draft on step transition during creation
-    if (!isEditMode) {
-      await handleAutoSaveDraft();
+      // Auto-save draft on step transition during creation ONLY when leaving step 1
+      if (!isEditMode) {
+        const saveResult = await handleAutoSaveDraft();
+        if (!saveResult.ok) {
+          toast.error('Failed to auto-save draft. Cannot proceed.');
+          return;
+        }
+      }
     }
 
     setVisitedSteps((prev) => new Set([...prev, step]));
@@ -226,47 +212,73 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
 
   // Manual save as draft on review page (step 4) with redirect
   const handleSaveDraftStep4 = async () => {
+    bypassExitGuardRef.current = true;
     await handleAction(false, true); // saves draft and closes/redirects
   };
 
   // Final submission handler
   const handleSubmitApproval = async () => {
-    const hasCoverImage = uploadedMedia.some((m) => m.isCover);
-    if (!hasCoverImage) {
-      toast.error(
-        'A cover image is required to submit campaign for approval. Please upload one in Step 2.',
-      );
-      setCurrentStep(2);
-      return;
-    }
+    const values = getValues();
 
-    const isDescriptionEmpty = isEmptyHtml(getValues('description'));
-    if (isDescriptionEmpty) {
-      setError('description', { message: 'Description is required for submission' });
-      toast.error('Description is required. Please add a story description in Step 2.');
-      setCurrentStep(2);
-      return;
-    }
-
-    const step1Valid = await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
+    // Validate Step 1
+    const step1Valid = isStep1Valid(values);
     if (!step1Valid) {
+      await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
       toast.error('Please fix the errors in Step 1 before submitting.');
       setCurrentStep(1);
       return;
     }
 
-    const step3Valid = await trigger(['acceptsMoney', 'acceptsGoods', 'target']);
+    // Validate Step 2
+    const step2Valid = isStep2Valid(values, uploadedMedia);
+    if (!step2Valid) {
+      const hasCoverImage = uploadedMedia.some((m) => m.isCover);
+      if (!hasCoverImage) {
+        toast.error(
+          'A cover image is required to submit campaign for approval. Please upload one in Step 2.',
+        );
+      } else {
+        setError('description', { message: 'Description is required for submission' });
+        toast.error('Description is required. Please add a story description in Step 2.');
+      }
+      setCurrentStep(2);
+      return;
+    }
+
+    // Validate Step 3
+    const step3Valid = isStep3Valid(values, payOSConnected);
     if (!step3Valid) {
-      toast.error('Please fix the errors in Step 3 before submitting.');
+      await trigger(['acceptsMoney', 'acceptsGoods', 'target']);
+      if (values.acceptsMoney) {
+        const method = values.donationMethod || 'PAYOS';
+        if ((method === 'PAYOS' || method === 'HYBRID') && !payOSConnected) {
+          toast.error('You must connect your PayOS account before submitting.');
+        } else {
+          toast.error('Please fix the errors in Step 3 before submitting.');
+        }
+      } else {
+        toast.error('Please fix the errors in Step 3 before submitting.');
+      }
       setCurrentStep(3);
       return;
     }
 
     // Call submit action
+    bypassExitGuardRef.current = true;
     await handleAction(true); // PENDING submit
   };
 
   const isPending = campaign?.status === 'PENDING';
+
+  const footerState = getFooterState({
+    isEditMode,
+    isEditable,
+    currentStep,
+    isDirty,
+    isPending,
+    isSubmitting,
+    submittingType,
+  });
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
@@ -377,7 +389,6 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
             disabled={!isEditable}
           />
         )}
-
         {currentStep === 4 && (
           <Step4Review
             watch={watch}
@@ -385,21 +396,21 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
             allCategories={allCategories}
             onJumpToStep={handleStepClick}
             disabled={!isEditable}
+            payOSConnected={payOSConnected}
           />
         )}
-
         {/* Navigation / Action Footer */}
         <div className="flex justify-between items-center pt-4 border-t border-gray-100">
           {/* Left Buttons: Cancel / Previous */}
           <div className="flex gap-3">
-            {currentStep === 1 ? (
+            {footerState.left.type === 'cancel' ? (
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
                 className="cursor-pointer"
               >
-                Cancel
+                {footerState.left.label}
               </Button>
             ) : (
               <Button
@@ -408,67 +419,62 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
                 onClick={handlePrevious}
                 className="flex items-center gap-1.5 cursor-pointer"
               >
-                <ArrowLeft className="h-4 w-4" /> Previous
+                <ArrowLeft className="h-4 w-4" /> {footerState.left.label}
               </Button>
             )}
           </div>
 
           {/* Right Buttons: Next / Save / Submit / Back */}
-          <div className="flex gap-3">
-            {/* Edit mode: explicit Save button available on steps 1-3 */}
-            {isEditMode && isEditable && currentStep < 4 && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSubmitting}
-                onClick={handleSaveEdit}
-                className="flex items-center gap-1.5 cursor-pointer"
-              >
-                {isSubmitting && submittingType === 'DRAFT' ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                ) : null}
-                {isPending ? 'Unsubmit and save draft' : 'Save draft'}
-              </Button>
-            )}
+          <div className="flex items-center">
+            <div
+              className={cn(
+                'flex items-center transition-all duration-300 ease-in-out overflow-hidden',
+                footerState.secondary?.isVisible
+                  ? 'max-w-xs opacity-100 mr-3'
+                  : 'max-w-0 opacity-0 pointer-events-none mr-0',
+              )}
+            >
+              {footerState.secondary && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={footerState.secondary.disabled}
+                  onClick={
+                    footerState.secondary.type === 'save_draft'
+                      ? handleSaveEdit
+                      : handleSaveDraftStep4
+                  }
+                  className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  {footerState.secondary.isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                  ) : null}
+                  {footerState.secondary.label}
+                </Button>
+              )}
+            </div>
 
-            {/* Save as draft on Step 4 (regardless of isEditMode, redirects back) */}
-            {isEditable && currentStep === 4 && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isSubmitting}
-                onClick={handleSaveDraftStep4}
-                className="flex items-center gap-1.5 cursor-pointer"
-              >
-                {isSubmitting && submittingType === 'DRAFT' ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                ) : null}
-                Save as draft
-              </Button>
-            )}
-
-            {/* Next or Submit or Back to Campaigns */}
-            {currentStep < 4 ? (
+            {footerState.primary.type === 'next' ? (
               <Button
                 type="button"
                 onClick={handleNext}
                 className="flex items-center gap-1.5 cursor-pointer"
               >
-                Next <ArrowRight className="h-4 w-4" />
+                {footerState.primary.label} <ArrowRight className="h-4 w-4" />
               </Button>
-            ) : isEditable ? (
+            ) : footerState.primary.type === 'submit' ? (
               <Button
                 type="button"
-                disabled={isSubmitting}
+                disabled={footerState.primary.disabled}
                 onClick={handleSubmitApproval}
                 className="flex items-center gap-1.5 cursor-pointer bg-primary hover:bg-primary/95 text-white"
               >
-                {isSubmitting && submittingType === 'PENDING' ? (
+                {footerState.primary.isLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
                 ) : (
                   <Upload className="h-4 w-4" />
                 )}
-                Submit for approval
+                {footerState.primary.label}
               </Button>
             ) : (
               <Button
@@ -476,12 +482,22 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
                 onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
                 className="flex items-center gap-1.5 cursor-pointer bg-primary hover:bg-primary/95 text-white"
               >
-                Back to My Campaigns
+                {footerState.primary.label}
               </Button>
             )}
           </div>
         </div>
       </form>
+
+      <ConfirmDialog
+        isOpen={showExitDialog}
+        onClose={handleStay}
+        onConfirm={handleLeave}
+        title="Unsaved Changes"
+        confirmLabel="Leave Page"
+      >
+        You have unsaved changes. Are you sure you want to leave?
+      </ConfirmDialog>
     </div>
   );
 }

@@ -17,8 +17,10 @@ import { Button } from '@/shared/components/ui/Button';
 import { cn } from '@/shared/utils/cn';
 import { formatNumberWithCommas } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
-import { type CampaignFormValues, isEmptyHtml } from '../../hooks/useCampaignForm';
+import type { CampaignFormValues } from '../../hooks/useCampaignForm';
+import { isEmptyHtml } from '../../hooks/useCampaignForm';
 import type { CampaignMedia } from '../../types';
+import { isStep1Valid, isStep2Valid, isStep3Valid } from './stepState';
 
 interface Step4ReviewProps {
   watch: UseFormWatch<CampaignFormValues>;
@@ -26,6 +28,7 @@ interface Step4ReviewProps {
   allCategories: Category[];
   onJumpToStep: (step: number) => void;
   disabled?: boolean;
+  payOSConnected?: boolean;
 }
 
 const getPriorityBadgeClass = (priority?: string) => {
@@ -47,6 +50,7 @@ export function Step4Review({
   allCategories,
   onJumpToStep,
   disabled = false,
+  payOSConnected = true,
 }: Step4ReviewProps) {
   const values = watch();
   const coverImage = uploadedMedia.find((m) => m.isCover);
@@ -58,17 +62,9 @@ export function Step4Review({
     .filter(Boolean) as string[];
 
   // Validation status
-  const isBasicValid = !!(
-    values.title?.trim() &&
-    values.categories &&
-    values.categories.length > 0 &&
-    values.priority
-  );
-  const isMediaValid = !!(coverImage && values.description && !isEmptyHtml(values.description));
-  const isDonationValid = !!(
-    (values.acceptsMoney || values.acceptsGoods) &&
-    (!values.acceptsMoney || (values.target && Number(values.target) > 0))
-  );
+  const isBasicValid = isStep1Valid(values);
+  const isMediaValid = isStep2Valid(values, uploadedMedia);
+  const isDonationValid = isStep3Valid(values, payOSConnected);
   const isReady = isBasicValid && isMediaValid && isDonationValid;
 
   return (
@@ -216,7 +212,10 @@ export function Step4Review({
                   ))}
                 </div>
               ) : (
-                <p className="text-gray-400 italic">No categories selected</p>
+                <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                  <span>At least one category is required before submitting for approval.</span>
+                </div>
               )}
             </div>
 
@@ -224,16 +223,19 @@ export function Step4Review({
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Duration
               </span>
-              <p className="text-gray-800 font-medium">
+              <div className="text-gray-800 font-medium">
                 {values.startDate && values.endDate ? (
-                  <>
+                  <p>
                     {values.startDate} <ChevronRight className="inline h-3 w-3 text-gray-400" />{' '}
                     {values.endDate}
-                  </>
+                  </p>
                 ) : (
-                  <span className="text-gray-400 italic">No dates set</span>
+                  <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                    <span>Start and end dates are required before submitting for approval.</span>
+                  </div>
                 )}
-              </p>
+              </div>
             </div>
           </div>
         </div>
@@ -273,9 +275,14 @@ export function Step4Review({
                     />
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 text-red-500 font-medium text-xs bg-red-50/50 p-2.5 rounded-lg border border-red-100 w-fit">
-                    <AlertTriangle className="h-4 w-4 text-red-500" />
-                    <span>Cover image is required before submitting for approval.</span>
+                  <div className="relative rounded-xl border border-dashed border-amber-200 aspect-video bg-amber-50/10 flex flex-col items-center justify-center p-4 text-center w-full max-w-sm">
+                    <div className="rounded-full bg-amber-50 p-2 text-amber-600 mb-2">
+                      <AlertTriangle className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-semibold text-gray-900">No Cover Image Uploaded</p>
+                    <p className="text-[11px] text-gray-500 mt-1 max-w-[240px]">
+                      A cover image is required before submitting your campaign for approval.
+                    </p>
                   </div>
                 )}
               </div>
@@ -319,16 +326,24 @@ export function Step4Review({
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Story Description
               </span>
-              {values.description ? (
+              {values.description && !isEmptyHtml(values.description) ? (
                 <div
                   className="prose prose-sm max-w-none text-gray-700 bg-gray-50 rounded-xl p-3.5 border border-gray-100 max-h-48 overflow-y-auto mt-1"
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: description is HTML from rich text editor, sanitized with DOMPurify
                   dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(values.description) }}
                 />
               ) : (
-                <div className="flex items-center gap-2 text-red-500 font-medium text-xs bg-red-50/50 p-2.5 rounded-lg border border-red-100 w-fit mt-1">
-                  <AlertTriangle className="h-4 w-4 text-red-500" />
-                  <span>Story description is required before submitting for approval.</span>
+                <div className="border border-dashed border-amber-200 rounded-xl bg-amber-50/10 p-6 flex flex-col items-center justify-center text-center mt-1">
+                  <div className="rounded-full bg-amber-50 p-2.5 text-amber-600 mb-2">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <p className="text-xs font-semibold text-gray-900">
+                    No Story Description Provided
+                  </p>
+                  <p className="text-[11px] text-gray-500 mt-1 max-w-md">
+                    A detailed story description is required to help supporters understand your
+                    campaign's mission. Please add one in Step 2.
+                  </p>
                 </div>
               )}
             </div>
@@ -393,9 +408,9 @@ export function Step4Review({
                   values.target ? (
                     `${formatNumberWithCommas(values.target)} VND`
                   ) : (
-                    <div className="flex items-center gap-2 text-red-500 font-medium text-xs bg-red-50/50 p-2.5 rounded-lg border border-red-100 w-fit">
-                      <AlertTriangle className="h-4 w-4 text-red-500" />
-                      <span>Target amount is required</span>
+                    <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
+                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                      <span>Target amount is required before submitting for approval.</span>
                     </div>
                   )
                 ) : (
@@ -431,9 +446,10 @@ export function Step4Review({
                         />
                       </div>
                     ) : (
-                      <span className="text-red-500 font-semibold text-xs block mt-1">
-                        Missing QR Image
-                      </span>
+                      <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                        <span>Transfer QR Code image is required for manual QR payments.</span>
+                      </div>
                     )}
                   </div>
                 )}
