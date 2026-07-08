@@ -29,3 +29,15 @@ export interface AdminUpdateUserRequest {
   role: UserRole;
   status: UserStatus;
 }
+
+export interface AdminBulkImportUserError {
+  row: number;
+  field: string;
+  message: string;
+}
+
+export interface AdminBulkImportUserResponse {
+  createdCount: number;
+  users: AdminUserResponse[];
+  errors: AdminBulkImportUserError[];
+}

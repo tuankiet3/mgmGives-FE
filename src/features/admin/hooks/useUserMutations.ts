@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { createUser, updateUser } from '../api';
-import type { AdminCreateUserRequest, AdminUpdateUserRequest, AdminUserResponse } from '../types';
+import { createUser, importUsersFromCsv, updateUser } from '../api';
+import type {
+  AdminBulkImportUserError,
+  AdminBulkImportUserResponse,
+  AdminCreateUserRequest,
+  AdminUpdateUserRequest,
+  AdminUserResponse,
+} from '../types';
 
 interface UseUserMutationsProps {
   onSuccess?: () => void;
@@ -9,6 +15,7 @@ interface UseUserMutationsProps {
 
 export function useUserMutations({ onSuccess }: UseUserMutationsProps = {}) {
   const [isMutating, setIsMutating] = useState(false);
+  const [importErrors, setImportErrors] = useState<AdminBulkImportUserError[]>([]);
 
   const handleDeleteConfirm = async (user: AdminUserResponse) => {
     setIsMutating(true);
@@ -75,9 +82,42 @@ export function useUserMutations({ onSuccess }: UseUserMutationsProps = {}) {
     }
   };
 
+  const handleImportUsers = async (file: File) => {
+    setIsMutating(true);
+    setImportErrors([]);
+    try {
+      const response = await importUsersFromCsv(file);
+      if (response.success) {
+        const createdCount = response.result?.createdCount ?? 0;
+        toast.success(`${createdCount} user${createdCount === 1 ? '' : 's'} imported successfully`);
+        onSuccess?.();
+        return true;
+      }
+
+      setImportErrors(response.result?.errors || []);
+      toast.error(response.message || 'Failed to import users');
+      return false;
+    } catch (error) {
+      const err = error as {
+        message?: string;
+        result?: AdminBulkImportUserResponse;
+        response?: { data?: { message?: string; result?: AdminBulkImportUserResponse } };
+      };
+      const result = err.result || err.response?.data?.result;
+      setImportErrors(result?.errors || []);
+      toast.error(err.message || err.response?.data?.message || 'Failed to import users');
+      return false;
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
   return {
     isMutating,
+    importErrors,
+    setImportErrors,
     handleDeleteConfirm,
+    handleImportUsers,
     handleSaveUser,
   };
 }

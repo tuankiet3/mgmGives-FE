@@ -1,5 +1,16 @@
-import { Ban, Pencil, Plus, Search, Users, X } from 'lucide-react';
-import { useState } from 'react';
+import {
+  AlertCircle,
+  Ban,
+  FileText,
+  Loader2,
+  Pencil,
+  Plus,
+  Search,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react';
+import { type ChangeEvent, useState } from 'react';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -50,14 +61,23 @@ export default function AdminUsersPage() {
     refetch,
   } = useUserQuery();
 
-  const { handleDeleteConfirm, handleSaveUser } = useUserMutations({
+  const {
+    importErrors,
+    isMutating,
+    handleDeleteConfirm,
+    handleImportUsers,
+    handleSaveUser,
+    setImportErrors,
+  } = useUserMutations({
     onSuccess: refetch,
   });
 
   const { data: currentUser } = useAuthUser();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUserResponse | null>(null);
+  const [selectedImportFile, setSelectedImportFile] = useState<File | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUserResponse | null>(null);
 
   const handleOpenAdd = () => {
@@ -75,6 +95,38 @@ export default function AdminUsersPage() {
     setEditingUser(null);
   };
 
+  const closeImport = () => {
+    setIsImportModalOpen(false);
+    setSelectedImportFile(null);
+    setImportErrors([]);
+  };
+
+  const handleImportFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    setSelectedImportFile(event.target.files?.[0] || null);
+    setImportErrors([]);
+  };
+
+  const handleImportSubmit = async () => {
+    if (!selectedImportFile) return;
+
+    const imported = await handleImportUsers(selectedImportFile);
+    if (imported) {
+      closeImport();
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    const csv =
+      'email,fullName,phone,password,role,status\njane.doe@example.com,Jane Doe,+84 901 234 567,secret123,USER,ACTIVE\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'user-import-template.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const getStatusBadgeVariant = (status: UserStatus) => {
     switch (status) {
       case 'ACTIVE':
@@ -86,6 +138,44 @@ export default function AdminUsersPage() {
       default:
         return 'default';
     }
+  };
+
+  const getVisiblePageItems = () => {
+    const currentPageNumber = currentPage + 1;
+    const pages = new Set<number>([1, totalPages]);
+
+    for (
+      let pageNumber = Math.max(1, currentPageNumber - 1);
+      pageNumber <= Math.min(totalPages, currentPageNumber + 1);
+      pageNumber++
+    ) {
+      pages.add(pageNumber);
+    }
+
+    if (currentPageNumber <= 3) {
+      pages.add(2);
+      pages.add(3);
+      pages.add(4);
+    }
+
+    if (currentPageNumber >= totalPages - 2) {
+      pages.add(totalPages - 3);
+      pages.add(totalPages - 2);
+      pages.add(totalPages - 1);
+    }
+
+    const sortedPages = Array.from(pages)
+      .filter((pageNumber) => pageNumber >= 1 && pageNumber <= totalPages)
+      .sort((a, b) => a - b);
+
+    return sortedPages.reduce<Array<number | string>>((items, pageNumber, index) => {
+      const previousPage = sortedPages[index - 1];
+      if (previousPage && pageNumber - previousPage > 1) {
+        items.push(`ellipsis-${previousPage}-${pageNumber}`);
+      }
+      items.push(pageNumber);
+      return items;
+    }, []);
   };
 
   return (
@@ -103,16 +193,30 @@ export default function AdminUsersPage() {
             </p>
           </div>
         </div>
-        <Button
-          onClick={(e) => {
-            e.stopPropagation();
-            handleOpenAdd();
-          }}
-          className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 shadow-sm"
-        >
-          <Plus className="h-4 w-4 mr-2" />
-          New User
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsImportModalOpen(true);
+            }}
+            className="shrink-0 shadow-sm"
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            Import CSV
+          </Button>
+          <Button
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenAdd();
+            }}
+            className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 shadow-sm"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            New User
+          </Button>
+        </div>
       </div>
 
       {/* Toolbar / Filters */}
@@ -351,18 +455,27 @@ export default function AdminUsersPage() {
               >
                 Previous
               </Button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
-                  <Button
-                    key={pageNumber}
-                    onClick={() => setCurrentPage(pageNumber - 1)}
-                    variant={currentPage === pageNumber - 1 ? 'default' : 'outline'}
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                  >
-                    {pageNumber}
-                  </Button>
-                ))}
+              <div className="flex max-w-[360px] items-center justify-center gap-1 overflow-hidden">
+                {getVisiblePageItems().map((item) =>
+                  typeof item === 'number' ? (
+                    <Button
+                      key={item}
+                      onClick={() => setCurrentPage(item - 1)}
+                      variant={currentPage === item - 1 ? 'default' : 'outline'}
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                    >
+                      {item}
+                    </Button>
+                  ) : (
+                    <span
+                      key={item}
+                      className="flex h-8 w-8 items-center justify-center text-sm text-gray-400"
+                    >
+                      ...
+                    </span>
+                  ),
+                )}
               </div>
               <Button
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1))}
@@ -384,6 +497,101 @@ export default function AdminUsersPage() {
         user={editingUser}
         onSave={(data) => handleSaveUser(editingUser, data)}
       />
+
+      {/* User CSV Import Dialog */}
+      <Dialog
+        isOpen={isImportModalOpen}
+        onClose={closeImport}
+        title="Import Users"
+        className="max-w-2xl"
+        disableAnimation={true}
+        closeOnOutsideClick={!isMutating}
+      >
+        <div className="space-y-5">
+          <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+            <p className="font-medium">Required CSV columns</p>
+            <p className="mt-1 text-blue-800">email, fullName, phone, password, role, status</p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="userCsvFile" className="text-sm font-medium text-gray-700">
+                CSV File
+              </label>
+              <Button type="button" variant="outline" size="sm" onClick={handleDownloadTemplate}>
+                <FileText className="h-4 w-4" />
+                Template
+              </Button>
+            </div>
+            <label
+              htmlFor="userCsvFile"
+              className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center transition-colors hover:bg-gray-100"
+            >
+              <Upload className="mb-2 h-6 w-6 text-gray-400" />
+              <span className="text-sm font-medium text-gray-900">
+                {selectedImportFile ? selectedImportFile.name : 'Choose CSV file'}
+              </span>
+              <span className="mt-1 text-xs text-gray-500">CSV files only</span>
+              <input
+                id="userCsvFile"
+                type="file"
+                accept=".csv,text/csv"
+                className="sr-only"
+                onChange={handleImportFileChange}
+                disabled={isMutating}
+              />
+            </label>
+          </div>
+
+          {importErrors.length > 0 && (
+            <div className="rounded-lg border border-red-200 bg-red-50">
+              <div className="flex items-center gap-2 border-b border-red-200 px-4 py-3 text-sm font-medium text-red-800">
+                <AlertCircle className="h-4 w-4" />
+                {importErrors.length} validation issue{importErrors.length === 1 ? '' : 's'}
+              </div>
+              <div className="max-h-56 overflow-y-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-red-50 text-xs uppercase text-red-700">
+                    <tr>
+                      <th className="px-4 py-2 font-semibold">Row</th>
+                      <th className="px-4 py-2 font-semibold">Field</th>
+                      <th className="px-4 py-2 font-semibold">Issue</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-red-100 bg-white">
+                    {importErrors.map((error) => (
+                      <tr key={`${error.row}-${error.field}-${error.message}`}>
+                        <td className="px-4 py-2 text-gray-700">{error.row}</td>
+                        <td className="px-4 py-2 font-medium text-gray-900">{error.field}</td>
+                        <td className="px-4 py-2 text-gray-700">{error.message}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <Button type="button" variant="outline" onClick={closeImport} disabled={isMutating}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleImportSubmit}
+              disabled={!selectedImportFile || isMutating}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isMutating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              Import Users
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {/* User Ban Dialog */}
       <Dialog

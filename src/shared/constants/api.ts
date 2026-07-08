@@ -22,6 +22,7 @@ export const API_ENDPOINTS = {
   },
   ADMIN_USERS: {
     BASE: 'admin/users',
+    IMPORT_CSV: 'admin/users/import-csv',
   },
   CATEGORY: {
     LIST: 'categories',

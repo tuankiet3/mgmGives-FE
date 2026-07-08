@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import type { ApiResponse } from '@/shared/types';
 import type {
+  AdminBulkImportUserResponse,
   AdminCreateUserRequest,
   AdminUpdateUserRequest,
   AdminUserResponse,
@@ -36,6 +37,22 @@ export const createUser = async (payload: AdminCreateUserRequest) => {
   const response = await apiClient.post<ApiResponse<AdminUserResponse>>(
     API_ENDPOINTS.ADMIN_USERS.BASE,
     payload,
+  );
+  return response.data;
+};
+
+export const importUsersFromCsv = async (file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await apiClient.post<ApiResponse<AdminBulkImportUserResponse>>(
+    API_ENDPOINTS.ADMIN_USERS.IMPORT_CSV,
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
   );
   return response.data;
 };
