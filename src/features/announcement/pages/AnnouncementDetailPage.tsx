@@ -20,6 +20,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { sanitizeAnnouncementContent } from '@/shared/utils/html';
 import { AnnouncementEditorDialog } from '../components/AnnouncementEditorDialog';
+import { AnnouncementMediaGrid } from '../components/AnnouncementMediaGrid';
 import {
   useAnnouncementQuery,
   useDeleteAnnouncementMutation,
@@ -89,10 +90,9 @@ export default function AnnouncementDetailPage() {
   const announcement = announcementQuery.data;
   const campaign = campaignQuery.data;
   const canManage =
-    user?.role === 'ADMIN' ||
     campaign?.creatorId === user?.id ||
     campaign?.roleInCampaign === 'CAMPAIGN_ADMIN' ||
-    !!campaign?.campaignAdmin;
+    (!!campaign?.campaignAdmin && user?.role !== 'ADMIN');
 
   const handleDelete = async () => {
     if (!announcement) return;
@@ -101,13 +101,18 @@ export default function AnnouncementDetailPage() {
     navigate(campaignAnnouncementPath);
   };
 
-  const handleEditSubmit = async (form: { title: string; content: string }) => {
+  const handleEditSubmit = async (form: {
+    title: string;
+    content: string;
+    mediaIds?: number[];
+  }) => {
     if (!announcement) return;
     await updateAnnouncement.mutateAsync({
       announcementId: announcement.id,
       payload: {
         title: form.title,
         content: form.content,
+        mediaIds: form.mediaIds,
       },
     });
     const nextSearchParams = new URLSearchParams(searchParams);
@@ -228,6 +233,8 @@ export default function AnnouncementDetailPage() {
                 __html: sanitizeAnnouncementContent(announcement.content),
               }}
             />
+
+            <AnnouncementMediaGrid media={announcement.media || []} />
 
             <div className="mt-5 flex items-center gap-8 border-t border-gray-100 pt-4 text-gray-500">
               <button

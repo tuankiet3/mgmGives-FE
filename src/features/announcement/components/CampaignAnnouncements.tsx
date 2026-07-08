@@ -26,6 +26,7 @@ import {
 } from '../hooks';
 import type { Announcement, AudienceFilter } from '../types';
 import { AnnouncementEditorDialog } from './AnnouncementEditorDialog';
+import { AnnouncementMediaGrid } from './AnnouncementMediaGrid';
 
 const PAGE_SIZE = 5;
 const ANNOUNCEMENT_PREVIEW_TEXT_LIMIT = 180;
@@ -126,11 +127,13 @@ export function CampaignAnnouncements({
     title: string;
     content: string;
     audienceFilter?: AudienceFilter | null;
+    mediaIds?: number[];
   }) => {
     await createAnnouncement.mutateAsync({
       title: form.title,
       content: form.content,
       audienceFilter: form.audienceFilter,
+      mediaIds: form.mediaIds,
     });
     setPage(0);
     setIsEditorOpen(false);
@@ -280,6 +283,8 @@ export function CampaignAnnouncements({
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-white/0" />
                     )}
                   </div>
+
+                  <AnnouncementMediaGrid media={announcement.media || []} />
 
                   {isCollapsed && (
                     <div className="mt-2 flex justify-center">

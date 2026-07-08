@@ -1,6 +1,8 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { ImageIcon, Loader2 } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { uploadCampaignMedia } from '@/features/campaign/api/campaignApi';
+import type { CampaignMedia } from '@/features/campaign/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Dialog } from '@/shared/components/ui/Dialog';
@@ -8,13 +10,12 @@ import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
-import { getMediaUrl } from '@/shared/utils/media';
 import type { Announcement, AudienceFilter } from '../types';
+import { AnnouncementMediaGrid } from './AnnouncementMediaGrid';
 
 export type AnnouncementForm = {
   title: string;
   content: string;
-  audienceMode: 'all' | 'custom';
   audienceFilter: AudienceFilter;
 };
 
@@ -23,7 +24,6 @@ const ANNOUNCEMENT_TITLE_LIMIT = 100;
 const emptyForm: AnnouncementForm = {
   title: '',
   content: '',
-  audienceMode: 'all',
   audienceFilter: {
     includeMembers: true,
     includeFollowers: true,
@@ -42,6 +42,7 @@ interface AnnouncementEditorDialogProps {
     title: string;
     content: string;
     audienceFilter?: AudienceFilter | null;
+    mediaIds?: number[];
   }) => Promise<void>;
 }
 
@@ -55,6 +56,10 @@ export function AnnouncementEditorDialog({
   onSubmit,
 }: AnnouncementEditorDialogProps) {
   const [form, setForm] = useState<AnnouncementForm>(emptyForm);
+  const [attachedMedias, setAttachedMedias] = useState<CampaignMedia[]>([]);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const isEditing = !!initialAnnouncement;
   const plainContent = useMemo(() => htmlToText(form.content), [form.content]);
 
@@ -65,12 +70,35 @@ export function AnnouncementEditorDialog({
         ? {
             title: initialAnnouncement.title,
             content: initialAnnouncement.content,
-            audienceMode: 'all',
             audienceFilter: emptyForm.audienceFilter,
           }
         : emptyForm,
     );
+    setAttachedMedias(initialAnnouncement?.media ?? []);
   }, [initialAnnouncement, isOpen]);
+
+  const handleMediaUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setIsUploadingMedia(true);
+    let count = 0;
+    for (const file of Array.from(files)) {
+      try {
+        const uploaded = await uploadCampaignMedia(campaignId, file, false);
+        setAttachedMedias((prev) => [...prev, uploaded]);
+        count++;
+      } catch {
+        toast.error(`Failed to upload "${file.name}"`);
+      }
+    }
+    if (count > 0) {
+      toast.success(`${count} file${count > 1 ? 's' : ''} uploaded.`);
+    }
+    setIsUploadingMedia(false);
+  };
+
+  const handleMediaDelete = (mediaId: number) => {
+    setAttachedMedias((prev) => prev.filter((m) => m.id !== mediaId));
+  };
 
   const updateAudience = (field: keyof AudienceFilter, checked: boolean) => {
     setForm((current) => ({
@@ -80,11 +108,6 @@ export function AnnouncementEditorDialog({
         [field]: checked,
       },
     }));
-  };
-
-  const handleImageUpload = async (file: File) => {
-    const uploaded = await uploadCampaignMedia(campaignId, file, false);
-    return getMediaUrl(uploaded.url);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -107,11 +130,7 @@ export function AnnouncementEditorDialog({
       toast.error('Announcement content must be 5000 characters or fewer.');
       return;
     }
-    if (
-      !isEditing &&
-      form.audienceMode === 'custom' &&
-      !Object.values(form.audienceFilter).some(Boolean)
-    ) {
+    if (!isEditing && !Object.values(form.audienceFilter).some(Boolean)) {
       toast.error('Select at least one audience group.');
       return;
     }
@@ -119,7 +138,8 @@ export function AnnouncementEditorDialog({
     await onSubmit({
       title,
       content: sanitizeAnnouncementContent(form.content),
-      audienceFilter: !isEditing && form.audienceMode === 'custom' ? form.audienceFilter : null,
+      audienceFilter: !isEditing ? form.audienceFilter : null,
+      mediaIds: attachedMedias.map((m) => m.id),
     });
   };
 
@@ -138,9 +158,14 @@ export function AnnouncementEditorDialog({
         </div>
 
         <div>
-          <Label htmlFor="announcement-title" required>
-            Title
-          </Label>
+          <div className="flex justify-between items-center mb-1.5">
+            <Label htmlFor="announcement-title" required className="mb-0">
+              Title
+            </Label>
+            <span className="text-xs text-gray-400 font-medium">
+              {form.title.length} / {ANNOUNCEMENT_TITLE_LIMIT}
+            </span>
+          </div>
           <Input
             id="announcement-title"
             type="text"
@@ -153,78 +178,96 @@ export function AnnouncementEditorDialog({
         </div>
 
         <div>
-          <Label htmlFor="announcement-content" required>
-            Content
-          </Label>
+          <div className="flex justify-between items-center mb-1.5">
+            <Label htmlFor="announcement-content" required className="mb-0">
+              Content
+            </Label>
+            <span className="text-xs text-gray-400 font-medium">{form.content.length} / 5000</span>
+          </div>
           <div className="mt-1">
             <RichTextEditor
               value={form.content}
               onChange={(value) => setForm((current) => ({ ...current, content: value }))}
               placeholder="Write announcement content..."
-              onImageUpload={handleImageUpload}
               disabled={isSaving}
             />
           </div>
         </div>
 
         {!isEditing && (
-          <div className="space-y-3 rounded-lg border border-gray-100 p-4">
-            <div>
-              <Label className="text-sm font-semibold text-gray-900">Target Audience</Label>
-              <p className="text-xs text-gray-500">
-                Choose who will receive notifications for this announcement.
-              </p>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-gray-100 bg-gray-50/50 p-4">
+            <Label className="text-sm font-semibold text-gray-900 mb-0 shrink-0">
+              Target Audience
+            </Label>
+            <div className="flex flex-wrap items-center gap-6 sm:ml-auto">
+              <Checkbox
+                checked={form.audienceFilter.includeMembers}
+                onChange={(event) => updateAudience('includeMembers', event.target.checked)}
+                label="Members"
+                disabled={isSaving}
+              />
+              <Checkbox
+                checked={form.audienceFilter.includeFollowers}
+                onChange={(event) => updateAudience('includeFollowers', event.target.checked)}
+                label="Followers"
+                disabled={isSaving}
+              />
+              <Checkbox
+                checked={form.audienceFilter.includeDonors}
+                onChange={(event) => updateAudience('includeDonors', event.target.checked)}
+                label="Donors"
+                disabled={isSaving}
+              />
             </div>
-
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="audienceMode"
-                  checked={form.audienceMode === 'all'}
-                  onChange={() => setForm((current) => ({ ...current, audienceMode: 'all' }))}
-                  className="h-4 w-4 border-gray-300 text-primary focus:ring-primary"
-                  disabled={isSaving}
-                />
-                Everyone
-              </label>
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input
-                  type="radio"
-                  name="audienceMode"
-                  checked={form.audienceMode === 'custom'}
-                  onChange={() => setForm((current) => ({ ...current, audienceMode: 'custom' }))}
-                  className="h-4 w-4 border-gray-300 text-primary focus:ring-primary"
-                  disabled={isSaving}
-                />
-                Custom Groups
-              </label>
-            </div>
-
-            {form.audienceMode === 'custom' && (
-              <div className="flex flex-col gap-2 pl-6 pt-1">
-                <Checkbox
-                  checked={form.audienceFilter.includeMembers}
-                  onChange={(event) => updateAudience('includeMembers', event.target.checked)}
-                  label="Campaign Members"
-                  disabled={isSaving}
-                />
-                <Checkbox
-                  checked={form.audienceFilter.includeFollowers}
-                  onChange={(event) => updateAudience('includeFollowers', event.target.checked)}
-                  label="Followers"
-                  disabled={isSaving}
-                />
-                <Checkbox
-                  checked={form.audienceFilter.includeDonors}
-                  onChange={(event) => updateAudience('includeDonors', event.target.checked)}
-                  label="Donors"
-                  disabled={isSaving}
-                />
-              </div>
-            )}
           </div>
         )}
+
+        {/* Media Attachments Section */}
+        <div className="space-y-3 border-t border-gray-100 pt-4">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="media-file-input" className="mb-0">
+              Media Attachments
+            </Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploadingMedia || isSaving}
+              className="flex items-center gap-1.5"
+            >
+              {isUploadingMedia ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ImageIcon className="h-4 w-4" />
+              )}
+              Add media
+            </Button>
+            <input
+              ref={fileInputRef}
+              id="media-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+              multiple
+              className="hidden"
+              onChange={(e) => handleMediaUpload(e.target.files)}
+              onClick={(e) => {
+                (e.target as HTMLInputElement).value = '';
+              }}
+            />
+          </div>
+
+          {attachedMedias.length > 0 && (
+            <div className="mt-2">
+              <AnnouncementMediaGrid
+                media={attachedMedias}
+                isEditable={true}
+                onRemove={handleMediaDelete}
+                onReorder={setAttachedMedias}
+              />
+            </div>
+          )}
+        </div>
 
         <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

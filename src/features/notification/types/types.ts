@@ -4,7 +4,8 @@ export type NotificationType =
   | 'CAMPAIGN_DONATION_SUMMARY'
   | 'CAMPAIGN_MILESTONE_REACHED'
   | 'CAMPAIGN_WHALE_DONATION'
-  | 'CAMPAIGN_RESULT_POSTED';
+  | 'CAMPAIGN_RESULT_POSTED'
+  | 'CAMPAIGN_ANNOUNCEMENT';
 
 export interface NotificationPayload {
   notificationId: number;

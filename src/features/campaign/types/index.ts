@@ -34,6 +34,8 @@ export interface CampaignMedia {
   url: string;
   mediaType: string;
   isCover: boolean;
+  caption?: string | null;
+  displayOrder?: number;
 }
 
 export interface CampaignResponse {

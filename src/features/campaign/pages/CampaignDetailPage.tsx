@@ -47,6 +47,8 @@ export default function CampaignDetailPage() {
   const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
   const isCampaignAdmin =
     isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const canManageAnnouncements =
+    !!isCampaignCreator || isCampaignMemberAdmin || (!!campaign?.campaignAdmin && !isSystemAdmin);
 
   const donationsProps = useCampaignDonations(id);
   const queryClient = useQueryClient();
@@ -310,7 +312,7 @@ export default function CampaignDetailPage() {
                 <CampaignAnnouncements
                   campaignId={campaign.id}
                   campaignName={campaign.title}
-                  canManage={isCampaignAdmin}
+                  canManage={canManageAnnouncements}
                 />
               )}
               {activeTab === 'meetings' && (

@@ -1,3 +1,5 @@
+import type { CampaignMedia } from '@/features/campaign/types';
+
 export interface AnnouncementUserSummary {
   id: number;
   name: string | null;
@@ -12,6 +14,7 @@ export interface Announcement {
   createdBy: AnnouncementUserSummary | null;
   createdAt: string;
   updatedAt: string;
+  media?: CampaignMedia[];
 }
 
 export interface AudienceFilter {
@@ -24,11 +27,13 @@ export interface CreateAnnouncementRequest {
   title: string;
   content: string;
   audienceFilter?: AudienceFilter | null;
+  mediaIds?: number[];
 }
 
 export interface UpdateAnnouncementRequest {
   title: string;
   content: string;
+  mediaIds?: number[];
 }
 
 export interface AnnouncementPage<T> {
