@@ -72,8 +72,7 @@ export async function rejectCampaignDonation(
 ): Promise<StandardApiResponse<DonationResponseData>> {
   const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
     `/donations/${id}/reject`,
-    null,
-    { params: { reason } },
+    { reason },
   );
   return response.data;
 }

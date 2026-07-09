@@ -115,8 +115,9 @@ export default function CampaignDetailApprovalsPage() {
       setRejectReason('');
     },
     onError: (err: unknown) => {
-      const error = err as { message?: string };
-      toast.error(error.message || 'Failed to reject donation.');
+      const error = err as { message?: string; result?: Record<string, string> };
+      const fieldError = error.result ? Object.values(error.result)[0] : undefined;
+      toast.error(fieldError || error.message || 'Failed to reject donation.');
     },
   });
 
