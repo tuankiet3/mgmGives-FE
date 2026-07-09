@@ -1,12 +1,10 @@
-import { Check, Clock, Edit3, Eye, Megaphone, Search, Trash2, TrendingUp, X } from 'lucide-react';
+import { Check, Clock, Eye, Megaphone, Search, TrendingUp, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
 import { useCategories } from '@/features/category/hooks/useCategories';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
-import { Dialog } from '@/shared/components/ui/Dialog';
 import {
   Select,
   SelectContent,
@@ -70,7 +68,6 @@ const formatCurrency = (amount: number) => {
 
 export default function AdminCampaignsPage() {
   const navigate = useNavigate();
-  const { data: currentUser } = useAuthUser();
   const { data: categories = [] } = useCategories();
 
   // Stats Metrics State
@@ -94,7 +91,6 @@ export default function AdminCampaignsPage() {
 
   // Dialog/Modal State
   const [campaignToReject, setCampaignToReject] = useState<AdminCampaignResponse | null>(null);
-  const [campaignToDelete, setCampaignToDelete] = useState<AdminCampaignResponse | null>(null);
 
   const requestCountRef = useRef(0);
 
@@ -184,7 +180,7 @@ export default function AdminCampaignsPage() {
   };
 
   // Mutation hooks
-  const { handleApprove, handleReject, handleDelete } = useAdminCampaignMutations({
+  const { handleApprove, handleReject } = useAdminCampaignMutations({
     onSuccess: handleRefresh,
   });
 
@@ -198,17 +194,6 @@ export default function AdminCampaignsPage() {
 
   const onRejectConfirm = async (campaignId: number, reason: string) => {
     await handleReject(campaignId, reason);
-  };
-
-  const onDeleteRequest = (campaign: AdminCampaignResponse) => {
-    setCampaignToDelete(campaign);
-  };
-
-  const onDeleteConfirm = async () => {
-    if (campaignToDelete) {
-      await handleDelete(campaignToDelete.id);
-      setCampaignToDelete(null);
-    }
   };
 
   const onViewDetails = (campaign: AdminCampaignResponse) => {
@@ -425,32 +410,6 @@ export default function AdminCampaignsPage() {
                         <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600" />
                       </Button>
 
-                      {/* Edit campaign */}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => navigate(`/my-campaigns/${campaign.id}/edit`)}
-                        title="Edit Campaign"
-                        className="h-8 w-8 rounded-lg"
-                      >
-                        <Edit3 className="h-4 w-4 text-gray-500 hover:text-blue-600" />
-                      </Button>
-
-                      {/* Delete campaign */}
-                      {currentUser &&
-                        campaign.creatorId === currentUser.id &&
-                        (campaign.status === 'PENDING' || campaign.status === 'REJECTED') && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => onDeleteRequest(campaign)}
-                            title="Delete Campaign"
-                            className="h-8 w-8 rounded-lg"
-                          >
-                            <Trash2 className="h-4 w-4 text-gray-500 hover:text-red-600" />
-                          </Button>
-                        )}
-
                       {/* Approve & Reject (Only shown for PENDING campaigns) */}
                       {campaign.status === 'PENDING' && (
                         <>
@@ -565,30 +524,6 @@ export default function AdminCampaignsPage() {
         campaign={campaignToReject}
         onConfirm={onRejectConfirm}
       />
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog
-        isOpen={campaignToDelete !== null}
-        onClose={() => setCampaignToDelete(null)}
-        title="Delete Campaign"
-      >
-        <div className="mt-2">
-          <p className="text-sm text-gray-500">
-            Are you sure you want to delete the campaign{' '}
-            <span className="font-semibold text-gray-900">"{campaignToDelete?.title}"</span>? This
-            action is permanent and cannot be undone.
-          </p>
-        </div>
-
-        <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
-          <Button type="button" variant="outline" onClick={() => setCampaignToDelete(null)}>
-            Cancel
-          </Button>
-          <Button type="button" variant="destructive" onClick={onDeleteConfirm}>
-            Delete
-          </Button>
-        </div>
-      </Dialog>
     </div>
   );
 }
