@@ -46,7 +46,10 @@ function getNotificationToastContent(notification: NotificationPayload) {
       return { title: `📣 ${notification.title}`, description: notification.message };
 
     case 'CAMPAIGN_ANNOUNCEMENT':
-      return { title: `📢 ${notification.title}`, description: notification.message };
+      return {
+        title: `📢 ${notification.title}`,
+        description: `"${notification.message}"`,
+      };
 
     default:
       return { title: notification.title, description: notification.message };

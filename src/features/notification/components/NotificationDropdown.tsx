@@ -13,6 +13,23 @@ interface NotificationDropdownProps {
   onClose: () => void;
 }
 
+function getNotificationIcon(type: string): string {
+  switch (type) {
+    case 'CAMPAIGN_ANNOUNCEMENT':
+      return '📢';
+    case 'DONATION_CONFIRMED':
+      return '💖';
+    case 'CAMPAIGN_DONATION_CONFIRMED':
+      return '🎉';
+    case 'CAMPAIGN_RESULT_POSTED':
+      return '📣';
+    case 'CAMPAIGN_STATUS_CHANGED':
+      return '🔔';
+    default:
+      return '🔔';
+  }
+}
+
 export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onClose }) => {
   const navigate = useNavigate();
 
@@ -94,7 +111,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
                           : 'font-semibold text-gray-900'
                       }`}
                     >
-                      {notification.title}
+                      {getNotificationIcon(notification.type)} {notification.title}
                     </p>
                     <p
                       className={`text-sm mt-0.5 line-clamp-2 ${
