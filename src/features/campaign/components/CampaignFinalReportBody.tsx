@@ -1,6 +1,8 @@
 import DOMPurify from 'dompurify';
 import { Eye, Share2 } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
@@ -17,22 +19,7 @@ export function CampaignFinalReportBody({
   campaignResult,
 }: CampaignFinalReportBodyProps) {
   const navigate = useNavigate();
-
-  const handleShare = async () => {
-    if (navigator.share) {
-      navigator
-        .share({ title: `Final Report — ${campaign.title}`, url: window.location.href })
-        .catch(() => {});
-    } else {
-      try {
-        await navigator.clipboard.writeText(window.location.href);
-        const { toast } = await import('sonner');
-        toast.success('Link copied to clipboard!');
-      } catch {
-        // clipboard permission denied — silently skip
-      }
-    }
-  };
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   const galleryMedia = (campaign.medias ?? []).filter((m) => !m.isCover && !!(m.url ?? m.mediaUrl));
 
@@ -134,7 +121,7 @@ export function CampaignFinalReportBody({
       <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-100">
         <button
           type="button"
-          onClick={handleShare}
+          onClick={() => setIsShareOpen(true)}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
         >
           <Share2 className="h-4 w-4" />
@@ -153,6 +140,14 @@ export function CampaignFinalReportBody({
         Questions about this final report? Contact{' '}
         <span className="font-medium text-gray-600">{campaign.creatorName}</span>.
       </p>
+
+      <AnnouncementShareDialog
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        shareUrl={window.location.href}
+        announcementTitle={`Final Report — ${campaign.title}`}
+        dialogTitle="Share Final Report"
+      />
     </div>
   );
 }
