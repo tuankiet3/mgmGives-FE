@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import { useAuthUser } from '@/features/auth/hooks';
 import {
   followCampaign,
@@ -50,6 +51,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
   const [isTogglingJoin, setIsTogglingJoin] = useState(false);
   const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
   const [showUnjoinConfirm, setShowUnjoinConfirm] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   const isOwnCampaign = user?.id === campaign.creatorId;
   const isSystemAdmin = user?.role === 'ADMIN';
@@ -446,6 +448,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
           )}
           <button
             type="button"
+            onClick={() => setIsShareOpen(true)}
             className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-800 hover:bg-slate-50 transition-all duration-200 cursor-pointer rounded-xl py-2"
           >
             <Share2 className="w-4 h-4" /> Share
@@ -523,6 +526,14 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
         <span className="font-semibold text-gray-900">"{campaign.title}"</span>? This action cannot
         be undone.
       </ConfirmDialog>
+
+      <AnnouncementShareDialog
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        shareUrl={window.location.href}
+        announcementTitle={campaign.title}
+        dialogTitle="Share Campaign"
+      />
     </div>
   );
 }

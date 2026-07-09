@@ -8,6 +8,7 @@ interface AnnouncementShareDialogProps {
   onClose: () => void;
   shareUrl: string;
   announcementTitle: string;
+  dialogTitle?: string;
 }
 
 export function AnnouncementShareDialog({
@@ -15,6 +16,7 @@ export function AnnouncementShareDialog({
   onClose,
   shareUrl,
   announcementTitle,
+  dialogTitle,
 }: AnnouncementShareDialogProps) {
   const [copied, setCopied] = useState(false);
   const qrRef = useRef<HTMLDivElement>(null);
@@ -81,7 +83,12 @@ export function AnnouncementShareDialog({
   }
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} title="Share Announcement" className="max-w-sm">
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={dialogTitle || 'Share Announcement'}
+      className="max-w-sm"
+    >
       {/* Announcement title preview */}
       <p className="text-sm text-gray-500 mb-5 line-clamp-2 leading-relaxed">
         <span className="font-medium text-gray-800">"{displayTitle}"</span>
