@@ -37,7 +37,7 @@ export interface DonationResponseData {
   campaignName: string;
   donorName?: string;
   type: DonationType;
-  amount?: number | null;
+  amount?: number | string | null;
   detail?: string | null;
   isAnonymous: boolean;
   status: DonationStatus;

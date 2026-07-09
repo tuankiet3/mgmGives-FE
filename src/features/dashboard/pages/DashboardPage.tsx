@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
@@ -15,33 +16,44 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-// Campaign cover images (rotated by campaign ID since DB has no image field)
-import img0 from '@/assets/image/587060747_1431972062266474_4260127970844541890_n.jpg';
-import img1 from '@/assets/image/587076095_1431972252266455_2724063343294000030_n.jpg';
-import img2 from '@/assets/image/587166980_1431972155599798_2870125998105226046_n.jpg';
-import img3 from '@/assets/image/587552566_1431972432266437_3626031113326396229_n.jpg';
-import img4 from '@/assets/image/587797709_1431971872266493_6845680819369462396_n (1).jpg';
-import img5 from '@/assets/image/587917354_1431971958933151_4503624089503503278_n.jpg';
-import img6 from '@/assets/image/588438542_1431972205599793_3469771675844585170_n.jpg';
-import img7 from '@/assets/image/588471027_1431972238933123_2350945228291246321_n.jpg';
-import img8 from '@/assets/image/588562958_1431972428933104_8072517601409147699_n.jpg';
-import img9 from '@/assets/image/589645709_1431972215599792_7382593888191806808_n.jpg';
+
 import { useAuthUser } from '@/features/auth/hooks';
 import { TempDashboard } from '@/features/auth/pages';
 import { type DashboardOverviewData, getDashboardOverview } from '@/features/dashboard/api';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import { ROUTES } from '@/shared/constants/routes';
 import { filterCardDescription } from '@/shared/utils/html';
+import { getMediaUrl } from '@/shared/utils/media';
 
-const CAMPAIGN_IMAGES = [img0, img1, img2, img3, img4, img5, img6, img7, img8, img9];
+const containerVariants = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.05,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 15 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: {
+      type: 'spring' as const,
+      stiffness: 100,
+      damping: 15,
+    },
+  },
+};
 
 const getActivityIconAndStyle = (act: {
-  type: 'NOTIFICATION' | 'ANNOUNCEMENT';
+  type: 'NOTIFICATION' | 'ANNOUNCEMENT' | 'DONATION';
   title: string;
   message: string;
 }) => {
-  const isNoti = act.type === 'NOTIFICATION';
-  if (!isNoti) {
+  if (act.type === 'ANNOUNCEMENT') {
     return {
       icon: <Megaphone className="h-4.5 w-4.5" />,
       style:
@@ -51,7 +63,8 @@ const getActivityIconAndStyle = (act: {
 
   const msg = act.message.toLowerCase();
   const title = act.title.toLowerCase();
-  const isDonation = msg.includes('donation') || title.includes('donation');
+  const isDonation =
+    act.type === 'DONATION' || msg.includes('donation') || title.includes('donation');
 
   if (isDonation) {
     if (
@@ -65,17 +78,18 @@ const getActivityIconAndStyle = (act: {
         style: 'bg-red-50/80 text-red-600 border-red-100/30 shadow-[0_0_10px_rgba(239,68,68,0.08)]',
       };
     }
-    // Default to successful donation update (Emerald Heart)
+    // Default to successful donation update (Blue Heart)
     return {
       icon: <Heart className="h-4.5 w-4.5 fill-current" />,
       style:
-        'bg-emerald-50/80 text-emerald-600 border-emerald-100/30 shadow-[0_0_10px_rgba(16,185,129,0.08)]',
+        'bg-blue-50/80 text-blue-600 border-blue-100/30 shadow-[0_0_10px_rgba(37,99,235,0.08)]',
     };
   }
 
   return {
     icon: <Bell className="h-4.5 w-4.5" />,
-    style: 'bg-blue-50/80 text-blue-600 border-blue-100/30 shadow-[0_0_10px_rgba(37,99,235,0.08)]',
+    style:
+      'bg-indigo-50/80 text-indigo-600 border-indigo-100/30 shadow-[0_0_10px_rgba(79,70,229,0.08)]',
   };
 };
 
@@ -208,21 +222,28 @@ export default function DashboardPage() {
 
   return (
     <div className="relative min-h-screen bg-[#F8FAFC] -m-6 p-6 lg:-m-8 lg:p-8 overflow-hidden">
-      {/* Subtle radial mesh gradient circles in background */}
-      <div className="absolute top-10 left-1/4 w-96 h-96 bg-blue-100/30 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/3 right-1/4 w-[450px] h-[450px] bg-indigo-100/20 rounded-full blur-3xl pointer-events-none" />
+      {/* Dynamic blurred glow spots in background */}
+      <div className="absolute top-10 left-1/4 w-[450px] h-[450px] bg-blue-100/25 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-10 right-1/4 w-[500px] h-[500px] bg-indigo-100/20 rounded-full blur-[120px] pointer-events-none" />
 
-      <div className="relative z-10 space-y-8 pb-8">
-        {/* 1. Hero Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-indigo-650 to-blue-900 text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6 shadow-[0_15px_30px_-10px_rgba(37,99,235,0.3)] border border-white/10 group">
-          {/* Glow sphere background elements inside banner */}
-          <div className="absolute -right-16 -top-16 w-64 h-64 bg-cyan-400/20 rounded-full blur-3xl pointer-events-none animate-pulse duration-5000" />
-          <div className="absolute left-1/4 -bottom-16 w-48 h-48 bg-indigo-400/25 rounded-full blur-3xl pointer-events-none animate-pulse duration-4000" />
-          {/* Sparkling mesh overlay */}
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="relative z-10 space-y-8 pb-8"
+      >
+        {/* 1. Hero Welcome Banner */}
+        <motion.div
+          variants={itemVariants}
+          className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-650 to-indigo-900 text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6 shadow-[0_20px_50px_rgba(37,99,235,0.2)] border border-white/10 group"
+        >
+          {/* Glowing mesh accents */}
+          <div className="absolute -right-20 -top-20 w-80 h-80 bg-cyan-400/20 rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-1000" />
+          <div className="absolute left-1/3 -bottom-20 w-64 h-64 bg-indigo-400/30 rounded-full blur-3xl pointer-events-none" />
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/5 via-transparent to-transparent pointer-events-none" />
 
-          <div className="space-y-2.5 relative z-10">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white/95 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md border border-white/5">
+          <div className="space-y-3.5 relative z-10">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white/90 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md border border-white/5 shadow-sm">
               ✨ Welcome back
             </span>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-clip-text bg-gradient-to-r from-white via-white to-cyan-100">
@@ -234,29 +255,37 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0 relative z-10">
-            <button
+            <motion.button
+              whileHover={{ scale: 1.03, y: -1 }}
+              whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => navigate(ROUTES.CAMPAIGNS)}
-              className="px-5 py-3 bg-white hover:bg-slate-50 text-blue-600 font-bold rounded-xl text-xs md:text-sm transition-all duration-300 shadow-[0_4px_12px_rgba(255,255,255,0.15)] hover:shadow-[0_8px_24px_rgba(255,255,255,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] flex items-center gap-1.5 cursor-pointer"
+              className="px-5 py-3 bg-white hover:bg-slate-50 text-blue-600 font-bold rounded-xl text-xs md:text-sm transition-colors duration-250 shadow-[0_4px_12px_rgba(255,255,255,0.15)] flex items-center gap-1.5 cursor-pointer"
             >
               Browse campaigns
               <ArrowUpRight className="h-4 w-4" />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
+              whileHover={{ scale: 1.03, y: -1 }}
+              whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
-              className="px-5 py-3 bg-white/10 hover:bg-white/15 border border-white/10 hover:border-white/20 text-white font-bold rounded-xl text-xs md:text-sm transition-all duration-300 backdrop-blur-md active:scale-[0.98] cursor-pointer"
+              className="px-5 py-3 bg-white/10 hover:bg-white/15 border border-white/10 hover:border-white/20 text-white font-bold rounded-xl text-xs md:text-sm transition-colors duration-250 backdrop-blur-md cursor-pointer"
             >
               Start a campaign
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </motion.div>
 
         {/* 2. Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Card: Total Donated */}
-          <div className="relative overflow-hidden rounded-2xl border border-white bg-white/90 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.045)] ring-1 ring-black/[0.02] hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 group flex items-center justify-between gap-4">
-            <div className="space-y-1">
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ y: -4, scale: 1.01 }}
+            className="relative overflow-hidden rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.01] hover:border-emerald-100/50 transition-all duration-300 group flex items-center justify-between gap-4"
+          >
+            <div className="space-y-1 relative z-10">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                 Total Donated
               </p>
@@ -265,14 +294,18 @@ export default function DashboardPage() {
               </h3>
               <p className="text-[10px] text-gray-400 font-semibold">Total amount contributed</p>
             </div>
-            <div className="h-11 w-11 rounded-xl bg-emerald-50/80 text-emerald-600 border border-emerald-100/50 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(16,185,129,0.12)] group-hover:shadow-[0_0_20px_rgba(16,185,129,0.25)] transition-all duration-300">
+            <div className="h-12 w-12 rounded-2xl bg-emerald-50/80 text-emerald-600 border border-emerald-100/40 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(16,185,129,0.08)] group-hover:scale-105 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-350 relative z-10">
               <Heart className="h-5.5 w-5.5 fill-current" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Card: Active Campaigns */}
-          <div className="relative overflow-hidden rounded-2xl border border-white bg-white/90 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.045)] ring-1 ring-black/[0.02] hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 group flex items-center justify-between gap-4">
-            <div className="space-y-1">
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ y: -4, scale: 1.01 }}
+            className="relative overflow-hidden rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.01] hover:border-blue-100/50 transition-all duration-300 group flex items-center justify-between gap-4"
+          >
+            <div className="space-y-1 relative z-10">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                 Active Campaigns
               </p>
@@ -283,14 +316,18 @@ export default function DashboardPage() {
                 Running campaigns on platform
               </p>
             </div>
-            <div className="h-11 w-11 rounded-xl bg-blue-50/80 text-blue-600 border border-blue-100/50 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(37,99,235,0.12)] group-hover:shadow-[0_0_20px_rgba(37,99,235,0.25)] transition-all duration-300">
+            <div className="h-12 w-12 rounded-2xl bg-blue-50/80 text-blue-600 border border-blue-100/40 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(37,99,235,0.08)] group-hover:scale-105 group-hover:bg-blue-500 group-hover:text-white transition-all duration-350 relative z-10">
               <TrendingUp className="h-5.5 w-5.5" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Card: Followed Campaigns */}
-          <div className="relative overflow-hidden rounded-2xl border border-white bg-white/90 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.045)] ring-1 ring-black/[0.02] hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 group flex items-center justify-between gap-4">
-            <div className="space-y-1">
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ y: -4, scale: 1.01 }}
+            className="relative overflow-hidden rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.01] hover:border-amber-100/50 transition-all duration-300 group flex items-center justify-between gap-4"
+          >
+            <div className="space-y-1 relative z-10">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                 Followed Campaigns
               </p>
@@ -299,14 +336,18 @@ export default function DashboardPage() {
               </h3>
               <p className="text-[10px] text-gray-400 font-semibold">Campaigns you are following</p>
             </div>
-            <div className="h-11 w-11 rounded-xl bg-amber-50/80 text-amber-600 border border-amber-100/50 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(245,158,11,0.12)] group-hover:shadow-[0_0_20px_rgba(245,158,11,0.25)] transition-all duration-300">
+            <div className="h-12 w-12 rounded-2xl bg-amber-50/80 text-amber-600 border border-amber-100/40 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(245,158,11,0.08)] group-hover:scale-105 group-hover:bg-amber-500 group-hover:text-white transition-all duration-350 relative z-10">
               <Bell className="h-5.5 w-5.5" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Card: Completed Campaigns */}
-          <div className="relative overflow-hidden rounded-2xl border border-white bg-white/90 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.045)] ring-1 ring-black/[0.02] hover:-translate-y-1 hover:scale-[1.02] transition-all duration-300 group flex items-center justify-between gap-4">
-            <div className="space-y-1">
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ y: -4, scale: 1.01 }}
+            className="relative overflow-hidden rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.01] hover:border-purple-100/50 transition-all duration-300 group flex items-center justify-between gap-4"
+          >
+            <div className="space-y-1 relative z-10">
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                 Completed Campaigns
               </p>
@@ -315,14 +356,14 @@ export default function DashboardPage() {
               </h3>
               <p className="text-[10px] text-gray-400 font-semibold">Finished campaigns</p>
             </div>
-            <div className="h-11 w-11 rounded-xl bg-purple-50/80 text-purple-600 border border-purple-100/50 flex items-center justify-center shrink-0 shadow-[0_0_15px_rgba(147,51,234,0.12)] group-hover:shadow-[0_0_20px_rgba(147,51,234,0.25)] transition-all duration-300">
+            <div className="h-12 w-12 rounded-2xl bg-purple-50/80 text-purple-600 border border-purple-100/40 flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(147,51,234,0.08)] group-hover:scale-105 group-hover:bg-purple-500 group-hover:text-white transition-all duration-350 relative z-10">
               <Award className="h-5.5 w-5.5" />
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* 3. Recommended Campaigns */}
-        <div className="space-y-5 pt-2">
+        <motion.div variants={itemVariants} className="space-y-5 pt-2">
           <div className="flex justify-between items-center">
             <h2 className="text-lg font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
               <Heart className="h-5 w-5 text-red-500 fill-red-500" />
@@ -345,23 +386,23 @@ export default function DashboardPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {data.recommendedCampaigns.map((c) => {
-                const percentage =
-                  c.target > 0 ? Math.min(Math.round((c.currentRaised / c.target) * 100), 100) : 0;
-                const remainingDays = getRemainingDays(c.endDate);
-                const idNum = Number(c.id);
-                const imageIndex = Number.isNaN(idNum)
-                  ? String(c.id)
-                      .split('')
-                      .reduce((acc, char) => acc + char.charCodeAt(0), 0)
-                  : idNum;
-                const coverImage = CAMPAIGN_IMAGES[imageIndex % CAMPAIGN_IMAGES.length];
+                const targetVal = c.target || 0;
+                const raisedVal = c.currentRaised || 0;
+                const rawPercent = targetVal > 0 ? (raisedVal / targetVal) * 100 : 0;
+                const progressPercent =
+                  rawPercent > 0 && rawPercent < 0.01
+                    ? '0.01'
+                    : Math.min(100, rawPercent).toFixed(2);
+                const remainingDays = getRemainingDays(c.endDate || '');
+                const coverImage = getMediaUrl(c.coverImageUrl);
 
                 return (
-                  <button
+                  <motion.button
                     key={c.id}
+                    whileHover={{ y: -6, scale: 1.005 }}
                     type="button"
                     onClick={() => navigate(`/campaigns/${c.id}`)}
-                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white bg-white/90 shadow-[0_8px_30px_rgb(0,0,0,0.025)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.06)] hover:border-blue-100/80 transition-all duration-300 cursor-pointer text-left h-full w-full font-inherit focus:outline-none"
+                    className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-white bg-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.025)] hover:shadow-[0_20px_45px_rgba(0,0,0,0.055)] hover:border-blue-100/80 transition-all duration-300 cursor-pointer text-left h-full w-full font-inherit focus:outline-none"
                   >
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-50 shrink-0">
                       <img
@@ -369,7 +410,7 @@ export default function DashboardPage() {
                         alt={c.title}
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-700"
                       />
-                      <div className="absolute top-3.5 right-3.5 bg-white/90 backdrop-blur-md px-3 py-1 rounded-xl text-[10px] font-bold text-blue-600 shadow-sm border border-blue-50/20">
+                      <div className="absolute top-3.5 right-3.5 bg-white/95 backdrop-blur-md px-3 py-1 rounded-xl text-[10px] font-bold text-blue-600 shadow-sm border border-blue-50/20">
                         {remainingDays === 0 ? 'Ends Today' : `${remainingDays} days left`}
                       </div>
                     </div>
@@ -391,31 +432,31 @@ export default function DashboardPage() {
                       {/* Progress */}
                       <div className="space-y-2.5 pt-2.5 border-t border-slate-100/60">
                         <div className="flex justify-between text-[10px] font-bold">
-                          <span className="text-blue-600">{percentage}% raised</span>
-                          <span className="text-slate-800">{formatVND(c.currentRaised)}</span>
+                          <span className="text-blue-600">{progressPercent}% raised</span>
+                          <span className="text-slate-800">{formatVND(raisedVal)}</span>
                         </div>
                         <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden relative">
                           <div
                             className="h-full bg-gradient-to-r from-blue-600 to-cyan-400 rounded-full transition-all duration-500 relative after:absolute after:right-0 after:top-0 after:h-full after:w-2 after:bg-white/60 after:blur-[1px]"
-                            style={{ width: `${percentage}%` }}
+                            style={{ width: `${progressPercent}%` }}
                           />
                         </div>
                         <div className="flex justify-between text-[9px] text-slate-400 font-semibold">
-                          <span>Target: {formatVND(c.target)}</span>
+                          <span>Target: {formatVND(targetVal)}</span>
                         </div>
                       </div>
                     </div>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
           )}
-        </div>
+        </motion.div>
 
         {/* 4 & 5. Balanced 2-Column: Recent Donations & Activities */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Recent Donations */}
-          <div className="space-y-4 flex flex-col">
+          <motion.div variants={itemVariants} className="space-y-4 flex flex-col">
             <div className="flex justify-between items-center">
               <h2 className="text-lg font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
                 <Coins className="h-5 w-5 text-emerald-500" />
@@ -432,7 +473,7 @@ export default function DashboardPage() {
             </div>
 
             {!data?.recentDonations || data.recentDonations.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center text-slate-400 text-sm h-[360px] flex flex-col justify-center items-center">
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 backdrop-blur-md p-8 text-center text-slate-400 text-sm h-[360px] flex flex-col justify-center items-center">
                 <p className="mb-2">You haven't made any donations yet.</p>
                 <button
                   type="button"
@@ -443,28 +484,28 @@ export default function DashboardPage() {
                 </button>
               </div>
             ) : (
-              <div className="overflow-y-auto rounded-2xl border border-white bg-white/90 backdrop-blur-sm shadow-[0_8px_30px_rgb(0,0,0,0.02)] divide-y divide-slate-100 h-[360px]">
+              <div className="overflow-y-auto rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md shadow-[0_8px_30px_rgb(0,0,0,0.015)] divide-y divide-slate-100 h-[360px] custom-scrollbar">
                 {data.recentDonations.map((d) => (
                   <div
                     key={d.id}
-                    className="p-4 flex items-center justify-between hover:bg-slate-50/40 transition-colors duration-200"
+                    className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors duration-250 group"
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                        className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 border ${
                           d.type === 'MONEY'
-                            ? 'bg-emerald-50/80 text-emerald-600 border border-emerald-100/40 shadow-sm'
-                            : 'bg-amber-50/80 text-amber-600 border border-amber-100/40 shadow-sm'
+                            ? 'bg-emerald-50/80 text-emerald-600 border-emerald-100/40 shadow-sm'
+                            : 'bg-amber-50/80 text-amber-600 border-amber-100/40 shadow-sm'
                         }`}
                       >
                         {d.type === 'MONEY' ? (
-                          <Coins className="h-4.5 w-4.5" />
+                          <Coins className="h-5 w-5" />
                         ) : (
-                          <Gift className="h-4.5 w-4.5" />
+                          <Gift className="h-5 w-5" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-slate-800 truncate max-w-[150px] sm:max-w-xs">
+                        <h4 className="text-xs font-bold text-slate-800 truncate max-w-[150px] sm:max-w-xs group-hover:text-blue-600 transition-colors duration-200">
                           {d.campaignName}
                         </h4>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -484,9 +525,11 @@ export default function DashboardPage() {
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-bold text-slate-800">
+                      <p className="text-xs font-extrabold text-slate-800">
                         {d.type === 'MONEY'
-                          ? formatVND(d.amount ?? 0)
+                          ? d.amount != null
+                            ? formatVND(Number(d.amount))
+                            : '*****'
                           : d.detail || 'Goods Donation'}
                       </p>
                       <p className="text-[9px] text-slate-400 mt-0.5 font-semibold">
@@ -497,32 +540,42 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
-          </div>
+          </motion.div>
 
           {/* Recent Activities */}
-          <div className="space-y-4 flex flex-col">
+          <motion.div variants={itemVariants} className="space-y-4 flex flex-col">
             <h2 className="text-lg font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
               <Clock className="h-5 w-5 text-blue-500" />
               Recent Activities
             </h2>
 
-            <div className="rounded-2xl border border-white bg-white/90 backdrop-blur-sm shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col justify-between h-[360px]">
+            <div className="rounded-2xl border border-white/50 bg-white/70 backdrop-blur-md shadow-[0_8px_30px_rgb(0,0,0,0.015)] flex flex-col justify-between h-[360px]">
               {!data?.recentActivities || data.recentActivities.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-slate-400 text-sm py-12">
                   No recent activities recorded.
                 </div>
               ) : (
-                <div className="overflow-y-auto flex-1 divide-y divide-slate-100/60 max-h-[360px]">
+                <div className="overflow-y-auto flex-1 divide-y divide-slate-100/60 max-h-[360px] custom-scrollbar">
                   {data.recentActivities.map((act) => {
                     const { icon, style } = getActivityIconAndStyle(act);
 
                     return (
                       <div
                         key={act.id}
-                        className="p-4 flex items-start gap-3 hover:bg-slate-50/40 transition-colors duration-200 group"
+                        className="p-4 flex items-start gap-3 hover:bg-slate-50/50 transition-colors duration-250 group relative overflow-hidden"
                       >
+                        {/* Type indicator vertical bar */}
                         <div
-                          className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border ${style}`}
+                          className={`absolute left-0 top-0 bottom-0 w-[3px] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-center ${
+                            act.type === 'DONATION'
+                              ? 'bg-blue-500'
+                              : act.type === 'ANNOUNCEMENT'
+                                ? 'bg-purple-500'
+                                : 'bg-indigo-500'
+                          }`}
+                        />
+                        <div
+                          className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border transition-all duration-300 group-hover:scale-105 ${style}`}
                         >
                           {icon}
                         </div>
@@ -546,20 +599,21 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <div className="border-t border-slate-100 px-4 py-3.5 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/20 rounded-b-2xl">
+              <div className="border-t border-slate-100 px-5 py-3.5 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/30 rounded-b-2xl">
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-blue-500 inline-block shadow-sm" />{' '}
-                  Notification
+                  <Bell className="h-3.5 w-3.5 text-indigo-500" /> Notification
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-purple-500 inline-block shadow-sm" />{' '}
-                  Announcement
+                  <Heart className="h-3.5 w-3.5 text-blue-500 fill-current" /> Donation
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Megaphone className="h-3.5 w-3.5 text-purple-500" /> Announcement
                 </span>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

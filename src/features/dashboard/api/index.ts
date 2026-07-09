@@ -1,10 +1,10 @@
-import type { Campaign } from '@/features/campaign';
+import type { CampaignResponse } from '@/features/campaign';
 import type { DonationResponseData, StandardApiResponse } from '@/features/donations/api';
 import apiClient from '@/lib/apiClient';
 
 export interface Activity {
   id: string;
-  type: 'NOTIFICATION' | 'ANNOUNCEMENT';
+  type: 'NOTIFICATION' | 'ANNOUNCEMENT' | 'DONATION';
   title: string;
   message: string;
   linkUrl?: string;
@@ -16,7 +16,7 @@ export interface DashboardOverviewData {
   activeCampaignsCount: number;
   followedCampaignsCount: number;
   completedCampaignsCount: number;
-  recommendedCampaigns: Campaign[];
+  recommendedCampaigns: CampaignResponse[];
   recentDonations: DonationResponseData[];
   recentActivities: Activity[];
 }

@@ -23,7 +23,7 @@ export interface RecentDonationItem {
   donorName: string;
   donorEmail: string;
   campaignName: string;
-  amount: number | null;
+  amount: number | string | null;
   detail: string | null;
   type: 'MONEY' | 'GOODS';
   status: 'PENDING' | 'SUCCESSFUL' | 'FAILED';

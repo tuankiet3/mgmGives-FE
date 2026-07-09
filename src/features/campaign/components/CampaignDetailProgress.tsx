@@ -10,12 +10,18 @@ interface CampaignDetailProgressProps {
 // ─── Shared logic ────────────────────────────────────────────────────────────
 
 function useProgressValues(campaign: CampaignResponse, donations: DonationResponseData[]) {
-  const confirmedRaisedAmount = donations.reduce((total, donation) => {
-    if (donation.type !== 'MONEY' || donation.status !== 'SUCCESSFUL') {
-      return total;
-    }
-    return total + (donation.amount || 0);
-  }, 0);
+  const isMasked = donations.some(
+    (d) => d.type === 'MONEY' && d.status === 'SUCCESSFUL' && d.amount == null,
+  );
+
+  const confirmedRaisedAmount = isMasked
+    ? campaign.currentRaised || 0
+    : donations.reduce((total, donation) => {
+        if (donation.type !== 'MONEY' || donation.status !== 'SUCCESSFUL') {
+          return total;
+        }
+        return total + Number(donation.amount || 0);
+      }, 0);
   const goalAmount = campaign.target || 1;
   const rawPercent = (confirmedRaisedAmount / goalAmount) * 100;
   const progressPercent =

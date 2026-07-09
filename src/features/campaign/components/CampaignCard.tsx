@@ -43,7 +43,9 @@ export function CampaignCard({
 
   const displayImage = getMediaUrl(coverImage);
 
-  const progressPercentage = targetGoal > 0 ? Math.min((currentRaised / targetGoal) * 100, 100) : 0;
+  const rawPercent = targetGoal > 0 ? (currentRaised / targetGoal) * 100 : 0;
+  const progressPercent =
+    rawPercent > 0 && rawPercent < 0.01 ? '0.01' : Math.min(100, rawPercent).toFixed(2);
 
   const getStatusBadge = () => {
     switch (status) {
@@ -172,7 +174,7 @@ export function CampaignCard({
             <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
               <div
                 className="h-full bg-primary transition-all duration-500 ease-in-out"
-                style={{ width: `${progressPercentage}%` }}
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
             {metaSlot ?? (

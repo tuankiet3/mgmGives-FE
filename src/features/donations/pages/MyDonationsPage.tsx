@@ -140,12 +140,25 @@ export default function MyDonationsPage() {
       .replace(/\s₫/, ' VND');
   };
 
+  const parseAmount = (val: any): number => {
+    if (!val) return 0;
+    const num = Number(val);
+    return isNaN(num) ? 0 : num;
+  };
+
+  const displayAmount = (val: any): string => {
+    if (val === undefined || val === null) return '—';
+    const num = Number(val);
+    if (isNaN(num)) return String(val);
+    return formatVND(num);
+  };
+
   // ── Insight metrics (derived from existing data only) ──────────────────────
   const completedDonations = donations.filter((d) => d.status === 'SUCCESSFUL');
 
   const totalMoneyDonated = completedDonations
     .filter((d) => d.type === 'MONEY')
-    .reduce((sum, d) => sum + (d.amount || 0), 0);
+    .reduce((sum, d) => sum + parseAmount(d.amount), 0);
 
   const totalCount = completedDonations.length;
   const anonymousCount = completedDonations.filter((d) => d.isAnonymous).length;
@@ -557,7 +570,7 @@ export default function MyDonationsPage() {
                     <TableCell className="py-4 px-4">
                       {donation.type === 'MONEY' ? (
                         <span className="text-base font-bold text-slate-900 tabular-nums">
-                          {formatVND(donation.amount)}
+                          {displayAmount(donation.amount)}
                         </span>
                       ) : (
                         <span

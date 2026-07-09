@@ -199,9 +199,9 @@ export function CampaignDetailSupporters({
                         <TableCell className="py-4">
                           <div className="space-y-2">
                             {d.type === 'MONEY' ? (
-                              isCampaignAdmin ? (
+                              d.amount != null ? (
                                 <span className="text-base font-extrabold text-slate-900 font-display">
-                                  {d.amount != null ? formatVND(d.amount) : '—'}
+                                  {formatVND(Number(d.amount))}
                                 </span>
                               ) : (
                                 <span className="text-sm font-bold text-gray-400 tracking-[0.2em] select-none">
@@ -342,21 +342,18 @@ export function CampaignDetailSupporters({
                             {d.type === 'MONEY' ? (
                               <>
                                 <Coins className="h-4 w-4 text-emerald-500" />
-                                {isCampaignAdmin ? (
-                                  <span className="text-slate-800">
-                                    Donated{' '}
+                                <span className="text-slate-800">
+                                  Donated{' '}
+                                  {d.amount != null ? (
                                     <span className="text-emerald-700 font-extrabold">
-                                      {d.amount != null ? formatVND(d.amount) : '—'}
+                                      {formatVND(Number(d.amount))}
                                     </span>
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-800">
-                                    Donated{' '}
+                                  ) : (
                                     <span className="font-bold text-gray-400 tracking-[0.2em] select-none">
                                       *****
                                     </span>
-                                  </span>
-                                )}
+                                  )}
+                                </span>
                               </>
                             ) : (
                               <>

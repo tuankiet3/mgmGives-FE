@@ -134,12 +134,13 @@ export default function CampaignDetailApprovalsPage() {
     return donorName.includes(term) || txId.includes(term);
   });
 
-  const formatVND = (value: number) => {
+  const formatVND = (value: number | string) => {
+    const num = typeof value === 'string' ? parseFloat(value) : value;
     return new Intl.NumberFormat('vi-VN', {
       style: 'currency',
       currency: 'VND',
     })
-      .format(value)
+      .format(isNaN(num) ? 0 : num)
       .replace(/\s₫/, ' VND');
   };
 

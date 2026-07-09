@@ -97,7 +97,7 @@ export function RecentDonationsList({
                   <div className="text-right">
                     <p className="text-sm font-semibold text-gray-800">
                       {donation.type === 'MONEY'
-                        ? formatVND(donation.amount ?? 0)
+                        ? formatVND(Number(donation.amount ?? 0))
                         : donation.detail || 'Goods'}
                     </p>
                     <p className="text-[11px] text-gray-400">{formatDate(donation.createdAt)}</p>
