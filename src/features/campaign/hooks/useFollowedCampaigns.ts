@@ -4,6 +4,7 @@ import {
   getFollowedCampaigns,
   unfollowCampaign,
 } from '../api/campaignApi';
+import { campaignQueryKeys } from '../constants/queryKeys';
 
 export const followedCampaignsQueryKey = ['followed-campaigns'];
 
@@ -22,6 +23,7 @@ export function useUnfollowCampaign() {
     mutationFn: unfollowCampaign,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: followedCampaignsQueryKey });
+      queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists });
     },
   });
 }

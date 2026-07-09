@@ -25,6 +25,7 @@ export interface Campaign {
   donorsCount: number;
   volunteersCount?: number;
   creatorId?: number;
+  isFollowed?: boolean;
 }
 
 export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
