@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: Number(env.PORT) || 3000,
+      host: true,
+      allowedHosts: true,
     },
     define: {
       global: 'window',

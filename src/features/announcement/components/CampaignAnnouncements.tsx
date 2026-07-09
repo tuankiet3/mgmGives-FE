@@ -27,6 +27,7 @@ import {
 import type { Announcement, AudienceFilter } from '../types';
 import { AnnouncementEditorDialog } from './AnnouncementEditorDialog';
 import { AnnouncementMediaGrid } from './AnnouncementMediaGrid';
+import { AnnouncementShareDialog } from './AnnouncementShareDialog';
 
 const PAGE_SIZE = 5;
 const ANNOUNCEMENT_PREVIEW_TEXT_LIMIT = 180;
@@ -108,6 +109,7 @@ export function CampaignAnnouncements({
   const [page, setPage] = useState(0);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [announcementToDelete, setAnnouncementToDelete] = useState<Announcement | null>(null);
+  const [announcementToShare, setAnnouncementToShare] = useState<Announcement | null>(null);
 
   const announcementsQuery = useAnnouncementsQuery(campaignId, {
     page,
@@ -318,6 +320,7 @@ export function CampaignAnnouncements({
                       type="button"
                       className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900"
                       title="Share"
+                      onClick={() => setAnnouncementToShare(announcement)}
                     >
                       <Send className="h-5 w-5" />
                     </button>
@@ -365,6 +368,17 @@ export function CampaignAnnouncements({
         isSaving={createAnnouncement.isPending}
         onClose={() => setIsEditorOpen(false)}
         onSubmit={handleSubmit}
+      />
+
+      <AnnouncementShareDialog
+        isOpen={!!announcementToShare}
+        onClose={() => setAnnouncementToShare(null)}
+        shareUrl={
+          announcementToShare
+            ? `${window.location.origin}${getCampaignAnnouncementPath(announcementToShare.campaignId, announcementToShare.id)}`
+            : ''
+        }
+        announcementTitle={announcementToShare?.title ?? ''}
       />
 
       <Dialog
