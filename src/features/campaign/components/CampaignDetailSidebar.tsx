@@ -4,6 +4,7 @@ import {
   Bookmark,
   ClipboardList,
   Clock,
+  FileText,
   Flag,
   Heart,
   MessageSquare,
@@ -39,9 +40,10 @@ const ACTION_BUTTON_BASE =
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
+  onPostReport?: () => void;
 }
 
-export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) {
+export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetailSidebarProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser();
@@ -80,7 +82,9 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       campaign.status === 'REJECTED' ||
       campaign.status === 'PENDING');
 
-  const isEndable = campaign.status === 'IN_PROGRESS' && (campaign.campaignAdmin || isSystemAdmin);
+  const isEndable = campaign.status === 'IN_PROGRESS' && isCampaignAdmin;
+  const isPostReportable =
+    campaign.status === 'COMPLETED' && !campaign.resultPosted && isCampaignAdmin;
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const deleteCampaignMutation = useDeleteCampaignMutation();
@@ -246,6 +250,7 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
       {(isEditable ||
         isDeletable ||
         isEndable ||
+        isPostReportable ||
         campaign.status === 'REJECTED' ||
         isCampaignAdmin ||
         isJoined) && (
@@ -267,8 +272,17 @@ export function CampaignDetailSidebar({ campaign }: CampaignDetailSidebarProps) 
             </div>
           )}
 
-          {(isEditable || isDeletable || isEndable) && (
+          {(isEditable || isDeletable || isEndable || isPostReportable) && (
             <div className="flex gap-2">
+              {isPostReportable && (
+                <button
+                  type="button"
+                  onClick={onPostReport}
+                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-blue-50 text-blue-600 border border-blue-200 hover:border-blue-300`}
+                >
+                  <FileText className="w-3.5 h-3.5" /> Post Report
+                </button>
+              )}
               {isEndable && (
                 <button
                   type="button"

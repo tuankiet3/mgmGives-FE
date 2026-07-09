@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { Eye, Share2 } from 'lucide-react';
+import { Eye, Share2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
@@ -63,6 +63,18 @@ export function CampaignFinalReportBody({
             <p className="text-sm text-emerald-800 leading-relaxed whitespace-pre-line">
               {campaignResult.acknowledgements}
             </p>
+            <button
+              type="button"
+              onClick={() =>
+                navigate(
+                  `${ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaign.id))}?tab=supporters`,
+                )
+              }
+              className="inline-flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
+            >
+              <Users className="h-3.5 w-3.5" />
+              View all supporters
+            </button>
           </div>
         </div>
       )}

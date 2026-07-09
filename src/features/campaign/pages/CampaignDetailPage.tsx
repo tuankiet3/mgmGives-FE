@@ -97,10 +97,14 @@ export default function CampaignDetailPage() {
     if (tabParam === 'announcements') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('announcements');
+    } else if (tabParam === 'supporters') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveTab('supporters');
+      donationsProps.setMainTab('LEDGER');
     } else if (tabParam === 'approvals') {
       navigate(`/campaigns/${id}/approvals`, { replace: true });
     }
-  }, [searchParams, id, navigate]);
+  }, [searchParams, id, navigate, donationsProps.setMainTab]);
 
   const rejectedDonationId = searchParams.get('rejectedDonationId');
 
@@ -334,7 +338,7 @@ export default function CampaignDetailPage() {
 
           {/* Right main sidebar action panel (Sticky top-24 internally) */}
           <div className="lg:col-span-1">
-            <CampaignDetailSidebar campaign={campaign} />
+            <CampaignDetailSidebar campaign={campaign} onPostReport={() => setIsEditorOpen(true)} />
           </div>
         </div>
 

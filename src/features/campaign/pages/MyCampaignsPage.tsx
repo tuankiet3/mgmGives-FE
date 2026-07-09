@@ -1,5 +1,14 @@
 import DOMPurify from 'dompurify';
-import { AlertTriangle, Calendar, Edit3, FileText, PiggyBank, Plus, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Calendar,
+  Edit3,
+  ExternalLink,
+  FileText,
+  PiggyBank,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -257,15 +266,27 @@ export default function MyCampaignsPage() {
                         </Button>
                       </div>
 
-                      {/* Final Report button */}
-                      <Button
-                        size="sm"
-                        onClick={() => setFinalReportCampaign(c)}
-                        className="flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <FileText className="h-3.5 w-3.5 shrink-0" />
-                        Final Report
-                      </Button>
+                      {c.resultPosted ? (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            navigate(ROUTES.CAMPAIGN_RESULT.replace(':id', String(c.id)))
+                          }
+                          className="flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                          View Report
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          onClick={() => setFinalReportCampaign(c)}
+                          className="flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          <FileText className="h-3.5 w-3.5 shrink-0" />
+                          Post Report
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center justify-start gap-2 flex-wrap w-full">

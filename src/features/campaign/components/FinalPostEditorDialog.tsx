@@ -6,6 +6,7 @@ import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { cn } from '@/shared/utils/cn';
+import { htmlToText } from '@/shared/utils/html';
 import { getMediaUrl } from '@/shared/utils/media';
 import { deleteCampaignMedia, uploadCampaignMedia } from '../api/campaignApi';
 import {
@@ -128,7 +129,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
   };
 
   const handleSave = async () => {
-    if (!resultSummary.trim()) {
+    if (!htmlToText(resultSummary)) {
       toast.error('Summary is required.');
       return;
     }
@@ -346,7 +347,7 @@ function EditorStep({
           value={itemsSummary}
           onChange={(e) => onItemsSummaryChange(e.target.value)}
           placeholder="Describe non-monetary donations received, e.g. '200 kg of rice, 50 blankets…'"
-          rows={2}
+          rows={4}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
         />
       </div>
@@ -361,7 +362,7 @@ function EditorStep({
           value={acknowledgements}
           onChange={(e) => onAcknowledgementsChange(e.target.value)}
           placeholder="Thank the people who made this campaign possible…"
-          rows={2}
+          rows={4}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
         />
       </div>
