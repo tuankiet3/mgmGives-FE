@@ -4,6 +4,7 @@ import {
   Coins,
   Loader2,
   QrCode,
+  RefreshCw,
   Unplug,
   Upload,
   Wallet,
@@ -66,6 +67,7 @@ export function Step3Donation({
   const [payosApiKeyInput, setPayOSApiKeyInput] = useState('');
   const [payosChecksumKeyInput, setPayOSChecksumKeyInput] = useState('');
   const [isUploadingQr, setIsUploadingQr] = useState(false);
+  const [showChangeCredentials, setShowChangeCredentials] = useState(false);
 
   const handleConnectPayOSSubmit = (e?: { preventDefault: () => void }) => {
     e?.preventDefault();
@@ -84,6 +86,7 @@ export function Step3Donation({
           setPayOSClientIdInput('');
           setPayOSApiKeyInput('');
           setPayOSChecksumKeyInput('');
+          setShowChangeCredentials(false);
         },
       },
     );
@@ -314,43 +317,119 @@ export function Step3Donation({
                     <span>Loading connection status...</span>
                   </div>
                 ) : payOSStatus?.connected ? (
-                  <div className="flex items-center justify-between bg-white border border-green-200 rounded-xl p-4 shadow-xs">
-                    <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                        <CheckCircle2 className="h-5 w-5" />
+                  <div className="space-y-3 animate-fadeIn">
+                    <div className="flex items-center justify-between bg-white border border-green-200 rounded-xl p-4 shadow-xs">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                          <CheckCircle2 className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-gray-900">
+                            PayOS connected successfully
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            Client ID: <span className="font-mono">{payOSStatus.clientId}</span>
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-sm font-bold text-gray-900">
-                          PayOS connected successfully
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Client ID: <span className="font-mono">{payOSStatus.clientId}</span>
-                        </p>
-                      </div>
+                      {!disabled && (
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowChangeCredentials(!showChangeCredentials)}
+                            className="flex items-center gap-1.5 cursor-pointer text-xs"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Change Credentials
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  'Are you sure you want to disconnect PayOS? This will affect all campaigns using this account.',
+                                )
+                              ) {
+                                disconnectPayOS.mutate();
+                              }
+                            }}
+                            disabled={disconnectPayOS.isPending}
+                            className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 flex items-center gap-1.5 cursor-pointer text-xs"
+                          >
+                            {disconnectPayOS.isPending ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Unplug className="h-3.5 w-3.5" />
+                            )}
+                            Disconnect
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                    {!disabled && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              'Are you sure you want to disconnect PayOS? This will affect all campaigns using this account.',
-                            )
-                          ) {
-                            disconnectPayOS.mutate();
-                          }
-                        }}
-                        disabled={disconnectPayOS.isPending}
-                        className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 flex items-center gap-1.5 cursor-pointer text-xs"
-                      >
-                        {disconnectPayOS.isPending ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Unplug className="h-3.5 w-3.5" />
-                        )}
-                        Disconnect
-                      </Button>
+
+                    {showChangeCredentials && !disabled && (
+                      <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-xs animate-fadeIn">
+                        <h3 className="text-xs font-bold text-gray-900 uppercase tracking-wider mb-2">
+                          Update PayOS Credentials
+                        </h3>
+
+                        <div className="grid grid-cols-1 gap-3">
+                          <div>
+                            <Label htmlFor="payosClientIdUpdate" className="text-xs">
+                              Client ID
+                            </Label>
+                            <Input
+                              id="payosClientIdUpdate"
+                              type="text"
+                              placeholder="Enter PayOS Client ID"
+                              value={payosClientIdInput}
+                              onChange={(e) => setPayOSClientIdInput(e.target.value)}
+                            />
+                          </div>
+
+                          <div>
+                            <Label htmlFor="payosApiKeyUpdate" className="text-xs">
+                              API Key
+                            </Label>
+                            <Input
+                              id="payosApiKeyUpdate"
+                              type="password"
+                              placeholder="Enter PayOS API Key"
+                              value={payosApiKeyInput}
+                              onChange={(e) => setPayOSApiKeyInput(e.target.value)}
+                            />
+                          </div>
+
+                          <div>
+                            <Label htmlFor="payosChecksumKeyUpdate" className="text-xs">
+                              Checksum Key
+                            </Label>
+                            <Input
+                              id="payosChecksumKeyUpdate"
+                              type="password"
+                              placeholder="Enter PayOS Checksum Key"
+                              value={payosChecksumKeyInput}
+                              onChange={(e) => setPayOSChecksumKeyInput(e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <Button
+                          type="button"
+                          onClick={() => handleConnectPayOSSubmit()}
+                          disabled={connectPayOS.isPending}
+                          className="w-full mt-2 flex items-center justify-center gap-1.5 cursor-pointer text-xs"
+                        >
+                          {connectPayOS.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4" />
+                          )}
+                          Verify & Update Credentials
+                        </Button>
+                      </div>
                     )}
                   </div>
                 ) : (
