@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Circle, UserPlus } from 'lucide-react';
+import { Check, Circle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Input, Label } from '@/shared/components/ui/';
+import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui/';
 import { ROUTES } from '@/shared/constants/routes';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
 import { getGoogleOAuthLoginUrl } from '../api';
@@ -193,8 +193,8 @@ export function RegisterForm() {
         className="h-11 w-full text-base font-semibold"
         onClick={handleGoogleSignUp}
       >
-        <UserPlus className="h-5 w-5" />
-        Sign up with Google
+        <GoogleIcon />
+        Continue with Google
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">

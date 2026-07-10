@@ -1,10 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, CheckCircle2, LogIn } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/shared/components/ui/Button';
-import { Input } from '@/shared/components/ui/Input';
-import { Label } from '@/shared/components/ui/Label';
+import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
 import { type LoginInput, loginSchema } from '@/shared/utils/validate';
 import { getGoogleOAuthLoginUrl } from '../api';
@@ -127,8 +125,8 @@ export function LoginForm() {
         className="h-11 w-full text-base font-semibold"
         onClick={handleGoogleLogin}
       >
-        <LogIn className="h-5 w-5" />
-        Log in with Google
+        <GoogleIcon />
+        Continue with Google
       </Button>
 
       <p className="text-center text-sm text-muted-foreground mt-4">
