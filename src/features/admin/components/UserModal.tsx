@@ -64,12 +64,6 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
   // Capture user state when opening to prevent form layout shifts during modal close transition
   const [activeUser, setActiveUser] = useState<AdminUserResponse | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setActiveUser(user || null);
-    }
-  }, [isOpen, user]);
-
   const isSelf = activeUser?.id === currentUser?.id;
   const schema = activeUser ? updateUserSchema : createUserSchema;
 
@@ -95,12 +89,13 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
   // This avoids resetting form fields and layout shifts during close transition, preventing performance jank.
   useEffect(() => {
     if (isOpen) {
-      if (activeUser) {
+      setActiveUser(user || null);
+      if (user) {
         reset({
-          fullName: activeUser.fullName,
-          phone: activeUser.phone || '',
-          role: activeUser.role,
-          status: activeUser.status,
+          fullName: user.fullName,
+          phone: user.phone || '',
+          role: user.role,
+          status: user.status,
           password: '',
         });
       } else {
@@ -114,7 +109,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
         });
       }
     }
-  }, [isOpen, activeUser, reset]);
+  }, [isOpen, user, reset]);
 
   const onSubmit = (data: UserFormValues) => {
     onSave(data);
