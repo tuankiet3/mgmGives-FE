@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { unjoinCampaign } from '@/features/campaign/api';
 import {
   type GetJoinedCampaignsParams,
@@ -11,6 +11,7 @@ export function useJoinedCampaigns(params: GetJoinedCampaignsParams) {
   return useQuery({
     queryKey: [...joinedCampaignsQueryKey, params],
     queryFn: () => getJoinedCampaigns(params),
+    placeholderData: keepPreviousData,
   });
 }
 

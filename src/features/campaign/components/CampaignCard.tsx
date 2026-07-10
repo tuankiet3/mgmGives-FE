@@ -93,7 +93,7 @@ export function CampaignCard({
       className="flex flex-col h-full overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer"
       onClick={() => navigate(`/campaigns/${campaign.id}`, { state: navigationState })}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
           navigate(`/campaigns/${campaign.id}`, { state: navigationState });
         }
       }}

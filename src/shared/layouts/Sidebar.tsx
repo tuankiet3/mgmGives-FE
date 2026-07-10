@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Compass, Heart, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
@@ -19,42 +18,39 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
   const { data: user } = useAuthUser();
-  const queryClient = useQueryClient();
 
   // Extract campaign ID if we are on a campaign subroute
   const campaignMatch = pathname.match(/^\/campaigns\/(\d+)/);
   const campaignId = campaignMatch ? campaignMatch[1] : null;
 
-  // Detect if we navigated here from the Followed Campaigns page
-  const fromFollowed = (state as { from?: string } | null)?.from === 'followed';
+  // Detect if we navigated here from the Followed / Joined Campaigns page
+  const navigationFrom = (state as { from?: string } | null)?.from;
+  const fromFollowed = navigationFrom === 'followed';
+  const fromJoined = navigationFrom === 'joined';
 
   // Fetch campaign details and check creator ownership
   const { data: campaignResponse } = useCampaignDetails(campaignId || '');
-  const campaignData =
-    campaignResponse?.result ||
-    queryClient.getQueryData<{ result?: { creatorId?: number } }>(['campaign', campaignId])?.result;
+  const campaignData = campaignResponse?.result;
   const isOwnCampaignDetail = campaignData?.creatorId && user?.id === campaignData.creatorId;
 
   const isItemActive = (to: string) => {
     if (to === ROUTES.DASHBOARD) {
       return pathname === ROUTES.DASHBOARD || pathname === '/';
     }
-    if (to === ROUTES.MY_CAMPAIGNS) {
-      if (pathname.startsWith(ROUTES.MY_CAMPAIGNS)) return true;
-      if (campaignId && isOwnCampaignDetail) return true;
-      return false;
+
+    // On a campaign detail subroute, exactly one item should be active — prioritize
+    // the page we navigated from over incidental facts like campaign ownership,
+    // so e.g. opening a joined campaign you also happen to own keeps "Joined
+    // Campaigns" highlighted instead of both it and "My Campaigns".
+    if (campaignId) {
+      if (fromJoined) return to === ROUTES.JOINED_CAMPAIGNS;
+      if (fromFollowed) return to === ROUTES.FOLLOWED_CAMPAIGNS;
+      if (isOwnCampaignDetail) return to === ROUTES.MY_CAMPAIGNS;
+      return to === ROUTES.CAMPAIGNS;
     }
-    if (to === ROUTES.FOLLOWED_CAMPAIGNS) {
-      if (pathname.startsWith(ROUTES.FOLLOWED_CAMPAIGNS)) return true;
-      // Keep Followed Campaigns active when viewing a campaign detail reached from that page
-      if (campaignId && fromFollowed) return true;
-      return false;
-    }
+
     if (to === ROUTES.CAMPAIGNS) {
-      if (pathname === ROUTES.CAMPAIGNS) return true;
-      // Only activate Browse Campaigns if we did NOT come from Followed Campaigns
-      if (campaignId && !isOwnCampaignDetail && !fromFollowed) return true;
-      return false;
+      return pathname === ROUTES.CAMPAIGNS;
     }
     return pathname.startsWith(to);
   };

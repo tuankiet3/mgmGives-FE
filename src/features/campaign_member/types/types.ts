@@ -1,3 +1,5 @@
+import type { Category } from '@/features/category';
+
 export interface JoinedCampaignResponse {
   campaignId: number;
   title: string;
@@ -6,7 +8,12 @@ export interface JoinedCampaignResponse {
   startDate: string;
   endDate: string;
   target: number;
+  currentRaised?: number;
+  donorsCount?: number;
+  volunteersCount?: number;
   priority: string;
   role: string;
   joinedAt: string;
+  coverImageUrl?: string | null;
+  categories?: Category[];
 }
