@@ -47,13 +47,126 @@ export function AnnouncementShareDialog({
   }, [displayUrl]);
 
   const handleDownloadQR = useCallback(() => {
-    const canvas = qrRef.current?.querySelector('canvas');
-    if (!canvas) return;
+    const qrCanvas = qrRef.current?.querySelector('canvas');
+    if (!qrCanvas) return;
+
+    // Create an offline high-quality canvas for the card download (400x520 px)
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = 400;
+    exportCanvas.height = 520;
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) return;
+
+    // 1. Draw base white card background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 400, 520);
+
+    // 2. Draw a beautiful header gradient band
+    const gradient = ctx.createLinearGradient(0, 0, 400, 0);
+    gradient.addColorStop(0, '#2563eb'); // blue-600
+    gradient.addColorStop(1, '#7c3aed'); // violet-600
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 400, 70);
+
+    // Draw header title
+    ctx.fillStyle = '#ffffff';
+    ctx.font =
+      'bold 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MGM GIVES', 200, 35);
+
+    // 3. Draw a subtle border around the entire card
+    ctx.strokeStyle = '#e5e7eb'; // gray-200
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 398, 518);
+
+    // 4. Draw the QR code centered with a border
+    const qrSize = 180;
+    const qrX = (400 - qrSize) / 2;
+    const qrY = 100;
+
+    ctx.strokeStyle = '#f3f4f6';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(qrX - 10, qrY - 10, qrSize + 20, qrSize + 20);
+    ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+
+    // 5. Draw the item title centered with proper line wrapping
+    ctx.fillStyle = '#1f2937'; // gray-800
+    ctx.font =
+      'bold 15px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.textAlign = 'center';
+
+    const maxTextWidth = 340;
+    const titleText = displayTitle || '';
+
+    const words = titleText.split(' ');
+    const lines = [];
+    let currentLine = '';
+
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i] || '';
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxTextWidth && i > 0) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = testLine;
+      }
+    }
+    if (currentLine) {
+      lines.push(currentLine);
+    }
+
+    let textY = 320;
+    const lineHeight = 22;
+    const maxLinesToShow = Math.min(lines.length, 3);
+    for (let i = 0; i < maxLinesToShow; i++) {
+      let line = lines[i] || '';
+      if (i === 2 && lines.length > 3) {
+        line += '...';
+      }
+      ctx.fillText(line, 200, textY);
+      textY += lineHeight;
+    }
+
+    // 6. Draw instruction note
+    ctx.fillStyle = '#6b7280'; // gray-500
+    ctx.font =
+      '500 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const typeLabel = dialogTitle ? dialogTitle.replace('Share ', '') : 'Announcement';
+    ctx.fillText(`Scan to view this ${typeLabel.toLowerCase()}`, 200, 430);
+
+    // 7. Draw short URL at the bottom
+    ctx.fillStyle = '#2563eb'; // blue-600 link color
+    ctx.font = 'bold 12px monospace';
+    const shortUrl = displayUrl.replace(/^https?:\/\//, '');
+    const maxUrlWidth = 340;
+    const urlMetrics = ctx.measureText(shortUrl);
+    let urlToDraw = shortUrl;
+    if (urlMetrics.width > maxUrlWidth) {
+      urlToDraw = `${shortUrl.slice(0, 40)}...`;
+    }
+    ctx.fillText(urlToDraw, 200, 460);
+
+    // 8. Draw divider line
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillRect(40, 485, 320, 1);
+
+    // 9. Draw brand footer
+    ctx.fillStyle = '#9ca3af'; // gray-400
+    ctx.font =
+      '600 10px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('MGM GIVES COMMUNITY PLATFORM', 200, 503);
+
+    // Trigger download
     const link = document.createElement('a');
-    link.download = `announcement-qr.png`;
-    link.href = canvas.toDataURL('image/png');
+    const filenameLabel = typeLabel.toLowerCase().replace(/\s+/g, '-');
+    link.download = `${filenameLabel}-qr-card.png`;
+    link.href = exportCanvas.toDataURL('image/png');
     link.click();
-  }, []);
+  }, [displayTitle, displayUrl, dialogTitle]);
 
   // Update visual data only when the dialog is open or opening,
   // preventing it from becoming blank when the state is cleared on close.
@@ -82,38 +195,35 @@ export function AnnouncementShareDialog({
     setDisplayTitle(announcementTitle);
   }
 
+  const contextLabel = dialogTitle ? dialogTitle.replace('Share ', '') : 'Announcement';
+
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
       title={dialogTitle || 'Share Announcement'}
-      className="max-w-sm"
+      className="max-w-md"
     >
-      {/* Announcement title preview */}
-      <p className="text-sm text-gray-500 mb-5 line-clamp-2 leading-relaxed">
-        <span className="font-medium text-gray-800">"{displayTitle}"</span>
-      </p>
-
-      <div className="space-y-3">
-        {/* ─── Copy Link ───────────────────────────────────────── */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10">
-              <Share2 className="h-3.5 w-3.5 text-primary" />
+      <div className="space-y-4 pt-1">
+        {/* ─── Copy Link Section ───────────────────────────────── */}
+        <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-3.5">
+          <div className="flex items-center gap-2 mb-2.5">
+            <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+              <Share2 className="h-3.5 w-3.5" />
             </div>
-            <span className="text-sm font-semibold text-gray-800">Copy Link</span>
+            <span className="text-xs font-bold text-gray-800 uppercase tracking-wider">
+              Shareable URL
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex-1 min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2">
-              <p className="text-xs text-gray-500 truncate font-mono">{displayUrl}</p>
+              <p className="text-xs text-gray-550 truncate font-mono">{displayUrl}</p>
             </div>
             <button
               type="button"
               onClick={handleCopyLink}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200 ${
-                copied
-                  ? 'bg-emerald-500 text-white'
-                  : 'bg-primary text-white hover:bg-primary/90 active:scale-95'
+              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all duration-255 cursor-pointer active:scale-95 ${
+                copied ? 'bg-emerald-500 text-white' : 'bg-blue-600 text-white hover:bg-blue-700'
               }`}
             >
               {copied ? (
@@ -131,32 +241,61 @@ export function AnnouncementShareDialog({
           </div>
         </div>
 
-        {/* ─── QR Code ─────────────────────────────────────────── */}
-        <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-          <div className="flex items-center justify-between mb-3">
+        {/* ─── Premium QR Card View ─────────────────────────────── */}
+        <div className="rounded-xl border border-gray-100 bg-gray-50/50 p-3.5 flex flex-col items-center">
+          <div className="flex items-center justify-between w-full mb-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100">
-                <QrCode className="h-3.5 w-3.5 text-violet-600" />
+              <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+                <QrCode className="h-3.5 w-3.5" />
               </div>
-              <span className="text-sm font-semibold text-gray-800">QR Code</span>
+              <span className="text-xs font-bold text-gray-800 uppercase tracking-wider">
+                Share Card Preview
+              </span>
             </div>
             <button
               type="button"
               onClick={handleDownloadQR}
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-600 transition-all duration-200 hover:border-gray-300 hover:text-gray-900 active:scale-95"
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 transition-all duration-200 hover:border-gray-300 hover:text-blue-600 hover:bg-blue-50/20 active:scale-95 cursor-pointer"
             >
-              <Download className="h-3 w-3" />
-              Download
+              <Download className="h-3.5 w-3.5" />
+              Download PNG
             </button>
           </div>
+
+          {/* Styled CSS Mock Card */}
           <div
             ref={qrRef}
-            className="flex flex-col items-center gap-2 rounded-lg border border-gray-200 bg-white p-4"
+            className="w-full max-w-[280px] rounded-xl border border-gray-200 bg-white shadow-md overflow-hidden flex flex-col items-center select-none"
           >
-            <QRCodeCanvas value={displayUrl} size={140} level="M" marginSize={1} />
-            <p className="text-[10px] text-gray-400 font-mono text-center break-all max-w-[160px]">
-              {displayUrl.replace(/^https?:\/\//, '')}
-            </p>
+            {/* Mock Card Header */}
+            <div className="w-full bg-gradient-to-r from-blue-600 to-violet-600 py-3.5 text-center">
+              <span className="text-xs font-extrabold text-white tracking-widest">mgm GIVES</span>
+            </div>
+
+            {/* QR Code Canvas Frame */}
+            <div className="p-3 border-4 border-gray-50 rounded-lg mt-5 bg-white shadow-inner">
+              <QRCodeCanvas value={displayUrl} size={128} level="M" marginSize={1} />
+            </div>
+
+            {/* Title & Info inside the Card */}
+            <div className="px-4 py-4 w-full text-center flex flex-col gap-1.5">
+              <h4 className="text-xs font-bold text-gray-900 line-clamp-2 leading-relaxed px-1">
+                {displayTitle}
+              </h4>
+              <p className="text-[10px] text-gray-400 font-medium">
+                Scan to view this {contextLabel.toLowerCase()}
+              </p>
+              <span className="text-[9px] text-blue-600 font-bold truncate block font-mono max-w-full px-2 mt-1">
+                {displayUrl.replace(/^https?:\/\//, '')}
+              </span>
+            </div>
+
+            {/* Mock Card Footer */}
+            <div className="w-full border-t border-gray-100 py-2.5 bg-gray-50 text-center">
+              <span className="text-[8px] font-extrabold text-gray-400 tracking-wider">
+                MGM GIVES COMMUNITY
+              </span>
+            </div>
           </div>
         </div>
       </div>
