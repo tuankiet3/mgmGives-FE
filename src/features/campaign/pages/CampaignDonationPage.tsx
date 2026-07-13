@@ -7,25 +7,30 @@ import {
   Clock,
   Coins,
   Copy,
+  Download,
   Gift,
+  Loader2,
   MapPin,
   Package2,
   Pill,
   QrCode,
   Shirt,
+  Trash2,
   Truck,
+  UploadCloud,
   User,
   Utensils,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { getCampaign } from '@/features/campaign/api';
+import { getCampaign, uploadTransactionProof } from '@/features/campaign/api';
 import type { CampaignResponse as Campaign } from '@/features/campaign/types';
 import {
   cancelPayOSDonation,
   createDonation,
   createPayOSDonation,
+  submitManualProof,
   verifyPayOSDonation,
 } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
@@ -35,13 +40,6 @@ import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-
-interface BankInfo {
-  bin: string;
-  name: string;
-  shortName: string;
-  code: string;
-}
 
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Draft',
@@ -67,21 +65,6 @@ const getStatusBadgeClass = (status: string) => {
     default:
       return 'bg-blue-50 text-blue-700 border-blue-100';
   }
-};
-
-const COMMON_BANKS: Record<string, string> = {
-  '970422': 'MBBank - Ngân hàng TMCP Quân đội',
-  '970415': 'VietinBank - Ngân hàng Công Thương Việt Nam',
-  '970436': 'Vietcombank - Ngân hàng Ngoại thương Việt Nam',
-  '970418': 'BIDV - Ngân hàng Đầu tư và Phát triển Việt Nam',
-  '970405': 'Agribank - Ngân hàng Nông nghiệp & Phát triển Nông thôn Việt Nam',
-  '970407': 'Techcombank - Ngân hàng Kỹ thương Việt Nam',
-  '970416': 'ACB - Ngân hàng Á Châu',
-  '970432': 'VPBank - Ngân hàng Việt Nam Thịnh Vượng',
-  '970423': 'TPBank - Ngân hàng Tiên Phong',
-  '970403': 'Sacombank - Ngân hàng Sài Gòn Thương Tín',
-  '970437': 'HDBank - Ngân hàng Phát triển TP.HCM',
-  '970425': 'ABBANK - Ngân hàng An Bình',
 };
 
 const QUICK_AMOUNTS = [
@@ -119,6 +102,42 @@ const getErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+interface QrCodeBoxProps {
+  qrUrl?: string;
+  onDownload?: () => void;
+  loadingText?: string;
+}
+
+function QrCodeBox({ qrUrl, onDownload, loadingText = 'Generating QR...' }: QrCodeBoxProps) {
+  return (
+    <div className="relative group w-full bg-white p-1 rounded-xl border border-gray-200/60 shadow-sm flex items-center justify-center shrink-0 mx-auto max-w-[340px] h-full min-h-[360px] overflow-hidden">
+      {qrUrl ? (
+        <>
+          <img
+            src={qrUrl}
+            alt="VietQR Payment Code"
+            className="w-full h-full object-contain select-none transition-all duration-300 group-hover:scale-[1.02]"
+          />
+          {onDownload && (
+            <button
+              type="button"
+              onClick={onDownload}
+              className="absolute top-3 right-3 bg-white/90 hover:bg-white border border-gray-200/60 p-2 rounded-lg text-gray-650 hover:text-blue-600 shadow-sm transition-all hover:scale-105 z-10 cursor-pointer duration-200"
+              title="Download QR Code"
+            >
+              <Download className="h-4 w-4" />
+            </button>
+          )}
+        </>
+      ) : (
+        <div className="w-full aspect-square bg-gray-50 flex items-center justify-center text-xs text-gray-400 rounded-lg">
+          {loadingText}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function CampaignDonationPage() {
   const { id } = useParams<{ id: string }>();
   const campaignId = Number(id);
@@ -137,25 +156,99 @@ export default function CampaignDonationPage() {
   const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
   const [selectedMethod, setSelectedMethod] = useState<'PAYOS' | 'MANUAL_QR'>('PAYOS');
   const [isSubmittingManualQR, setIsSubmittingManualQR] = useState(false);
+  const [manualStep, setManualStep] = useState<1 | 2>(1);
+  const [createdDonationId, setCreatedDonationId] = useState<number | null>(null);
   const [payOSInfo, setPayOSInfo] = useState<PayOSResponseData | null>(null);
-  const [banks, setBanks] = useState<BankInfo[]>([]);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [countdown, setCountdown] = useState(5);
 
   const [goodsDescription, setGoodsDescription] = useState('');
   const [transactionId, setTransactionId] = useState('');
+  const [transactionDescription, setTransactionDescription] = useState('');
+  const [transactionProofUrl, setTransactionProofUrl] = useState('');
   const [goodsAnonymous, setGoodsAnonymous] = useState(false);
   const [isSubmittingGoods, setIsSubmittingGoods] = useState(false);
+
+  const [isUploadingProof, setIsUploadingProof] = useState(false);
+
+  const handleProofImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setIsUploadingProof(true);
+      const filename = await uploadTransactionProof(file);
+      setTransactionProofUrl(filename);
+      toast.success('Transaction receipt uploaded successfully!');
+    } catch (error: unknown) {
+      console.error(error);
+      const err = error as { message?: string };
+      toast.error(err?.message || 'Failed to upload transaction proof image.');
+    } finally {
+      setIsUploadingProof(false);
+    }
+  };
 
   const [message, setMessage] = useState('');
   const [goodsCategories, setGoodsCategories] = useState<string[]>(['FOOD']);
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
 
+  const getManualQrUrl = () => {
+    if (!campaign) return '';
+    const bankId = campaign.bankBin || campaign.bankCode;
+    const accountNo = campaign.bankAccountNumber;
+    const accountName = campaign.bankAccountHolderName;
+    if (bankId && accountNo) {
+      let url = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?accountName=${encodeURIComponent(accountName || '')}`;
+      if (amount && amount > 0) {
+        url += `&amount=${amount}`;
+      }
+      if (transactionDescription) {
+        url += `&addInfo=${encodeURIComponent(transactionDescription)}`;
+      }
+      return url;
+    }
+    return campaign.qrImageUrl || '';
+  };
+
+  const getPayOsQrUrl = () => {
+    if (!payOSInfo?.bin || !payOSInfo?.accountNumber) return '';
+    console.log('getPayOsQrUrl - payOSInfo:', payOSInfo);
+    const url = `https://img.vietqr.io/image/${payOSInfo.bin}-${payOSInfo.accountNumber}-compact2.png?amount=${payOSInfo.amount}&addInfo=${encodeURIComponent(payOSInfo.description || '')}&accountName=${encodeURIComponent(payOSInfo.accountName || '')}`;
+    return url;
+  };
+
+  const handleDownloadQR = async (url: string, suffix: string = 'payment') => {
+    if (!url) return;
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `VietQR-${suffix}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error('Failed to download QR code:', err);
+      // Fallback: open in new tab if CORS prevents fetching directly
+      window.open(url, '_blank');
+    }
+  };
+
   const refreshAfterConfirmedDonation = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: donationQueryKeys.myDonations });
-    queryClient.invalidateQueries({ queryKey: donationQueryKeys.adminDonations });
-    queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
-    queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
+    queryClient.invalidateQueries({
+      queryKey: donationQueryKeys.adminDonations,
+    });
+    queryClient.invalidateQueries({
+      queryKey: donationQueryKeys.campaignDonations(campaignId),
+    });
+    queryClient.invalidateQueries({
+      queryKey: ['campaign', String(campaignId)],
+    });
     queryClient.invalidateQueries({ queryKey: ['campaign', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['campaigns'] });
   }, [queryClient, campaignId]);
@@ -211,32 +304,6 @@ export default function CampaignDonationPage() {
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
-
-  // Fetch VietQR bank list
-  useEffect(() => {
-    fetch('https://api.vietqr.io/v2/banks')
-      .then((res) => res.json())
-      .then((res) => {
-        if (res.code === '00' && Array.isArray(res.data)) {
-          setBanks(res.data);
-        }
-      })
-      .catch((err) => {
-        console.error('Error fetching banks from VietQR:', err);
-      });
-  }, []);
-
-  const getBankDisplayName = useCallback(
-    (binCode?: string) => {
-      if (!binCode) return 'VietQR Partner Bank';
-      const found = banks.find((b) => b.bin === binCode);
-      if (found) {
-        return `${found.shortName} - ${found.name}`;
-      }
-      return COMMON_BANKS[binCode] || `VietQR Partner Bank (${binCode})`;
-    },
-    [banks],
-  );
 
   // Auto check payment status
   const checkPaymentStatus = useCallback(async () => {
@@ -308,6 +375,35 @@ export default function CampaignDonationPage() {
   const handleManualQRSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!createdDonationId) {
+      toast.error('Invalid donation record.');
+      return;
+    }
+
+    try {
+      setIsSubmittingManualQR(true);
+
+      const res = await submitManualProof(createdDonationId, transactionProofUrl);
+
+      if (res.success) {
+        toast.success('Your donation receipt has been submitted for verification! Thank you!');
+        refreshAfterConfirmedDonation();
+        navigate(`/campaigns/${campaignId}`);
+        return;
+      }
+
+      toast.error(res.message || 'Failed to submit receipt proof.');
+    } catch (err) {
+      console.error(err);
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setIsSubmittingManualQR(false);
+    }
+  };
+
+  const handleProceedToManualTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+
     if (amount == null) {
       toast.error('Amount is required for money donations');
       return;
@@ -318,34 +414,28 @@ export default function CampaignDonationPage() {
       return;
     }
 
-    if (!transactionId.trim()) {
-      toast.error('Transaction ID / reference code is required');
-      return;
-    }
-
     try {
       setIsSubmittingManualQR(true);
-
       const res = await createDonation({
         campaignId,
         donationType: 'MONEY',
         amount,
-        transactionId: transactionId.trim(),
+        transactionDescription,
         anonymous,
         message: message.trim() || undefined,
       });
 
-      if (res.success) {
-        toast.success('Your donation record has been submitted for verification! Thank you!');
-        refreshAfterConfirmedDonation();
-        navigate(`/campaigns/${campaignId}`);
-        return;
+      if (res.success && res.result) {
+        setCreatedDonationId(res.result.id);
+        setTransactionDescription(res.result.transactionDescription || '');
+        setManualStep(2);
+        toast.success('Donation initiated! Please complete your transfer.');
+      } else {
+        toast.error(res.message || 'Failed to initiate donation.');
       }
-
-      toast.error(res.message || 'Failed to submit donation.');
     } catch (err) {
       console.error(err);
-      toast.error('Something went wrong. Please try again.');
+      toast.error(getErrorMessage(err, 'Failed to initiate donation.'));
     } finally {
       setIsSubmittingManualQR(false);
     }
@@ -633,32 +723,42 @@ export default function CampaignDonationPage() {
                   donation securely.
                 </p>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-2xl mx-auto text-left">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
                   {/* QR Code Column */}
-                  <div className="flex flex-col items-center justify-center bg-white p-4 rounded-xl border border-gray-200/60 shadow-sm">
-                    {payOSInfo.qrCode ? (
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-                          payOSInfo.qrCode,
-                        )}`}
-                        alt="VietQR Payment Code"
-                        className="w-[200px] h-[200px] object-contain select-none"
-                      />
-                    ) : (
-                      <div className="w-[200px] h-[200px] bg-gray-100 flex items-center justify-center text-xs text-gray-400">
-                        Generating QR...
-                      </div>
-                    )}
-                  </div>
+                  <QrCodeBox
+                    qrUrl={getPayOsQrUrl()}
+                    onDownload={() =>
+                      handleDownloadQR(getPayOsQrUrl(), payOSInfo?.accountNumber || 'payos-payment')
+                    }
+                    loadingText="Generating QR..."
+                  />
 
                   {/* Transfer Info Column */}
                   <div className="space-y-4 flex flex-col justify-center">
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                        Bank Name / Bin
+                        Bank Name
                       </span>
-                      <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                        {getBankDisplayName(payOSInfo.bin)}
+                      <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50 flex items-center justify-between">
+                        <span className="pr-2 whitespace-normal break-words">
+                          {[campaign.bankCode, campaign.bankName].filter(Boolean).join(' - ') ||
+                            campaign.bankBin}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(
+                              [campaign.bankCode, campaign.bankName].filter(Boolean).join(' - ') ||
+                                campaign.bankBin ||
+                                '',
+                              'Bank Name',
+                            )
+                          }
+                          className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
+                          title="Copy Bank Name"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
 
@@ -751,7 +851,7 @@ export default function CampaignDonationPage() {
           ) : (
             <div className="space-y-6">
               {/* Sub-picker for Hybrid Mode */}
-              {campaign.donationMethod === 'HYBRID' && (
+              {campaign.donationMethod === 'HYBRID' && manualStep === 1 && (
                 <div className="px-6 md:px-8 pt-6 pb-0">
                   <div className="flex gap-2 p-1 bg-gray-100 rounded-xl">
                     <button
@@ -876,55 +976,217 @@ export default function CampaignDonationPage() {
                     </div>
                   </form>
                 </div>
-              ) : (
-                <form
-                  onSubmit={handleManualQRSubmit}
-                  className="p-6 md:p-8 space-y-5 animate-fadeIn"
-                >
-                  <div className="bg-gray-50 rounded-2xl p-6 border border-gray-150 flex flex-col md:flex-row gap-6 items-center">
-                    <div className="w-48 h-48 border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm flex items-center justify-center shrink-0">
-                      {campaign.qrImageUrl ? (
-                        <img
-                          src={campaign.qrImageUrl}
-                          alt="VietQR Payment Code"
-                          className="w-full h-full object-contain p-2"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gray-100 flex items-center justify-center text-xs text-gray-400">
-                          No QR Code uploaded
-                        </div>
-                      )}
-                    </div>
-                    <div className="space-y-3 w-full">
-                      <h3 className="text-sm font-bold text-gray-900">Transfer Instructions</h3>
-                      <p className="text-xs text-gray-550 leading-relaxed">
-                        1. Scan the QR code with any banking app to transfer manually.
-                        <br />
-                        2. Transfer the exact amount first, then input the details below.
-                      </p>
-                      {campaign.qrBankInfo && (
+              ) : manualStep === 2 ? (
+                <div className="p-6 md:p-8 space-y-6 text-center animate-fadeIn">
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <Coins className="h-6 w-6 text-emerald-600" />
+                    <h2 className="text-xl font-extrabold text-gray-900">Manual Bank Transfer</h2>
+                  </div>
+                  <p className="text-sm text-gray-550 max-w-md mx-auto mb-6">
+                    Please scan the QR code below or transfer manually using the details provided,
+                    then upload your transaction receipt.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
+                    {/* QR Code Column */}
+                    <QrCodeBox
+                      qrUrl={getManualQrUrl() || undefined}
+                      onDownload={() =>
+                        handleDownloadQR(
+                          getManualQrUrl(),
+                          campaign?.bankAccountNumber || 'manual-payment',
+                        )
+                      }
+                      loadingText="No QR Code configured"
+                    />
+
+                    {/* Transfer Info Column */}
+                    <div className="space-y-4 flex flex-col justify-center w-full">
+                      {(campaign.bankCode || campaign.bankName) && (
                         <div className="space-y-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                            Bank details
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                            Bank Name
                           </span>
-                          <div className="text-sm font-semibold text-gray-800 bg-white px-3 py-2 rounded-xl border border-gray-205 flex items-center justify-between">
-                            <span>{campaign.qrBankInfo}</span>
+                          <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50 flex items-center justify-between">
+                            <span className="pr-2 whitespace-normal break-words">
+                              {[campaign.bankCode, campaign.bankName].filter(Boolean).join(' - ')}
+                            </span>
                             <button
                               type="button"
                               onClick={() =>
-                                handleCopyText(campaign.qrBankInfo || '', 'Bank details')
+                                handleCopyText(
+                                  [campaign.bankCode, campaign.bankName]
+                                    .filter(Boolean)
+                                    .join(' - '),
+                                  'Bank Name',
+                                )
                               }
-                              className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
-                              title="Copy details"
+                              className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
+                              title="Copy Bank"
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
                       )}
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Account Number
+                        </span>
+                        <div className="text-sm font-bold text-gray-900 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                          <span>{campaign.bankAccountNumber}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(campaign.bankAccountNumber || '', 'Account Number')
+                            }
+                            className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                            title="Copy Account Number"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Account Holder
+                        </span>
+                        <div className="text-sm font-semibold text-gray-800 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                          <span>{campaign.bankAccountHolderName}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyText(campaign.bankAccountHolderName || '', 'Account Holder')
+                            }
+                            className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                            title="Copy Account Holder"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Amount (VND)
+                        </span>
+                        <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                          <span>{new Intl.NumberFormat('vi-VN').format(amount || 0)} đ</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText(String(amount || 0), 'Amount')}
+                            className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
+                            title="Copy Amount"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                          Transaction Description
+                        </span>
+                        <div className="text-sm font-bold text-blue-700 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
+                          <span className="break-all">{transactionDescription}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyText(transactionDescription, 'Description')}
+                            className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
+                            title="Copy Description"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
+                  {/* Upload Section (aligned nicely below grid, or can be in grid or box) */}
+                  <div className="max-w-2xl mx-auto space-y-4 pt-6 border-t border-gray-100 text-left w-full">
+                    <div className="space-y-2">
+                      <Label htmlFor="proofImage">
+                        Transaction Receipt Image{' '}
+                        <span className="text-xs text-gray-400 font-normal">(Optional)</span>
+                      </Label>
+                      <div className="flex flex-col gap-3">
+                        {transactionProofUrl ? (
+                          <div className="relative w-full max-w-[240px] aspect-video border border-gray-200 rounded-xl overflow-hidden bg-gray-50 flex items-center justify-center group shadow-xs">
+                            <img
+                              src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080/api'}/media/${transactionProofUrl}`}
+                              alt="Receipt proof"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setTransactionProofUrl('')}
+                              className="absolute top-2 right-2 bg-red-600 hover:bg-red-750 text-white rounded-full p-1.5 shadow-md cursor-pointer transition-colors"
+                              title="Remove image"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex flex-col items-center justify-center w-full max-w-[240px] aspect-video border-2 border-dashed border-gray-300 rounded-xl bg-gray-50 hover:bg-slate-50 cursor-pointer transition-colors relative">
+                            {isUploadingProof ? (
+                              <div className="flex flex-col items-center justify-center gap-2">
+                                <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                                <span className="text-xs text-gray-500 font-semibold">
+                                  Uploading...
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
+                                <UploadCloud className="h-8 w-8 text-gray-400" />
+                                <span className="text-xs text-blue-600 font-bold">
+                                  Upload receipt image
+                                </span>
+                                <span className="text-[10px] text-gray-400">
+                                  JPEG, PNG, WebP (max 5MB)
+                                </span>
+                              </div>
+                            )}
+                            <input
+                              type="file"
+                              id="proofImage"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={handleProofImageChange}
+                              disabled={isUploadingProof}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Submission Actions */}
+                  <div className="max-w-2xl mx-auto flex gap-4 pt-6 w-full">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setManualStep(1)}
+                      className="flex-1 border-gray-200 hover:bg-gray-50 text-gray-705 font-semibold py-2.5 rounded-lg shadow-sm cursor-pointer"
+                    >
+                      Cancel & Go Back
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleManualQRSubmit}
+                      disabled={isSubmittingManualQR}
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isSubmittingManualQR ? 'Submitting...' : "I've Completed the Transfer"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleProceedToManualTransfer}
+                  className="p-6 md:p-8 space-y-5 animate-fadeIn"
+                >
                   <div className="space-y-2">
                     <Label htmlFor="manualAmount">
                       Donation Amount (VND) <span className="text-red-500">*</span>
@@ -953,23 +1215,6 @@ export default function CampaignDonationPage() {
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="manualTxId">
-                      Transaction ID / Reference Code <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="manualTxId"
-                      placeholder="e.g. BANK-98317 or FT2607xxx"
-                      value={transactionId}
-                      onChange={(e) => setTransactionId(e.target.value)}
-                      required
-                    />
-                    <p className="text-[10px] text-gray-400">
-                      Please provide the transaction transfer reference/ID from your banking
-                      receipt.
-                    </p>
                   </div>
 
                   <div className="space-y-2">
@@ -1019,12 +1264,10 @@ export default function CampaignDonationPage() {
                   <div className="pt-2">
                     <Button
                       type="submit"
-                      disabled={
-                        isSubmittingManualQR || !amount || amount <= 0 || !transactionId.trim()
-                      }
+                      disabled={!amount || amount <= 0}
                       className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isSubmittingManualQR ? 'Submitting...' : "I've Completed the Transfer"}
+                      Proceed to Transfer
                     </Button>
                   </div>
                 </form>
@@ -1055,9 +1298,17 @@ export default function CampaignDonationPage() {
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {[
                   { value: 'FOOD', label: 'Food / Foodstuff', icon: Utensils },
-                  { value: 'CLOTHING', label: 'Clothing / Footwear', icon: Shirt },
+                  {
+                    value: 'CLOTHING',
+                    label: 'Clothing / Footwear',
+                    icon: Shirt,
+                  },
                   { value: 'MEDICAL', label: 'Medical Supplies', icon: Pill },
-                  { value: 'EDUCATION', label: 'Education / Books', icon: BookOpen },
+                  {
+                    value: 'EDUCATION',
+                    label: 'Education / Books',
+                    icon: BookOpen,
+                  },
                   { value: 'OTHER', label: 'Other Items', icon: Package2 },
                 ].map((cat) => {
                   const Icon = cat.icon;

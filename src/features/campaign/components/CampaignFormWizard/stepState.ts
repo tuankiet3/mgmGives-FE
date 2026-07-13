@@ -70,12 +70,10 @@ export const isStep3Valid = (
 
     if (parsedTarget === null || parsedTarget < 500000) return false;
 
-    const method = values.donationMethod || 'MANUAL_QR';
+    const method = values.donationMethod || 'PAYOS';
     if (
       (method === 'MANUAL_QR' || method === 'HYBRID') &&
-      (!values.bankName?.trim() ||
-        !values.bankAccountNumber?.trim() ||
-        !values.bankAccountHolderName?.trim())
+      (!values.bankCode || !values.bankAccountNumber || !values.bankAccountHolderName)
     ) {
       return false;
     }
@@ -87,7 +85,7 @@ export const isStep3Valid = (
   if (errors) {
     return (
       !errors.target &&
-      !errors.bankName &&
+      !errors.bankCode &&
       !errors.bankAccountNumber &&
       !errors.bankAccountHolderName
     );
@@ -95,7 +93,6 @@ export const isStep3Valid = (
   return true;
 };
 
-// biome-ignore lint/suspicious/noExplicitAny: dirtyFields has a nested structure in React Hook Form
 export const getDirtySteps = (dirtyFields: Record<string, never>): Record<number, boolean> => {
   return {
     1: ['title', 'categories', 'startDate', 'endDate', 'priority'].some(
@@ -108,6 +105,8 @@ export const getDirtySteps = (dirtyFields: Record<string, never>): Record<number
       'target',
       'donationMethod',
       'bankName',
+      'bankCode',
+      'bankBin',
       'bankAccountNumber',
       'bankAccountHolderName',
     ].some((field) => dirtyFields[field]),

@@ -150,7 +150,7 @@ export async function getFollowedCampaigns({
       params: {
         page,
         size,
-        ...(keyword && keyword.trim() ? { keyword: keyword.trim() } : {}),
+        ...(keyword?.trim() ? { keyword: keyword.trim() } : {}),
         ...(status && status !== 'ALL' ? { status } : {}),
         ...(priority && priority !== 'ALL' ? { priority } : {}),
         ...(categoryIds && categoryIds.length > 0 ? { categoryIds: categoryIds.join(',') } : {}),
@@ -380,5 +380,20 @@ export const uploadCampaignQr = async (file: File): Promise<string> => {
       'Content-Type': 'multipart/form-data',
     },
   });
+  return response.data.result;
+};
+
+export const uploadTransactionProof = async (file: File): Promise<string> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await apiClient.post<ApiResponse<string>>(
+    'media/upload/transaction-proof',
+    formData,
+    {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    },
+  );
   return response.data.result;
 };

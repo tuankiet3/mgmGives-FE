@@ -44,9 +44,11 @@ export const campaignSchema = z
     donationMethod: z.enum(['MANUAL_QR', 'PAYOS', 'HYBRID']),
     qrImageUrl: z.string().nullable().optional(),
     qrBankInfo: z.string().max(500).nullable().optional(),
-    bankName: z.string().max(100).nullable().optional(),
-    bankAccountNumber: z.string().max(50).nullable().optional(),
-    bankAccountHolderName: z.string().max(150).nullable().optional(),
+    bankName: z.string().nullable().optional(),
+    bankCode: z.string().nullable().optional(),
+    bankBin: z.string().nullable().optional(),
+    bankAccountNumber: z.string().nullable().optional(),
+    bankAccountHolderName: z.string().nullable().optional(),
   })
   .refine(
     (data) => {
@@ -84,13 +86,13 @@ export const campaignSchema = z
         data.acceptsMoney &&
         (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
       ) {
-        return !!data.bankName?.trim();
+        return !!data.bankCode && data.bankCode.trim().length > 0;
       }
       return true;
     },
     {
-      message: 'Bank name is required for Manual QR payment.',
-      path: ['bankName'],
+      message: 'Ngân hàng là bắt buộc',
+      path: ['bankCode'],
     },
   )
   .refine(
@@ -99,12 +101,12 @@ export const campaignSchema = z
         data.acceptsMoney &&
         (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
       ) {
-        return !!data.bankAccountNumber?.trim();
+        return !!data.bankAccountNumber && data.bankAccountNumber.trim().length > 0;
       }
       return true;
     },
     {
-      message: 'Account number is required for Manual QR payment.',
+      message: 'Số tài khoản là bắt buộc',
       path: ['bankAccountNumber'],
     },
   )
@@ -114,12 +116,12 @@ export const campaignSchema = z
         data.acceptsMoney &&
         (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
       ) {
-        return !!data.bankAccountHolderName?.trim();
+        return !!data.bankAccountHolderName && data.bankAccountHolderName.trim().length > 0;
       }
       return true;
     },
     {
-      message: 'Account holder name is required for Manual QR payment.',
+      message: 'Tên người nhận là bắt buộc',
       path: ['bankAccountHolderName'],
     },
   );
@@ -137,10 +139,12 @@ export const getFormValuesFromResponse = (campaign: CampaignResponse): CampaignF
     startDate: campaign.startDate ? campaign.startDate.slice(0, 10) : '',
     endDate: campaign.endDate ? campaign.endDate.slice(0, 10) : '',
     priority: campaign.priority ?? 'NORMAL',
-    donationMethod: campaign.donationMethod ?? 'MANUAL_QR',
+    donationMethod: campaign.donationMethod ?? 'PAYOS',
     qrImageUrl: campaign.qrImageUrl || null,
     qrBankInfo: campaign.qrBankInfo || '',
     bankName: campaign.bankName || '',
+    bankCode: campaign.bankCode || '',
+    bankBin: campaign.bankBin || '',
     bankAccountNumber: campaign.bankAccountNumber || '',
     bankAccountHolderName: campaign.bankAccountHolderName || '',
   };
@@ -168,10 +172,12 @@ export const buildCampaignPayload = (
     endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
     priority: values.priority ?? 'NORMAL',
     status,
-    donationMethod: values.donationMethod ?? 'MANUAL_QR',
+    donationMethod: values.donationMethod ?? 'PAYOS',
     qrImageUrl: values.qrImageUrl || null,
     qrBankInfo: values.qrBankInfo || null,
     bankName: values.bankName || null,
+    bankCode: values.bankCode || null,
+    bankBin: values.bankBin || null,
     bankAccountNumber: values.bankAccountNumber || null,
     bankAccountHolderName: values.bankAccountHolderName || null,
   };
@@ -222,10 +228,12 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       startDate: '',
       endDate: '',
       priority: 'NORMAL',
-      donationMethod: 'MANUAL_QR',
+      donationMethod: 'PAYOS',
       qrImageUrl: null,
       qrBankInfo: '',
       bankName: '',
+      bankCode: '',
+      bankBin: '',
       bankAccountNumber: '',
       bankAccountHolderName: '',
     },
@@ -273,10 +281,12 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: '',
           endDate: '',
           priority: 'NORMAL',
-          donationMethod: 'MANUAL_QR',
+          donationMethod: 'PAYOS',
           qrImageUrl: null,
           qrBankInfo: '',
           bankName: '',
+          bankCode: '',
+          bankBin: '',
           bankAccountNumber: '',
           bankAccountHolderName: '',
         });

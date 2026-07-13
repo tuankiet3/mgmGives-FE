@@ -79,6 +79,8 @@ export interface CampaignResponse {
   qrImageUrl?: string | null;
   qrBankInfo?: string | null;
   bankName?: string | null;
+  bankCode?: string | null;
+  bankBin?: string | null;
   bankAccountNumber?: string | null;
   bankAccountHolderName?: string | null;
   creatorHasPayOS?: boolean;
@@ -140,6 +142,8 @@ export interface CampaignRequest {
   qrImageUrl?: string | null;
   qrBankInfo?: string | null;
   bankName?: string | null;
+  bankCode?: string | null;
+  bankBin?: string | null;
   bankAccountNumber?: string | null;
   bankAccountHolderName?: string | null;
 }

@@ -1,14 +1,26 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Coins,
   Loader2,
   QrCode,
   RefreshCw,
+  Search,
   Unplug,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
+interface BankInfo {
+  id: number;
+  name: string;
+  code: string;
+  bin: string;
+  shortName: string;
+  logo: string;
+}
+
 import type {
   Control,
   FieldErrors,
@@ -68,6 +80,47 @@ export function Step3Donation({
   const [payosChecksumKeyInput, setPayOSChecksumKeyInput] = useState('');
   const [showChangeCredentials, setShowChangeCredentials] = useState(false);
 
+  const [banks, setBanks] = useState<BankInfo[]>([]);
+  const [loadingBanks, setLoadingBanks] = useState(false);
+  const [isOpenBankDropdown, setIsOpenBankDropdown] = useState(false);
+  const [bankSearch, setBankSearch] = useState('');
+
+  // Fetch banks from API on mount
+  useEffect(() => {
+    setLoadingBanks(true);
+    fetch('https://api.vietqr.io/v2/banks')
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.code === '00' && Array.isArray(res.data)) {
+          setBanks(res.data);
+        }
+      })
+      .catch((err) => console.error('Failed to load banks:', err))
+      .finally(() => setLoadingBanks(false));
+  }, []);
+
+  const bankCode = watch('bankCode');
+  const bankBin = watch('bankBin');
+  const bankAccountNumber = watch('bankAccountNumber');
+  const bankAccountHolderName = watch('bankAccountHolderName');
+
+  const selectedBank = banks.find((b) => b.bin === bankBin || b.code === bankCode);
+  const filteredBanks = banks.filter(
+    (b) =>
+      b.shortName?.toLowerCase().includes(bankSearch.toLowerCase()) ||
+      b.name?.toLowerCase().includes(bankSearch.toLowerCase()) ||
+      b.code?.toLowerCase().includes(bankSearch.toLowerCase()) ||
+      b.bin?.includes(bankSearch),
+  );
+
+  const handleSelectBank = (bank: BankInfo) => {
+    setValue('bankCode', bank.code, { shouldDirty: true, shouldValidate: true });
+    setValue('bankName', bank.name, { shouldDirty: true, shouldValidate: true });
+    setValue('bankBin', bank.bin, { shouldDirty: true, shouldValidate: true });
+    setIsOpenBankDropdown(false);
+    setBankSearch('');
+  };
+
   // Toggle a payment method on/off; at least one must remain selected
   const handleMethodToggle = (toggled: 'MANUAL_QR' | 'PAYOS') => {
     if (toggled === 'MANUAL_QR') {
@@ -122,53 +175,158 @@ export function Step3Donation({
 
   // ─── Bank Info Panel ──────────────────────────────────────────────────────
   const ManualQRPanel = (
-    <div className="space-y-4 animate-fadeIn">
-      <div className="space-y-1">
-        <Label htmlFor="bankName">
-          Bank Name <span className="text-red-500">*</span>
-        </Label>
-        <Input
-          id="bankName"
-          disabled={disabled}
-          placeholder="e.g. MBBank, Vietcombank"
-          className={errors.bankName ? 'border-red-500' : ''}
-          error={!!errors.bankName}
-          {...register('bankName')}
-        />
-        {errors.bankName && <p className="text-xs text-red-500 mt-1">{errors.bankName.message}</p>}
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white rounded-2xl p-4 animate-fadeIn items-center">
+      {/* Left Column: Transfer Credentials Form */}
+      <div className="space-y-4">
+        <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide">
+          Bank Transfer Information
+        </h3>
+
+        {/* Bank Selection Dropdown */}
+        <div className="space-y-1.5 relative">
+          <Label>
+            Bank <span className="text-red-500">*</span>
+          </Label>
+          <button
+            type="button"
+            onClick={() => !disabled && setIsOpenBankDropdown(!isOpenBankDropdown)}
+            disabled={disabled}
+            className="w-full text-left bg-white border border-gray-250 rounded-xl px-4 py-3 flex items-center justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
+          >
+            <div className="flex flex-1 items-center gap-3 min-w-0">
+              {selectedBank ? (
+                <img
+                  src={selectedBank.logo}
+                  alt={selectedBank.shortName}
+                  className="h-8 w-12 object-contain shrink-0"
+                />
+              ) : (
+                <div className="h-8 w-8 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 shrink-0">
+                  <span className="text-xs">🏦</span>
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-gray-900 truncate">
+                  {selectedBank ? selectedBank.shortName : 'Select bank'}
+                </p>
+                <p className="text-xs text-gray-555 font-normal truncate">
+                  {selectedBank ? selectedBank.name : 'Logo displayed in listing'}
+                </p>
+              </div>
+            </div>
+            <ChevronDown className="h-4 w-4 text-gray-400 shrink-0 ml-2" />
+          </button>
+
+          {/* Dropdown Options */}
+          {isOpenBankDropdown && (
+            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl z-50 p-2 space-y-2">
+              <div className="flex items-center gap-2 bg-slate-50 border border-gray-200 rounded-lg px-3 py-2">
+                <Search className="h-4 w-4 text-gray-400 shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search bank (e.g. MB, Vietcombank, ACB...)"
+                  value={bankSearch}
+                  onChange={(e) => setBankSearch(e.target.value)}
+                  className="w-full bg-transparent text-sm text-gray-800 outline-none"
+                />
+              </div>
+              <div className="max-h-60 overflow-y-auto divide-y divide-gray-50">
+                {loadingBanks ? (
+                  <div className="flex items-center justify-center py-4 gap-2 text-xs text-gray-400">
+                    <Loader2 className="h-3 w-3 animate-spin text-blue-500" />
+                    <span>Loading banks...</span>
+                  </div>
+                ) : filteredBanks.length === 0 ? (
+                  <p className="text-xs text-gray-400 text-center py-4">No banks found</p>
+                ) : (
+                  filteredBanks.map((bank) => (
+                    <button
+                      key={bank.id}
+                      type="button"
+                      onClick={() => handleSelectBank(bank)}
+                      className="w-full text-left px-3 py-2.5 hover:bg-slate-50 flex items-center gap-3 transition-colors cursor-pointer rounded-lg"
+                    >
+                      <img
+                        src={bank.logo}
+                        alt={bank.shortName}
+                        className="h-8 w-12 object-contain shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-gray-900 truncate">{bank.shortName}</p>
+                        <p className="text-[10px] text-gray-550 truncate">
+                          {bank.name} • BIN {bank.bin}
+                        </p>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {errors.bankCode && (
+            <p className="text-xs text-red-500 mt-1">{errors.bankCode.message}</p>
+          )}
+        </div>
+
+        {/* Account Number */}
+        <div className="space-y-1.5">
+          <Label htmlFor="bankAccountNumber">
+            Account Number <span className="text-red-500">*</span>
+          </Label>
+          <Input
+            id="bankAccountNumber"
+            disabled={disabled}
+            placeholder="e.g. 123456789"
+            {...register('bankAccountNumber')}
+            className={errors.bankAccountNumber ? 'border-red-500' : ''}
+          />
+          {errors.bankAccountNumber && (
+            <p className="text-xs text-red-500 mt-1">{errors.bankAccountNumber.message}</p>
+          )}
+        </div>
+
+        {/* Account Holder Name */}
+        <div className="space-y-1.5">
+          <Label htmlFor="bankAccountHolderName">
+            Account Holder Name <span className="text-red-500">*</span>
+          </Label>
+          <Input
+            id="bankAccountHolderName"
+            disabled={disabled}
+            placeholder="e.g. NGUYEN VAN A"
+            {...register('bankAccountHolderName')}
+            className={errors.bankAccountHolderName ? 'border-red-500' : ''}
+          />
+          {errors.bankAccountHolderName && (
+            <p className="text-xs text-red-500 mt-1">{errors.bankAccountHolderName.message}</p>
+          )}
+        </div>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="bankAccountNumber">
-          Account Number <span className="text-red-500">*</span>
-        </Label>
-        <Input
-          id="bankAccountNumber"
-          disabled={disabled}
-          placeholder="e.g. 123456789"
-          className={errors.bankAccountNumber ? 'border-red-500' : ''}
-          error={!!errors.bankAccountNumber}
-          {...register('bankAccountNumber')}
-        />
-        {errors.bankAccountNumber && (
-          <p className="text-xs text-red-500 mt-1">{errors.bankAccountNumber.message}</p>
-        )}
-      </div>
-
-      <div className="space-y-1">
-        <Label htmlFor="bankAccountHolderName">
-          Account Holder Name <span className="text-red-500">*</span>
-        </Label>
-        <Input
-          id="bankAccountHolderName"
-          disabled={disabled}
-          placeholder="e.g. NGUYEN VAN A"
-          className={errors.bankAccountHolderName ? 'border-red-500' : ''}
-          error={!!errors.bankAccountHolderName}
-          {...register('bankAccountHolderName')}
-        />
-        {errors.bankAccountHolderName && (
-          <p className="text-xs text-red-500 mt-1">{errors.bankAccountHolderName.message}</p>
+      {/* Right Column: QR Preview */}
+      <div className="flex flex-col border border-dashed border-gray-200 rounded-2xl p-6 bg-white justify-between items-center min-h-[340px]">
+        <span className="text-xs font-bold text-gray-400 uppercase tracking-wide block w-full text-center mb-4">
+          QR Preview
+        </span>
+        {bankBin && bankAccountNumber ? (
+          <div className="flex flex-col items-center justify-center my-auto">
+            <div className="w-72 h-72 border border-gray-150 rounded-2xl overflow-hidden bg-white p-2 flex items-center justify-center shadow-xs">
+              <img
+                src={`https://img.vietqr.io/image/${bankBin}-${bankAccountNumber}-compact2.png?accountName=${encodeURIComponent(bankAccountHolderName || '')}`}
+                alt="VietQR Preview"
+                className="w-full h-full object-contain"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center my-auto text-center p-4">
+            <span className="text-3xl mb-2">🏦</span>
+            <p className="text-xs font-bold text-gray-650">No bank selected</p>
+            <p className="text-[10px] text-gray-400 mt-1 leading-normal max-w-[220px]">
+              QR code will be displayed here after you select a bank and enter your account number.
+            </p>
+          </div>
         )}
       </div>
     </div>
@@ -370,7 +528,6 @@ export function Step3Donation({
     </div>
   );
 
-  // Which panel to render in the config area
   const showPanel: 'MANUAL_QR' | 'PAYOS' =
     method === 'HYBRID' ? activePanel : (method as 'MANUAL_QR' | 'PAYOS');
 
@@ -379,7 +536,6 @@ export function Step3Donation({
       <h2 className="text-base font-bold text-gray-900 border-b pb-2">Donation Setup</h2>
 
       <div className="space-y-6">
-        {/* Accepts Money / Accepts Goods */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 rounded-xl p-4">
           <Checkbox
             id="acceptsMoney"
@@ -395,10 +551,8 @@ export function Step3Donation({
           />
         </div>
 
-        {/* Goal Amount + Method Selector */}
         {acceptsMoney && (
           <div className="space-y-4 animate-fadeIn">
-            {/* Goal Amount */}
             <div className="space-y-1">
               <Label htmlFor="target">
                 Goal amount (VND) <span className="text-red-500">*</span>
@@ -427,14 +581,10 @@ export function Step3Donation({
               {errors.target && <p className="text-xs text-red-500">{errors.target.message}</p>}
             </div>
 
-            {/* Donation Method Multi-select Cards */}
             <div className="space-y-2">
               <Label>
                 Donation Method <span className="text-red-500">*</span>
               </Label>
-              <p className="text-xs text-gray-500">
-                Select one or both methods. Donors will be able to choose between active methods.
-              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {(
                   [
@@ -467,7 +617,6 @@ export function Step3Donation({
                           : 'border-gray-200 bg-white'
                       } ${disabled ? 'opacity-50' : ''}`}
                     >
-                      {/* × Remove button — only visible when both are active */}
                       {canDeselect && !disabled && (
                         <button
                           type="button"
@@ -515,7 +664,7 @@ export function Step3Donation({
             </div>
 
             {/* Config Panel — with tab switcher when HYBRID (both selected) */}
-            <div className="bg-gray-50 rounded-xl border border-gray-100 overflow-hidden">
+            <div className="bg-gray-50 rounded-xl border border-gray-100 overflow-visible">
               {/* Tab bar — only when both methods are active */}
               {method === 'HYBRID' && (
                 <div className="flex border-b border-gray-200 bg-white">

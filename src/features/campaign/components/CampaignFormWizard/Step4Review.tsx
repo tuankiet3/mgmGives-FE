@@ -330,7 +330,9 @@ export function Step4Review({
                 <div
                   className="prose prose-sm max-w-none text-gray-700 bg-gray-50 rounded-xl p-3.5 border border-gray-100 max-h-48 overflow-y-auto mt-1"
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: description is HTML from rich text editor, sanitized with DOMPurify
-                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(values.description) }}
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(values.description),
+                  }}
                 />
               ) : (
                 <div className="border border-dashed border-amber-200 rounded-xl bg-amber-50/10 p-6 flex flex-col items-center justify-center text-center mt-1">
@@ -433,35 +435,28 @@ export function Step4Review({
                 </div>
 
                 {(values.donationMethod === 'MANUAL_QR' || values.donationMethod === 'HYBRID') && (
-                  <div className="space-y-2 border-t border-gray-100 pt-3">
+                  <div className="space-y-1 border-t border-gray-100 pt-3">
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                      Bank Account Details
+                      Bank Details
                     </span>
-                    {values.bankName && values.bankAccountNumber && values.bankAccountHolderName ? (
-                      <div className="space-y-1.5 text-sm text-gray-800">
-                        <div>
-                          <span className="font-medium text-gray-550 mr-2">Bank:</span>
-                          <span className="font-semibold">{values.bankName}</span>
-                        </div>
-                        <div>
-                          <span className="font-medium text-gray-550 mr-2">Account Number:</span>
-                          <span className="font-semibold font-mono">
-                            {values.bankAccountNumber}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="font-medium text-gray-550 mr-2">Account Holder:</span>
-                          <span className="font-semibold uppercase">
-                            {values.bankAccountHolderName}
-                          </span>
-                        </div>
+                    <div className="text-sm font-medium text-gray-800 space-y-1 mt-1">
+                      <div>
+                        <span className="text-gray-500 mr-2">Bank:</span>
+                        <span className="font-semibold">
+                          {values.bankName} ({values.bankCode})
+                        </span>
                       </div>
-                    ) : (
-                      <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
-                        <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>Bank details are incomplete for manual QR payments.</span>
+                      <div>
+                        <span className="text-gray-500 mr-2">Account Number:</span>
+                        <span className="font-semibold font-mono">{values.bankAccountNumber}</span>
                       </div>
-                    )}
+                      <div>
+                        <span className="text-gray-500 mr-2">Account Holder Name:</span>
+                        <span className="font-semibold uppercase">
+                          {values.bankAccountHolderName}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 )}
               </>

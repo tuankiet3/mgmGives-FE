@@ -119,6 +119,18 @@ export async function hideDonationMessage(
   return response.data;
 }
 
+export async function submitManualProof(
+  id: number,
+  proofUrl: string,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/proof`,
+    null,
+    { params: { proofUrl } },
+  );
+  return response.data;
+}
+
 export type {
   DonationAdminResponseData,
   DonationResponseData,

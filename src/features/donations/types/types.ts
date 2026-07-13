@@ -8,6 +8,8 @@ export interface DonationPayload {
   goodsDescription?: string;
   anonymous: boolean;
   transactionId?: string;
+  transactionDescription?: string;
+  transactionProofUrl?: string;
   message?: string;
   goodsCategory?: string;
   deliveryMethod?: string;
@@ -42,6 +44,8 @@ export interface DonationResponseData {
   isAnonymous: boolean;
   status: DonationStatus;
   transactionId?: string | null;
+  transactionDescription?: string | null;
+  transactionProofUrl?: string | null;
   rejectReason?: string;
   message?: string;
   isMessageHidden?: boolean;
