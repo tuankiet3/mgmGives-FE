@@ -1,10 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Coins, EyeOff, Filter, Gift, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
-  confirmDonation,
   type DonationStatus,
   type DonationType,
   getAdminDonations,
@@ -19,6 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { useDebounce } from '@/shared/hooks';
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
@@ -38,20 +37,11 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 export default function AdminDonationManagement() {
   const [statusFilter, setStatusFilter] = useState<DonationStatus | ''>('');
   const [typeFilter, setTypeFilter] = useState<DonationType | ''>('');
+  const [searchFilter, setSearchFilter] = useState('');
   const [page, setPage] = useState(0);
   const [size] = useState(10);
 
-  const confirmMutation = useMutation({
-    mutationFn: (id: number) => confirmDonation(id),
-    onSuccess: () => {
-      toast.success('Donation confirmed successfully!');
-      refetch();
-    },
-    onError: (err: unknown) => {
-      const error = err as { message?: string };
-      toast.error(error.message || 'Failed to confirm donation');
-    },
-  });
+  const debouncedSearch = useDebounce(searchFilter, 500);
 
   // Fetch admin donations
   const {
@@ -60,11 +50,12 @@ export default function AdminDonationManagement() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['adminDonations', statusFilter, typeFilter, page, size],
+    queryKey: ['adminDonations', statusFilter, typeFilter, debouncedSearch, page, size],
     queryFn: () =>
       getAdminDonations({
         status: statusFilter || undefined,
         type: typeFilter || undefined,
+        search: debouncedSearch || undefined,
         page,
         size,
       }),
@@ -109,9 +100,9 @@ export default function AdminDonationManagement() {
       {/* Page Title */}
       <div className="flex justify-between items-center border-b pb-5">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Donation Approvals</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Donation Management</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Review contributions and verify receipt of money and goods.
+            Manage and monitor all donations across the system.
           </p>
         </div>
         <Button
@@ -160,6 +151,34 @@ export default function AdminDonationManagement() {
           <option value="GOODS">Goods</option>
         </select>
 
+        {/* Search Filter */}
+        <input
+          type="text"
+          placeholder="Search donor, campaign, or ref ID..."
+          value={searchFilter}
+          onChange={(e) => {
+            setSearchFilter(e.target.value);
+            setPage(0);
+          }}
+          className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 w-full sm:w-80"
+        />
+
+        {/* Clear Filters */}
+        {statusFilter || typeFilter || searchFilter ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setStatusFilter('');
+              setTypeFilter('');
+              setSearchFilter('');
+              setPage(0);
+            }}
+            className="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer h-9 px-3"
+          >
+            Clear Filters
+          </Button>
+        ) : null}
+
         <span className="text-xs text-gray-400 ml-auto">Found {totalElements} contributions</span>
       </div>
 
@@ -203,7 +222,6 @@ export default function AdminDonationManagement() {
                   </TableHead>
                   <TableHead className="font-semibold text-gray-700">Submitted At</TableHead>
                   <TableHead className="font-semibold text-gray-700">Status</TableHead>
-                  <TableHead className="font-semibold text-gray-700 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -275,32 +293,6 @@ export default function AdminDonationManagement() {
                             </span>
                           )}
                         </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {donation.status === 'PENDING' ? (
-                          <Button
-                            size="sm"
-                            disabled={confirmMutation.isPending}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  'Are you sure you want to approve this donation? Please verify that the money has reached the bank account.',
-                                )
-                              ) {
-                                confirmMutation.mutate(donation.id);
-                              }
-                            }}
-                            className="bg-green-650 hover:bg-green-700 text-white font-semibold text-xs py-1 px-3 rounded-lg cursor-pointer"
-                          >
-                            {confirmMutation.isPending &&
-                            confirmMutation.variables === donation.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                            ) : null}
-                            Approve
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-gray-400">—</span>
-                        )}
                       </TableCell>
                     </TableRow>
                   );

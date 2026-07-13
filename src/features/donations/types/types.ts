@@ -85,6 +85,7 @@ export interface AdminGetDonationsParams {
   status?: DonationStatus | '';
   type?: DonationType | '';
   campaignId?: number;
+  search?: string;
   page?: number;
   size?: number;
   sort?: string;
