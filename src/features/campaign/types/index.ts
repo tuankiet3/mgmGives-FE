@@ -94,7 +94,7 @@ export interface CampaignMediaResponse {
   campaignId: number;
   mediaUrl?: string;
   url?: string;
-  mediaType?: 'IMAGE' | 'VIDEO';
+  mediaType?: 'IMAGE' | 'VIDEO' | 'DOCUMENT';
   type?: string;
   isCover?: boolean;
   updatedAt: string;

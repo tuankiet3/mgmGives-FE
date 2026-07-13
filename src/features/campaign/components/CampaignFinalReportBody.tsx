@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { Eye, Share2, Users } from 'lucide-react';
+import { Eye, FileText, Share2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
@@ -8,6 +8,7 @@ import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
 import { ROUTES } from '@/shared/constants/routes';
 import { getMediaUrl } from '@/shared/utils/media';
+import { getMediaKind } from '../constants/media';
 
 interface CampaignFinalReportBodyProps {
   campaign: CampaignResponse;
@@ -21,7 +22,7 @@ export function CampaignFinalReportBody({
   const navigate = useNavigate();
   const [isShareOpen, setIsShareOpen] = useState(false);
 
-  const galleryMedia = (campaign.medias ?? []).filter((m) => !m.isCover && !!(m.url ?? m.mediaUrl));
+  const galleryMedia = (campaignResult.media ?? []).filter((m) => !m.isCover && !!m.url);
 
   return (
     <div className="space-y-8">
@@ -86,10 +87,11 @@ export function CampaignFinalReportBody({
           <Fancybox options={{ Carousel: { infinite: false } }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {galleryMedia.map((media) => {
-                const rawUrl = media.url ?? media.mediaUrl ?? '';
+                const rawUrl = media.url;
                 const srcUrl = getMediaUrl(rawUrl);
-                const isVideo =
-                  media.mediaType === 'VIDEO' || /\.(mp4|webm|ogg|mov)$/i.test(rawUrl);
+                const kind = getMediaKind(media.mediaType, rawUrl);
+                const isVideo = kind === 'video';
+                const isPdf = kind === 'pdf';
 
                 if (isVideo) {
                   return (
@@ -101,6 +103,21 @@ export function CampaignFinalReportBody({
                         <track kind="captions" />
                       </video>
                     </div>
+                  );
+                }
+
+                if (isPdf) {
+                  return (
+                    <a
+                      key={media.id}
+                      href={srcUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative aspect-video rounded-xl overflow-hidden border border-gray-100 bg-red-50 flex flex-col items-center justify-center gap-1.5 text-red-600 hover:bg-red-100 transition-colors"
+                    >
+                      <FileText className="h-6 w-6" />
+                      <span className="text-xs font-medium">View PDF</span>
+                    </a>
                   );
                 }
 

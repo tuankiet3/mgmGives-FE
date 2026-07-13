@@ -173,11 +173,15 @@ export const uploadCampaignMedia = async (
   campaignId: number,
   file: File,
   isCover = false,
+  context?: 'CAMPAIGN' | 'FINAL_REPORT',
 ): Promise<CampaignMedia> => {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('campaignId', campaignId.toString());
   formData.append('isCover', isCover.toString());
+  if (context) {
+    formData.append('context', context);
+  }
   const response = await apiClient.post<ApiResponse<CampaignMedia>>(
     'media/upload/campaign',
     formData,

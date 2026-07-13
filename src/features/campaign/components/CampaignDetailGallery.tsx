@@ -1,7 +1,8 @@
-import { Eye } from 'lucide-react';
+import { Eye, FileText } from 'lucide-react';
 import type { CampaignResponse } from '@/features/campaign/types';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
 import { getMediaUrl } from '@/shared/utils/media';
+import { getMediaKind } from '../constants/media';
 import { useCampaignMedia } from '../hooks';
 
 interface CampaignDetailGalleryProps {
@@ -21,10 +22,11 @@ export function CampaignDetailGallery({ campaign }: CampaignDetailGalleryProps) 
           <Fancybox options={{ Carousel: { infinite: false } }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 w-full">
               {galleryMedias.map((media, index: number) => {
-                const srcUrl = getMediaUrl(media.url || media.mediaUrl);
-                const isVideo =
-                  media.mediaType === 'VIDEO' ||
-                  (media.url ? /\.(mp4|webm|ogg|mov)$/i.test(media.url) : false);
+                const rawUrl = media.url || media.mediaUrl;
+                const srcUrl = getMediaUrl(rawUrl);
+                const kind = getMediaKind(media.mediaType, rawUrl);
+                const isVideo = kind === 'video';
+                const isPdf = kind === 'pdf';
 
                 if (isVideo) {
                   return (
@@ -36,6 +38,21 @@ export function CampaignDetailGallery({ campaign }: CampaignDetailGalleryProps) 
                         <track kind="captions" />
                       </video>
                     </div>
+                  );
+                }
+
+                if (isPdf) {
+                  return (
+                    <a
+                      key={media.id || index}
+                      href={srcUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="relative aspect-video rounded-2xl overflow-hidden border border-gray-100 shadow-xs bg-red-50 flex-shrink-0 flex flex-col items-center justify-center gap-1.5 text-red-600 hover:bg-red-100 transition-colors"
+                    >
+                      <FileText className="h-6 w-6" />
+                      <span className="text-xs font-medium">View PDF</span>
+                    </a>
                   );
                 }
 

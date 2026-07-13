@@ -1,21 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ImageIcon, Loader2, Pencil, PlaySquare, Sparkles, X } from 'lucide-react';
+import { FileText, ImageIcon, Loader2, Pencil, PlaySquare, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { deleteCampaignMedia, uploadCampaignMedia } from '@/features/campaign/api/campaignApi';
+import {
+  CAMPAIGN_REPORT_MEDIA_ACCEPT,
+  CAMPAIGN_REPORT_MEDIA_TYPE_ERROR,
+  CAMPAIGN_REPORT_MEDIA_TYPES,
+  getMediaKind,
+} from '@/features/campaign/constants/media';
+import {
+  useCampaignResult,
+  useGenerateCampaignResultMutation,
+  usePostCampaignResultMutation,
+  useUpdateCampaignResultMutation,
+} from '@/features/campaign/hooks/useFinalPost';
+import type { CampaignMedia, CampaignResponse } from '@/features/campaign/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { cn } from '@/shared/utils/cn';
 import { htmlToText } from '@/shared/utils/html';
 import { getMediaUrl } from '@/shared/utils/media';
-import { deleteCampaignMedia, uploadCampaignMedia } from '../api/campaignApi';
-import {
-  useCampaignResult,
-  useGenerateCampaignResultMutation,
-  usePostCampaignResultMutation,
-  useUpdateCampaignResultMutation,
-} from '../hooks/useFinalPost';
-import type { CampaignMedia, CampaignResponse } from '../types';
 
 type EditorStep = 'loading' | 'choose' | 'editor';
 
@@ -33,6 +39,13 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
   const [mediaItems, setMediaItems] = useState<CampaignMedia[]>([]);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const initialized = useRef(false);
+  // Media is tagged into the report immediately on upload (so it's excluded from the general
+  // gallery right away, not just after saving) — see uploadCampaignMedia(..., 'FINAL_REPORT').
+  // If the dialog is closed without saving, anything uploaded this session that wasn't already
+  // part of the report needs to be cleaned up, or it's stranded: excluded from the gallery, but
+  // never attached to a report either.
+  const initialMediaIdsRef = useRef<Set<number>>(new Set());
+  const savedRef = useRef(false);
   const queryClient = useQueryClient();
 
   const { data: campaignResult, isLoading: isLoadingResult } = useCampaignResult(campaign.id, {
@@ -48,6 +61,8 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
   useEffect(() => {
     if (!isOpen) {
       initialized.current = false;
+      savedRef.current = false;
+      initialMediaIdsRef.current = new Set();
       setStep('loading');
       setResultSummary('');
       setItemsSummary('');
@@ -59,17 +74,9 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
     if (initialized.current || isLoadingResult) return;
     initialized.current = true;
 
-    // Initialise from campaign's non-cover media
-    const initial: CampaignMedia[] = (campaign.medias ?? [])
-      .filter((m) => !m.isCover)
-      .map((m) => ({
-        id: m.id,
-        url: m.url || m.mediaUrl || '',
-        mediaType: m.mediaType || m.type || '',
-        isCover: m.isCover ?? false,
-      }))
-      .filter((m) => !!m.url);
-    setMediaItems(initial);
+    const initialMedia = campaignResult?.media ?? [];
+    setMediaItems(initialMedia);
+    initialMediaIdsRef.current = new Set(initialMedia.map((m) => m.id));
 
     if (campaignResult) {
       setResultSummary(campaignResult.resultSummary || '');
@@ -79,15 +86,19 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
     } else {
       setStep('choose');
     }
-  }, [isOpen, isLoadingResult, campaignResult, campaign.medias]);
+  }, [isOpen, isLoadingResult, campaignResult]);
 
   const handleMediaUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setIsUploadingMedia(true);
     let count = 0;
     for (const file of Array.from(files)) {
+      if (!CAMPAIGN_REPORT_MEDIA_TYPES.has(file.type)) {
+        toast.error(`"${file.name}": ${CAMPAIGN_REPORT_MEDIA_TYPE_ERROR}`);
+        continue;
+      }
       try {
-        const uploaded = await uploadCampaignMedia(campaign.id, file, false);
+        const uploaded = await uploadCampaignMedia(campaign.id, file, false, 'FINAL_REPORT');
         setMediaItems((prev) => [...prev, uploaded]);
         count++;
       } catch {
@@ -101,15 +112,23 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
     setIsUploadingMedia(false);
   };
 
+  // Pre-existing media (attached before this session opened) is only removed from local state;
+  // the backend detaches it back to CAMPAIGN context on Save via saveResultMedia's reconciliation,
+  // so it's never actually deleted here. Only media uploaded during this session is hard-deleted
+  // immediately, since it isn't referenced anywhere else yet.
   const handleMediaDelete = async (mediaId: number) => {
-    try {
-      await deleteCampaignMedia(mediaId);
-      setMediaItems((prev) => prev.filter((m) => m.id !== mediaId));
-      queryClient.invalidateQueries({ queryKey: ['campaign', String(campaign.id)] });
-      toast.success('Media removed.');
-    } catch {
-      toast.error('Failed to remove media.');
+    const isSessionUpload = !initialMediaIdsRef.current.has(mediaId);
+    if (isSessionUpload) {
+      try {
+        await deleteCampaignMedia(mediaId);
+        queryClient.invalidateQueries({ queryKey: ['campaign', String(campaign.id)] });
+      } catch {
+        toast.error('Failed to remove media.');
+        return;
+      }
     }
+    setMediaItems((prev) => prev.filter((m) => m.id !== mediaId));
+    toast.success('Media removed.');
   };
 
   const handleChooseManual = () => setStep('editor');
@@ -137,6 +156,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
       resultSummary,
       itemsSummary: itemsSummary.trim() || null,
       acknowledgements: acknowledgements.trim() || null,
+      mediaIds: mediaItems.map((m) => m.id),
     };
     try {
       if (campaignResult) {
@@ -148,10 +168,29 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
           'Final report published! Notifications sent to followers, donors, and volunteers.',
         );
       }
+      savedRef.current = true;
       onClose();
     } catch {
       toast.error('Failed to save. Please try again.');
     }
+  };
+
+  // Closing without saving must not strand this session's uploads: they're already tagged into
+  // the report (context=FINAL_REPORT) at upload time, so an abandoned upload would otherwise sit
+  // excluded from the general gallery and never attached to a report either. Media that was
+  // already part of the report before this session opened is left untouched.
+  const handleDialogClose = () => {
+    if (!savedRef.current) {
+      const orphanedIds = mediaItems
+        .map((m) => m.id)
+        .filter((id) => !initialMediaIdsRef.current.has(id));
+      for (const id of orphanedIds) {
+        deleteCampaignMedia(id).catch(() => {
+          // best-effort: if this fails the media just stays orphaned, same as today
+        });
+      }
+    }
+    onClose();
   };
 
   const dialogTitle =
@@ -164,7 +203,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
   return (
     <Dialog
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleDialogClose}
       title={dialogTitle}
       className="max-w-2xl"
       closeOnOutsideClick={false}
@@ -182,7 +221,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
         <ChooseMethodStep
           onChooseManual={handleChooseManual}
           onChooseAI={handleChooseAI}
-          onCancel={onClose}
+          onCancel={handleDialogClose}
         />
       )}
 
@@ -385,13 +424,13 @@ function EditorStep({
             ) : (
               <span className="text-base leading-none">+</span>
             )}
-            Add photos / videos
+            Add photos / videos / PDF
           </button>
           <input
             ref={fileInputRef}
             id="media-file-input"
             type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+            accept={CAMPAIGN_REPORT_MEDIA_ACCEPT}
             multiple
             className="hidden"
             onChange={(e) => onMediaUpload(e.target.files)}
@@ -402,15 +441,16 @@ function EditorStep({
         </div>
 
         <p className="text-xs text-gray-400">
-          These photos and videos will appear on the final report page.
+          These photos, videos, and documents will appear on the final report page.
         </p>
 
         {mediaItems.length > 0 ? (
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
             {mediaItems.map((media) => {
               const src = getMediaUrl(media.url);
-              const isVideo =
-                media.mediaType === 'VIDEO' || /\.(mp4|webm|ogg|mov)$/i.test(media.url);
+              const kind = getMediaKind(media.mediaType, media.url);
+              const isVideo = kind === 'video';
+              const isPdf = kind === 'pdf';
               return (
                 <div
                   key={media.id}
@@ -420,6 +460,16 @@ function EditorStep({
                     <div className="w-full h-full flex items-center justify-center bg-gray-800">
                       <PlaySquare className="h-8 w-8 text-white/70" />
                     </div>
+                  ) : isPdf ? (
+                    <a
+                      href={src}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full h-full flex flex-col items-center justify-center gap-1 bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                    >
+                      <FileText className="h-8 w-8" />
+                      <span className="text-[10px] font-medium">View PDF</span>
+                    </a>
                   ) : (
                     <img src={src} alt="" className="w-full h-full object-cover" />
                   )}
@@ -453,7 +503,7 @@ function EditorStep({
             ) : (
               <>
                 <ImageIcon className="h-6 w-6" />
-                <span className="text-xs">Click to add photos or videos</span>
+                <span className="text-xs">Click to add photos, videos, or a PDF</span>
               </>
             )}
           </button>

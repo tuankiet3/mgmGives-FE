@@ -1,7 +1,12 @@
 import { ImageIcon, Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { uploadCampaignMedia } from '@/features/campaign/api/campaignApi';
+import { deleteCampaignMedia, uploadCampaignMedia } from '@/features/campaign/api/campaignApi';
+import {
+  CAMPAIGN_MEDIA_ACCEPT,
+  CAMPAIGN_MEDIA_TYPE_ERROR,
+  CAMPAIGN_MEDIA_TYPES,
+} from '@/features/campaign/constants/media';
 import type { CampaignMedia } from '@/features/campaign/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
@@ -82,6 +87,10 @@ export function AnnouncementEditorDialog({
     setIsUploadingMedia(true);
     let count = 0;
     for (const file of Array.from(files)) {
+      if (!CAMPAIGN_MEDIA_TYPES.has(file.type)) {
+        toast.error(`"${file.name}": ${CAMPAIGN_MEDIA_TYPE_ERROR}`);
+        continue;
+      }
       try {
         const uploaded = await uploadCampaignMedia(campaignId, file, false);
         setAttachedMedias((prev) => [...prev, uploaded]);
@@ -96,8 +105,14 @@ export function AnnouncementEditorDialog({
     setIsUploadingMedia(false);
   };
 
-  const handleMediaDelete = (mediaId: number) => {
-    setAttachedMedias((prev) => prev.filter((m) => m.id !== mediaId));
+  const handleMediaDelete = async (mediaId: number) => {
+    try {
+      await deleteCampaignMedia(mediaId);
+      setAttachedMedias((prev) => prev.filter((m) => m.id !== mediaId));
+      toast.success('Media removed.');
+    } catch {
+      toast.error('Failed to remove media.');
+    }
   };
 
   const updateAudience = (field: keyof AudienceFilter, checked: boolean) => {
@@ -247,7 +262,7 @@ export function AnnouncementEditorDialog({
               ref={fileInputRef}
               id="media-file-input"
               type="file"
-              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+              accept={CAMPAIGN_MEDIA_ACCEPT}
               multiple
               className="hidden"
               onChange={(e) => handleMediaUpload(e.target.files)}

@@ -19,6 +19,12 @@ import {
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  CAMPAIGN_IMAGE_TYPES,
+  CAMPAIGN_MEDIA_ACCEPT,
+  CAMPAIGN_MEDIA_TYPE_ERROR,
+  CAMPAIGN_VIDEO_TYPES,
+} from '@/features/campaign/constants/media';
 import { useConnectWebex, useWebexStatus } from '@/features/integrations/useWebexIntegration.ts';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -233,13 +239,11 @@ const getFirstMeetingFormError = (errors: MeetingFormErrors) => {
 };
 
 const validateAttachmentFile = (file: File) => {
-  const imageTypes = ['image/jpeg', 'image/png', 'image/webp'];
-  const videoTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
-  const isImage = imageTypes.includes(file.type);
-  const isVideo = videoTypes.includes(file.type);
+  const isImage = CAMPAIGN_IMAGE_TYPES.has(file.type);
+  const isVideo = CAMPAIGN_VIDEO_TYPES.has(file.type);
 
   if (!isImage && !isVideo) {
-    return 'Only JPEG, PNG, WebP images and MP4, QuickTime, AVI, WebM videos are supported.';
+    return CAMPAIGN_MEDIA_TYPE_ERROR;
   }
 
   if (isImage && file.size > 5 * 1024 * 1024) {
@@ -669,7 +673,7 @@ function AttachmentsTab({
           <input
             type="file"
             className="sr-only"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+            accept={CAMPAIGN_MEDIA_ACCEPT}
             multiple
             onChange={handleFileChange}
             disabled={isUploading}
