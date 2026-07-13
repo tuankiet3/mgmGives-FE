@@ -66,6 +66,9 @@ const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('de-DE').format(amount); // Returns 12.000.000 format
 };
 
+const sortCategoriesByName = <T extends { name: string }>(categories: T[]) =>
+  [...categories].sort((a, b) => a.name.localeCompare(b.name));
+
 export default function AdminCampaignsPage() {
   const navigate = useNavigate();
   const { data: categories = [] } = useCategories();
@@ -349,7 +352,7 @@ export default function AdminCampaignsPage() {
                   {/* Category Column */}
                   <TableCell>
                     <div className="flex flex-wrap gap-1">
-                      {campaign.categories.map((cat) => (
+                      {sortCategoriesByName(campaign.categories).map((cat) => (
                         <Badge
                           key={cat.id}
                           variant="outline"
