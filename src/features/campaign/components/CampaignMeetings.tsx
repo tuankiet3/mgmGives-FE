@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useConnectWebex, useWebexStatus } from '@/features/integrations/useWebexIntegration.ts';
 import { Badge } from '@/shared/components/ui/Badge';
@@ -76,6 +77,7 @@ const initialForm: MeetingForm = {
 
 const meetingTabs: Array<{ label: string; value: CampaignMeetingView }> = [
   { label: 'Upcoming', value: 'upcoming' },
+  { label: 'In Progress', value: 'in-progress' },
   { label: 'Past', value: 'past' },
   { label: 'All', value: 'all' },
 ];
@@ -119,9 +121,14 @@ const formatStatus = (status?: string | null) => formatLabel(status);
 const getStatusBadgeVariant = (status: string) => {
   switch (status) {
     case 'UPCOMING':
-    case 'LIVE':
+      return 'default';
+    case 'IN_PROGRESS':
       return 'success';
+    case 'ENDED':
+      return 'secondary';
     case 'CANCELLED':
+      return 'destructive';
+    case 'EXPIRED':
       return 'warning';
     default:
       return 'secondary';
@@ -129,12 +136,25 @@ const getStatusBadgeVariant = (status: string) => {
 };
 
 const canJoinMeeting = (meeting: CampaignMeeting) =>
-  !!meeting.meetingUrl && ['UPCOMING', 'LIVE'].includes(meeting.displayStatus);
+  !!meeting.meetingUrl && ['UPCOMING', 'LIVE', 'IN_PROGRESS'].includes(meeting.displayStatus);
 
 const getInvitedText = (meeting: CampaignMeeting) =>
   meeting.notifyAll
     ? `Invited: All members (${meeting.invitedCount})`
     : `Invited: ${meeting.invitedCount} selected`;
+
+const getEmptyMeetingsText = (view: CampaignMeetingView) => {
+  switch (view) {
+    case 'in-progress':
+      return 'No meetings are in progress.';
+    case 'past':
+      return 'No past meetings yet.';
+    case 'all':
+      return 'No meetings created yet.';
+    default:
+      return 'No upcoming meetings scheduled.';
+  }
+};
 
 const getMeetingAttachmentMediaUrl = (url: string) => {
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
@@ -585,7 +605,7 @@ function AttachmentsTab({
   canManage: boolean;
   isUploading: boolean;
   deletingAttachmentId?: number;
-  onUpload: (file: File) => void;
+  onUpload: (files: File[]) => void;
   onDelete: (attachmentId: number) => void;
 }) {
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null);
@@ -595,10 +615,10 @@ function AttachmentsTab({
   } | null>(null);
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!file) return;
-    onUpload(file);
+    if (files.length === 0) return;
+    onUpload(files);
   };
 
   const handleDownload = async (attachment: CampaignMeetingAttachment, mediaUrl: string) => {
@@ -650,6 +670,7 @@ function AttachmentsTab({
             type="file"
             className="sr-only"
             accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+            multiple
             onChange={handleFileChange}
             disabled={isUploading}
           />
@@ -659,7 +680,7 @@ function AttachmentsTab({
             <Upload className="mb-2 h-5 w-5 text-primary" />
           )}
           <span className="text-sm font-medium text-gray-900">
-            {isUploading ? 'Uploading attachment...' : 'Upload image or video'}
+            {isUploading ? 'Uploading attachments...' : 'Upload images or videos'}
           </span>
           <span className="mt-1 text-xs text-gray-500">Images up to 5MB. Videos up to 50MB.</span>
         </label>
@@ -791,11 +812,13 @@ export function CampaignMeetings({
   canManageMeetings,
   campaignName,
 }: CampaignMeetingsProps) {
+  const location = useLocation();
   const [activeView, setActiveView] = useState<CampaignMeetingView>('upcoming');
   const [showAllMeetings, setShowAllMeetings] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState<MeetingDetailTab>('overview');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
   const [notesContent, setNotesContent] = useState('');
   const [createForm, setCreateForm] = useState(initialForm);
@@ -806,7 +829,6 @@ export function CampaignMeetings({
   const [editConflictError, setEditConflictError] = useState<string | null>(null);
   const [recipientMode, setRecipientMode] = useState<RecipientMode>('all');
   const [selectedRecipientIds, setSelectedRecipientIds] = useState<number[]>([]);
-
   const meetingsQuery = useCampaignMeetings(campaignId, activeView);
   const meetingDetailQuery = useCampaignMeeting(campaignId, selectedMeetingId, !!selectedMeetingId);
   const invitedMembersQuery = useCampaignMeetingInvitedMembers(
@@ -837,6 +859,13 @@ export function CampaignMeetings({
   const selectedMeeting = meetingDetailQuery.data;
   const recipients = recipientsQuery.data ?? [];
   const meetings = useMemo(() => meetingsQuery.data ?? [], [meetingsQuery.data]);
+  const webexReturnTo = useMemo(() => {
+    const searchParams = new URLSearchParams(location.search);
+    searchParams.set('tab', 'meetings');
+    const search = searchParams.toString();
+
+    return `${location.pathname}${search ? `?${search}` : ''}${location.hash}`;
+  }, [location.hash, location.pathname, location.search]);
   const visibleMeetings = showAllMeetings ? meetings : meetings.slice(0, 2);
   const hasMoreMeetings = meetings.length > 2;
   const isBusy = cancelMeeting.isPending || updateMeeting.isPending;
@@ -849,6 +878,17 @@ export function CampaignMeetings({
     [editForm, editSubmitted],
   );
 
+  const handleOpenDetail = (meetingId: number) => {
+    setActiveDetailTab('overview');
+    setSelectedMeetingId(meetingId);
+    setIsDetailOpen(true);
+  };
+
+  const handleCloseDetail = () => {
+    setIsDetailOpen(false);
+    setIsEditOpen(false);
+  };
+
   useEffect(() => {
     if (!isCreateOpen) return;
     setCreateForm(initialForm);
@@ -857,6 +897,17 @@ export function CampaignMeetings({
     setRecipientMode('all');
     setSelectedRecipientIds([]);
   }, [isCreateOpen]);
+
+  useEffect(() => {
+    if (isDetailOpen || !selectedMeetingId) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setSelectedMeetingId(null);
+      setActiveDetailTab('overview');
+    }, 200);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isDetailOpen, selectedMeetingId]);
 
   useEffect(() => {
     if (!notesQuery.data) return;
@@ -998,15 +1049,18 @@ export function CampaignMeetings({
     setIsCreateOpen(true);
   };
 
-  const handleUploadAttachment = async (file: File) => {
-    const validationError = validateAttachmentFile(file);
-    if (validationError) {
-      toast.error(validationError);
+  const handleUploadAttachment = async (files: File[]) => {
+    const invalidFile = files
+      .map((file) => ({ file, error: validateAttachmentFile(file) }))
+      .find(({ error }) => !!error);
+
+    if (invalidFile?.error) {
+      toast.error(`${invalidFile.file.name}: ${invalidFile.error}`);
       return;
     }
 
     try {
-      await uploadAttachment.mutateAsync(file);
+      await uploadAttachment.mutateAsync(files);
     } catch {
       return;
     }
@@ -1036,7 +1090,7 @@ export function CampaignMeetings({
         )}
       </div>
 
-      <div className="mb-4 flex overflow-x-auto rounded-lg bg-gray-100 p-1 text-sm font-medium">
+      <div className="sticky top-0 z-20 mb-4 flex overflow-x-auto rounded-lg bg-gray-100 p-1 text-sm font-medium shadow-sm">
         {meetingTabs.map((tab) => (
           <button
             key={tab.value}
@@ -1064,19 +1118,12 @@ export function CampaignMeetings({
         </div>
       ) : meetings.length === 0 ? (
         <div className="rounded-2xl bg-slate-50/50 px-4 py-4 text-center text-xs font-semibold text-gray-400 border border-slate-100/30">
-          No meetings scheduled yet.
+          {getEmptyMeetingsText(activeView)}
         </div>
       ) : (
         <div className="space-y-3">
           {visibleMeetings.map((meeting) => (
-            <MeetingCard
-              key={meeting.id}
-              meeting={meeting}
-              onView={(meetingId) => {
-                setActiveDetailTab('overview');
-                setSelectedMeetingId(meetingId);
-              }}
-            />
+            <MeetingCard key={meeting.id} meeting={meeting} onView={handleOpenDetail} />
           ))}
           {hasMoreMeetings && (
             <div className="flex justify-center pt-1">
@@ -1127,7 +1174,7 @@ export function CampaignMeetings({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => connectWebex.mutate()}
+                  onClick={() => connectWebex.mutate({ returnTo: webexReturnTo })}
                   disabled={connectWebex.isPending}
                 >
                   {connectWebex.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -1220,11 +1267,8 @@ export function CampaignMeetings({
       </Dialog>
 
       <Dialog
-        isOpen={!!selectedMeetingId}
-        onClose={() => {
-          setSelectedMeetingId(null);
-          setIsEditOpen(false);
-        }}
+        isOpen={isDetailOpen}
+        onClose={handleCloseDetail}
         title="Meeting Detail"
         className="max-w-2xl"
       >

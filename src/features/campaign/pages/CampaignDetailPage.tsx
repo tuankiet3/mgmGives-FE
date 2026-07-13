@@ -94,6 +94,9 @@ export default function CampaignDetailPage() {
     if (tabParam === 'announcements') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('announcements');
+    } else if (tabParam === 'meetings') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveTab('meetings');
     } else if (tabParam === 'supporters') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('supporters');
@@ -102,6 +105,22 @@ export default function CampaignDetailPage() {
       navigate(`/campaigns/${id}/approvals`, { replace: true });
     }
   }, [searchParams, id, navigate, donationsProps.setMainTab]);
+
+  useEffect(() => {
+    const webexResult = searchParams.get('webex');
+    if (!webexResult) return;
+
+    if (webexResult === 'success') {
+      toast.success('Webex connected successfully.');
+    } else if (webexResult === 'error') {
+      toast.error(searchParams.get('message') || 'Unable to connect Webex.');
+    }
+
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.delete('webex');
+    nextSearchParams.delete('message');
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const rejectedDonationId = searchParams.get('rejectedDonationId');
 
@@ -158,7 +177,7 @@ export default function CampaignDetailPage() {
   const handleTabChange = (tabId: CampaignDetailTab) => {
     const nextSearchParams = new URLSearchParams(searchParams);
 
-    if (tabId === 'announcements') {
+    if (tabId === 'announcements' || tabId === 'meetings') {
       nextSearchParams.set('tab', tabId);
     } else {
       nextSearchParams.delete('tab');

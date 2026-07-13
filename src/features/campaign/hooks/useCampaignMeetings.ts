@@ -294,16 +294,38 @@ export const useUploadCampaignMeetingAttachment = (campaignId: number, meetingId
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (file: File) =>
-      campaignApi.uploadCampaignMeetingAttachment(campaignId, meetingId, file),
-    onSuccess: () => {
+    mutationFn: (files: File[]) =>
+      Promise.allSettled(
+        files.map((file) =>
+          campaignApi.uploadCampaignMeetingAttachment(campaignId, meetingId, file),
+        ),
+      ),
+    onSuccess: (attachments) => {
       queryClient.invalidateQueries({
         queryKey: campaignMeetingKeys.attachments(campaignId, meetingId),
       });
       queryClient.invalidateQueries({
         queryKey: campaignMeetingKeys.activity(campaignId, meetingId),
       });
-      toast.success('Attachment uploaded successfully.');
+
+      const fulfilled = attachments.filter((attachment) => attachment.status === 'fulfilled');
+      const rejected = attachments.filter((attachment) => attachment.status === 'rejected');
+
+      if (fulfilled.length > 0) {
+        toast.success(
+          fulfilled.length === 1
+            ? 'Attachment uploaded successfully.'
+            : `${fulfilled.length} attachments uploaded successfully.`,
+        );
+      }
+
+      if (rejected.length > 0) {
+        toast.error(
+          rejected.length === 1
+            ? 'Failed to upload attachment.'
+            : `${rejected.length} attachments failed to upload.`,
+        );
+      }
     },
     onError: (error) => {
       toast.error(getErrorMessage(error, 'Failed to upload attachment.'));

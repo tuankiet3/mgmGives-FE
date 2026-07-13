@@ -159,8 +159,7 @@ export interface CampaignMeeting {
   notifyAll: boolean;
   invitedCount: number;
   invitedUserIds?: number[];
-  displayStatus: 'UPCOMING' | 'LIVE' | 'ENDED' | 'CANCELLED' | string;
-  effectiveStatus: 'UPCOMING' | 'LIVE' | 'ENDED' | 'CANCELLED' | string;
+  displayStatus: 'UPCOMING' | 'IN_PROGRESS' | 'ENDED' | 'CANCELLED' | 'EXPIRED' | string;
   canManage: boolean;
   canUpdate: boolean;
   canCancel: boolean;
@@ -185,7 +184,7 @@ export interface CreateCampaignMeetingRequest {
   recipientUserIds: number[];
 }
 
-export type CampaignMeetingView = 'upcoming' | 'past' | 'all';
+export type CampaignMeetingView = 'upcoming' | 'in-progress' | 'past' | 'all';
 
 export interface UpdateCampaignMeetingRequest {
   title: string;

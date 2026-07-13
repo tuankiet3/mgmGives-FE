@@ -13,9 +13,16 @@ export const getWebexStatus = async (): Promise<WebexConnectionStatus> => {
   return response.data.result;
 };
 
-export const getWebexAuthorizeUrl = async (): Promise<WebexAuthorizeResponse> => {
+interface WebexAuthorizeOptions {
+  returnTo?: string;
+}
+
+export const getWebexAuthorizeUrl = async (
+  options?: WebexAuthorizeOptions,
+): Promise<WebexAuthorizeResponse> => {
   const response = await apiClient.get<ApiResponse<WebexAuthorizeApiResult>>(
     `${WEBEX_BASE}/oauth/authorize`,
+    { params: options?.returnTo ? { returnTo: options.returnTo } : undefined },
   );
   const result = response.data.result;
 

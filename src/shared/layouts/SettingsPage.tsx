@@ -8,6 +8,7 @@ import {
   usePayOSStatus,
 } from '@/features/integrations/usePayOSIntegration.ts';
 import {
+  getStoredWebexReturnTo,
   useConnectWebex,
   useDisconnectWebex,
   useWebexStatus,
@@ -39,6 +40,7 @@ export default function SettingsPage() {
 
   const status = webexStatus.data;
   const connectedAt = formatConnectedAt(status?.connectedAt ?? null);
+  const [isWebexDisconnectModalOpen, setIsWebexDisconnectModalOpen] = useState(false);
 
   useEffect(() => {
     const webexResult = searchParams.get('webex');
@@ -51,15 +53,17 @@ export default function SettingsPage() {
     }
 
     webexStatus.refetch();
-    navigate(ROUTES.INTEGRATION_SETTINGS, { replace: true });
+    navigate(getStoredWebexReturnTo() ?? ROUTES.INTEGRATION_SETTINGS, { replace: true });
   }, [navigate, searchParams, webexStatus]);
 
   const handleDisconnect = () => {
     if (!status?.connected) return;
 
-    const confirmed = window.confirm('Do you want to disconnect your Webex account?');
-    if (!confirmed) return;
+    setIsWebexDisconnectModalOpen(true);
+  };
 
+  const handleConfirmWebexDisconnect = () => {
+    setIsWebexDisconnectModalOpen(false);
     disconnectWebex.mutate();
   };
 
@@ -186,7 +190,7 @@ export default function SettingsPage() {
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button
               type="button"
-              onClick={() => connectWebex.mutate()}
+              onClick={() => connectWebex.mutate(undefined)}
               disabled={connectWebex.isPending}
             >
               {connectWebex.isPending ? (
@@ -395,6 +399,38 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      <Dialog
+        isOpen={isWebexDisconnectModalOpen}
+        onClose={() => setIsWebexDisconnectModalOpen(false)}
+        title="Disconnect Webex Account"
+      >
+        <div className="space-y-4 pt-2">
+          <p className="text-sm text-gray-500 leading-relaxed">
+            Are you sure you want to disconnect your Webex account? You won't be able to create
+            Webex-hosted campaign meetings until you reconnect.
+          </p>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsWebexDisconnectModalOpen(false)}
+              className="px-4 py-2 border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmWebexDisconnect}
+              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl flex items-center gap-2"
+            >
+              <Unplug className="h-4 w-4" />
+              Disconnect
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       <Dialog
         isOpen={isDisconnectModalOpen}
