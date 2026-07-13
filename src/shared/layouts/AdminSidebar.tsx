@@ -1,4 +1,12 @@
-import { FileBarChart, FolderHeart, LayoutGrid, ShieldCheck, Tag, Users } from 'lucide-react';
+import {
+  FileBarChart,
+  FolderHeart,
+  HandCoins,
+  LayoutGrid,
+  ShieldCheck,
+  Tag,
+  Users,
+} from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Logo } from '@/shared/components/ui/Logo';
@@ -10,6 +18,7 @@ const navItems = [
   { label: 'Users & Roles', to: ROUTES.ADMIN_USERS, icon: Users },
   { label: 'Categories', to: ROUTES.ADMIN_CATEGORIES, icon: Tag },
   { label: 'Campaigns', to: ROUTES.ADMIN_CAMPAIGNS, icon: FolderHeart },
+  { label: 'Donations', to: ROUTES.ADMIN_DONATIONS, icon: HandCoins },
   { label: 'Reports', to: ROUTES.ADMIN_REPORTS, icon: FileBarChart },
 ];
 
