@@ -29,7 +29,7 @@ export function LoginForm() {
     const result = await loginMutation.mutateAsync(formData).catch(() => null);
     if (result !== null) {
       const { data: user } = await refetchUser();
-      navigate(user?.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DEFAULT);
+      navigate(user?.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DASHBOARD);
     }
   };
 
@@ -41,7 +41,7 @@ export function LoginForm() {
   };
 
   return (
-    <form className="space-y-4 text-left w-full" onSubmit={handleSubmit(onSubmit)}>
+    <form className="w-full space-y-4 text-left" onSubmit={handleSubmit(onSubmit)}>
       {errorMessage && (
         <div
           role="alert"
@@ -67,7 +67,7 @@ export function LoginForm() {
         <Input
           id="email"
           type="text"
-          className="h-11"
+          className="h-12 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
           placeholder="e.g. confirmed@mgm-tp.com"
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? 'email-error' : undefined}
@@ -85,14 +85,17 @@ export function LoginForm() {
           <Label htmlFor="password" className="mb-0">
             Password
           </Label>
-          <Link to="/forgot-password" className="text-xs font-medium text-primary hover:underline">
+          <Link
+            to="/forgot-password"
+            className="text-xs font-semibold text-blue-100 hover:text-white hover:underline"
+          >
             Forgot password?
           </Link>
         </div>
         <Input
           id="password"
           type="password"
-          className="h-11"
+          className="h-12 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
           placeholder="••••••••"
           aria-invalid={!!errors.password}
           aria-describedby={errors.password ? 'password-error' : undefined}
@@ -108,30 +111,30 @@ export function LoginForm() {
       <Button
         type="submit"
         disabled={loginMutation.isPending}
-        className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
+        className="h-12 w-full rounded-xl bg-primary text-base font-extrabold shadow-lg shadow-blue-600/20 transition-all hover:bg-blue-700 hover:shadow-primary/20 active:scale-[0.98] cursor-pointer"
       >
         {loginMutation.isPending ? 'Logging in...' : 'Log in'}
       </Button>
 
       <div className="flex items-center gap-3" aria-hidden="true">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs font-medium uppercase text-muted-foreground">or</span>
-        <div className="h-px flex-1 bg-border" />
+        <div className="h-px flex-1 bg-white/20" />
+        <span className="text-xs font-bold uppercase text-white/60">or</span>
+        <div className="h-px flex-1 bg-white/20" />
       </div>
 
       <Button
         type="button"
         variant="outline"
-        className="h-11 w-full text-base font-semibold"
+        className="h-12 w-full rounded-xl border-white/25 bg-white/12 text-base font-bold text-white backdrop-blur hover:bg-white/20"
         onClick={handleGoogleLogin}
       >
         <GoogleIcon />
         Continue with Google
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground mt-4">
+      <p className="mt-4 text-center text-sm text-white/72">
         Don't have an account?{' '}
-        <Link to="/register" className="font-medium text-primary hover:underline">
+        <Link to="/register" className="font-bold text-white hover:underline">
           Create account
         </Link>
       </p>

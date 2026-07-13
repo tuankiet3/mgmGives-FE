@@ -8,7 +8,7 @@ const GuestRoute = () => {
   const { data: user } = useAuthUser();
 
   if (user) {
-    const redirectTo = user.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DEFAULT;
+    const redirectTo = user.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DASHBOARD;
     return <Navigate to={redirectTo} replace />;
   }
 

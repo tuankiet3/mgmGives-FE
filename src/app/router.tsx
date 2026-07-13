@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { adminRoutes } from '@/features/admin/router';
 import { AnnouncementDetailPage } from '@/features/announcement';
+import { useAuthUser } from '@/features/auth/hooks';
 import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
 import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
@@ -18,6 +19,7 @@ import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
 import { JoinedCampaignsPage } from '@/features/campaign_member/pages/JoinedCampaignsPage';
 import { DashboardPage } from '@/features/dashboard';
 import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
+import LandingPage from '@/features/landing/pages/LandingPage';
 import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
@@ -29,11 +31,30 @@ import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
 
+const AuthAwareLandingPage = () => {
+  const { data: user, isLoading } = useAuthUser();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <div className="text-muted-foreground animate-pulse text-lg font-medium">Loading...</div>
+      </div>
+    );
+  }
+
+  if (user) {
+    return <Navigate to={user.role === 'ADMIN' ? ROUTES.ADMIN : ROUTES.DASHBOARD} replace />;
+  }
+
+  return <LandingPage />;
+};
+
 export const router = createBrowserRouter([
   // Public routes: accessible by anyone
   {
     element: <PublicRoute />,
     children: [
+      { path: ROUTES.DEFAULT, element: <AuthAwareLandingPage /> },
       { path: ROUTES.VERIFY_EMAIL, element: <VerifyEmailPage /> },
       { path: ROUTES.VERIFY_EMAIL_SENT, element: <VerifyEmailSentPage /> },
     ],

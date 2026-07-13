@@ -61,14 +61,14 @@ export function RegisterForm() {
   };
 
   return (
-    <form className="space-y-3 text-left w-full" onSubmit={handleSubmit(onSubmit)}>
+    <form className="w-full space-y-2 text-left" onSubmit={handleSubmit(onSubmit)}>
       {/* Full Name and Phone Number */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
           <Label htmlFor="fullName">Full Name</Label>
           <Input
             id="fullName"
-            className="h-11"
+            className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
             placeholder="Bao Nguyen"
             error={!!errors.fullName}
             {...register('fullName')}
@@ -77,12 +77,12 @@ export function RegisterForm() {
             <p className="text-xs text-red-500 font-medium">{errors.fullName.message}</p>
           )}
         </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label htmlFor="phone">Phone Number</Label>
           <Input
             id="phone"
             type="tel"
-            className="h-11"
+            className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
             placeholder="0901234567"
             error={!!errors.phone}
             {...register('phone')}
@@ -94,12 +94,12 @@ export function RegisterForm() {
       </div>
 
       {/* Email */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input
           id="email"
           type="email"
-          className="h-11"
+          className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
           placeholder="bao.nguyen@mgm-tp.com"
           error={!!errors.email}
           {...register('email')}
@@ -108,12 +108,12 @@ export function RegisterForm() {
       </div>
 
       {/* Password */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <Label htmlFor="password">Password</Label>
         {/* Dynamic Password Checklist */}
-        <div className="mt-1.5 rounded-lg border border-gray-100 bg-gray-50/50 p-2.5 space-y-1.5 text-xs dark:border-gray-800 dark:bg-gray-900/20">
-          <p className="font-semibold text-muted-foreground">Password must include:</p>
-          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+        <div className="mt-1 space-y-1 rounded-xl border border-white/20 bg-white/10 p-2 text-xs backdrop-blur dark:border-gray-800 dark:bg-gray-900/20">
+          <p className="font-semibold text-white/65">Password must include:</p>
+          <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
             {[
               { met: hasMinLength, label: 'At least 8 characters' },
               { met: hasUppercase, label: 'One uppercase letter' },
@@ -122,12 +122,12 @@ export function RegisterForm() {
             ].map(({ met, label }) => (
               <li
                 key={label}
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-green-600' : 'text-muted-foreground'}`}
+                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-emerald-300' : 'text-white/55'}`}
               >
                 {met ? (
-                  <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                  <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                 ) : (
-                  <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
+                  <Circle className="h-3.5 w-3.5 text-white/30 shrink-0" />
                 )}
                 {label}
               </li>
@@ -137,7 +137,7 @@ export function RegisterForm() {
         <Input
           id="password"
           type="password"
-          className="h-11"
+          className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
           placeholder="••••••••"
           error={!!errors.password}
           {...register('password')}
@@ -152,12 +152,12 @@ export function RegisterForm() {
       </div>
 
       {/* Confirm Password */}
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <Label htmlFor="confirmPassword">Confirm password</Label>
         <Input
           id="confirmPassword"
           type="password"
-          className="h-11"
+          className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
           placeholder="••••••••"
           error={!!errors.confirmPassword}
           {...register('confirmPassword')}
@@ -176,30 +176,30 @@ export function RegisterForm() {
       <Button
         type="submit"
         disabled={isPending}
-        className="h-11 w-full text-base font-semibold shadow-md bg-gradient-to-r from-primary to-[oklch(0.5_0.22_265)] hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] transition-all cursor-pointer"
+        className="h-10 w-full rounded-xl bg-primary text-base font-extrabold shadow-lg shadow-blue-600/20 transition-all hover:bg-blue-700 hover:shadow-primary/20 active:scale-[0.98] cursor-pointer"
       >
         {isPending ? 'Creating account...' : 'Create account'}
       </Button>
 
       <div className="flex items-center gap-3" aria-hidden="true">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs font-medium uppercase text-muted-foreground">or</span>
-        <div className="h-px flex-1 bg-border" />
+        <div className="h-px flex-1 bg-white/20" />
+        <span className="text-xs font-bold uppercase text-white/60">or</span>
+        <div className="h-px flex-1 bg-white/20" />
       </div>
 
       <Button
         type="button"
         variant="outline"
-        className="h-11 w-full text-base font-semibold"
+        className="h-10 w-full rounded-xl border-white/25 bg-white/12 text-base font-bold text-white backdrop-blur hover:bg-white/20"
         onClick={handleGoogleSignUp}
       >
         <GoogleIcon />
         Continue with Google
       </Button>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-center text-sm text-white/72">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link to="/login" className="font-bold text-white hover:underline">
           Sign in
         </Link>
       </p>

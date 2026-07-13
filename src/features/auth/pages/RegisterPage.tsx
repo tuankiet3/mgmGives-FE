@@ -6,6 +6,7 @@ export default function RegisterPage() {
     <AuthLayout
       title="Join mgmGives"
       subtitle="Create your internal account to start giving with your colleagues."
+      allowScroll
     >
       <RegisterForm />
     </AuthLayout>

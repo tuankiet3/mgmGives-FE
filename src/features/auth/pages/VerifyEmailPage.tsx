@@ -15,7 +15,7 @@ export default function VerifyEmailPage() {
   useEffect(() => {
     if (verifyState === 'success') {
       queryClient.invalidateQueries({ queryKey: ['authUser'] });
-      const timer = setTimeout(() => navigate(ROUTES.DEFAULT), 1500);
+      const timer = setTimeout(() => navigate(ROUTES.LOGIN), 1500);
       return () => clearTimeout(timer);
     }
   }, [verifyState, navigate, queryClient]);
@@ -31,7 +31,7 @@ export default function VerifyEmailPage() {
       icon: <CheckCircle2 className="h-8 w-8" />,
       iconClass: 'bg-green-500/10 text-green-500',
       title: 'Email verified!',
-      description: 'Your account is now active. Redirecting you to home...',
+      description: 'Your account is now active. Redirecting you to sign in...',
     },
     error: {
       icon: <XCircle className="h-8 w-8" />,
@@ -60,7 +60,7 @@ export default function VerifyEmailPage() {
         </div>
 
         {verifyState === 'success' && (
-          <p className="text-sm text-muted-foreground animate-pulse">Redirecting to home…</p>
+          <p className="text-sm text-muted-foreground animate-pulse">Redirecting to sign in…</p>
         )}
 
         {verifyState === 'error' && (

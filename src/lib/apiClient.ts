@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { queryClient } from '@/app/providers';
+import { AUTH_PUBLIC_ROUTES } from '@/features/auth/routes';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -15,12 +16,14 @@ export const apiClient: AxiosInstance = axios.create({
 
 let refreshPromise: Promise<void> | null = null;
 
+const isAuthPublicRoute = () => AUTH_PUBLIC_ROUTES.has(window.location.pathname);
+
 const handleLogoutRedirect = () => {
   const currentAuthUser = queryClient.getQueryData(['authUser']);
   if (currentAuthUser !== undefined && currentAuthUser !== null) {
     queryClient.setQueryData(['authUser'], null);
   }
-  if (window.location.pathname !== ROUTES.LOGIN) {
+  if (!isAuthPublicRoute()) {
     window.location.href = ROUTES.LOGIN;
   }
 };
@@ -54,7 +57,7 @@ apiClient.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.skipAuthRefresh &&
-      window.location.pathname !== ROUTES.LOGIN
+      !isAuthPublicRoute()
     ) {
       // Errors from the auth endpoints themselves must never trigger a refresh
       if (
