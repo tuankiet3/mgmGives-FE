@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { approveCampaign, deleteCampaign, rejectCampaign } from '../api/adminCampaignApi';
+import { approveCampaign, rejectCampaign } from '../api/adminCampaignApi';
 
 interface UseAdminCampaignMutationsProps {
   onSuccess?: () => void;
@@ -45,28 +45,9 @@ export function useAdminCampaignMutations({ onSuccess }: UseAdminCampaignMutatio
     }
   };
 
-  const handleDelete = async (campaignId: number) => {
-    setIsMutating(true);
-    try {
-      const response = await deleteCampaign(campaignId);
-      if (response.success) {
-        toast.success('Campaign deleted successfully');
-        onSuccess?.();
-      } else {
-        toast.error(response.message || 'Failed to delete campaign');
-      }
-    } catch (error) {
-      const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to delete campaign');
-    } finally {
-      setIsMutating(false);
-    }
-  };
-
   return {
     isMutating,
     handleApprove,
     handleReject,
-    handleDelete,
   };
 }

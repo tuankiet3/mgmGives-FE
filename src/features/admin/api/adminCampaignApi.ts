@@ -25,13 +25,6 @@ export const rejectCampaign = async (id: number, reason: string) => {
   return response.data;
 };
 
-export const deleteCampaign = async (id: number) => {
-  const response = await apiClient.delete<ApiResponse<void>>(
-    `${API_ENDPOINTS.ADMIN_CAMPAIGNS.BASE}/${id}`,
-  );
-  return response.data;
-};
-
 export interface GetCampaignsParams {
   status?: string;
   categoryId?: number;

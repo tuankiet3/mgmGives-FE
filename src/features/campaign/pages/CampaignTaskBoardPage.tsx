@@ -17,14 +17,12 @@ export default function CampaignTaskBoardPage() {
 
   const { data: user } = useAuthUser();
 
-  // Determine admin access using the same logic as the rest of the application
-  const isSystemAdmin = user?.role === 'ADMIN';
+  // Campaign-admin access is scoped to the current campaign, never the global ADMIN role.
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
 
   // True when the current user has any form of campaign admin privilege
-  const isCampaignAdmin =
-    isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
 
   if (isLoading) {
     return (

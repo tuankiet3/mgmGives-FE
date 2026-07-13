@@ -36,7 +36,7 @@ export default function CampaignDetailApprovalsPage() {
   const { id } = useParams<{ id: string }>();
   const campaignId = Number(id);
   const queryClient = useQueryClient();
-  const { data: user, isLoading: isLoadingUser } = useAuthUser();
+  const { isLoading: isLoadingUser } = useAuthUser();
 
   useDashboardSocket(() => {
     if (campaignId) {
@@ -52,11 +52,8 @@ export default function CampaignDetailApprovalsPage() {
   const { data: response, isLoading: isLoadingCampaign } = useCampaignDetails(id || '');
   const campaign = response?.result;
 
-  const isSystemAdmin = user?.role === 'ADMIN';
-  const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin =
-    isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);

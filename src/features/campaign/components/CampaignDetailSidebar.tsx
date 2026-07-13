@@ -57,11 +57,8 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   const isOwnCampaign = user?.id === campaign.creatorId;
-  const isSystemAdmin = user?.role === 'ADMIN';
-  const isCampaignCreator = campaign.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin =
-    isSystemAdmin || !!isCampaignCreator || isCampaignMemberAdmin || !!campaign.campaignAdmin;
+  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign.campaignAdmin;
 
   const { data: pendingDonations = [] } = useQuery({
     queryKey: ['campaignPendingDonations', campaign.id],
@@ -78,7 +75,7 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
 
   const isEditable = campaign.isEditable;
   const isDeletable =
-    (isOwnCampaign || isSystemAdmin) &&
+    isOwnCampaign &&
     (campaign.status === 'DRAFT' ||
       campaign.status === 'REJECTED' ||
       campaign.status === 'PENDING');
