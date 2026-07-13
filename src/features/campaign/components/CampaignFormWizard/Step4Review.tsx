@@ -433,22 +433,33 @@ export function Step4Review({
                 </div>
 
                 {(values.donationMethod === 'MANUAL_QR' || values.donationMethod === 'HYBRID') && (
-                  <div className="space-y-1">
+                  <div className="space-y-2 border-t border-gray-100 pt-3">
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                      Transfer QR Code
+                      Bank Account Details
                     </span>
-                    {values.qrImageUrl ? (
-                      <div className="relative w-20 h-20 border border-gray-250 rounded-lg overflow-hidden mt-1 p-1 bg-white shadow-xs">
-                        <img
-                          src={values.qrImageUrl}
-                          alt="QR Code preview"
-                          className="w-full h-full object-contain"
-                        />
+                    {values.bankName && values.bankAccountNumber && values.bankAccountHolderName ? (
+                      <div className="space-y-1.5 text-sm text-gray-800">
+                        <div>
+                          <span className="font-medium text-gray-550 mr-2">Bank:</span>
+                          <span className="font-semibold">{values.bankName}</span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-550 mr-2">Account Number:</span>
+                          <span className="font-semibold font-mono">
+                            {values.bankAccountNumber}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-550 mr-2">Account Holder:</span>
+                          <span className="font-semibold uppercase">
+                            {values.bankAccountHolderName}
+                          </span>
+                        </div>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
                         <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>Transfer QR Code image is required for manual QR payments.</span>
+                        <span>Bank details are incomplete for manual QR payments.</span>
                       </div>
                     )}
                   </div>

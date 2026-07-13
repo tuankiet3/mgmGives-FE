@@ -44,6 +44,9 @@ export const campaignSchema = z
     donationMethod: z.enum(['MANUAL_QR', 'PAYOS', 'HYBRID']),
     qrImageUrl: z.string().nullable().optional(),
     qrBankInfo: z.string().max(500).nullable().optional(),
+    bankName: z.string().max(100).nullable().optional(),
+    bankAccountNumber: z.string().max(50).nullable().optional(),
+    bankAccountHolderName: z.string().max(150).nullable().optional(),
   })
   .refine(
     (data) => {
@@ -59,17 +62,65 @@ export const campaignSchema = z
   )
   .refine(
     (data) => {
-      if (
-        data.acceptsMoney &&
-        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
-      ) {
-        return !!data.qrImageUrl;
+      if (data.acceptsMoney) {
+        const raw =
+          typeof data.target === 'string'
+            ? data.target.replace(/\D/g, '')
+            : String(data.target ?? '');
+        const parsed = raw !== '' ? Number.parseInt(raw, 10) : null;
+        if (parsed === null || parsed < 500000) return false;
+        if (raw.length > 12) return false;
       }
       return true;
     },
     {
-      message: 'A QR image is required for this donation method.',
-      path: ['qrImageUrl'],
+      message: 'Goal amount is required and must be between 500,000 and 999,999,999,999.',
+      path: ['target'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (
+        data.acceptsMoney &&
+        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+      ) {
+        return !!data.bankName?.trim();
+      }
+      return true;
+    },
+    {
+      message: 'Bank name is required for Manual QR payment.',
+      path: ['bankName'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (
+        data.acceptsMoney &&
+        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+      ) {
+        return !!data.bankAccountNumber?.trim();
+      }
+      return true;
+    },
+    {
+      message: 'Account number is required for Manual QR payment.',
+      path: ['bankAccountNumber'],
+    },
+  )
+  .refine(
+    (data) => {
+      if (
+        data.acceptsMoney &&
+        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+      ) {
+        return !!data.bankAccountHolderName?.trim();
+      }
+      return true;
+    },
+    {
+      message: 'Account holder name is required for Manual QR payment.',
+      path: ['bankAccountHolderName'],
     },
   );
 
@@ -86,9 +137,12 @@ export const getFormValuesFromResponse = (campaign: CampaignResponse): CampaignF
     startDate: campaign.startDate ? campaign.startDate.slice(0, 10) : '',
     endDate: campaign.endDate ? campaign.endDate.slice(0, 10) : '',
     priority: campaign.priority ?? 'NORMAL',
-    donationMethod: campaign.donationMethod ?? 'PAYOS',
+    donationMethod: campaign.donationMethod ?? 'MANUAL_QR',
     qrImageUrl: campaign.qrImageUrl || null,
     qrBankInfo: campaign.qrBankInfo || '',
+    bankName: campaign.bankName || '',
+    bankAccountNumber: campaign.bankAccountNumber || '',
+    bankAccountHolderName: campaign.bankAccountHolderName || '',
   };
 };
 
@@ -114,9 +168,12 @@ export const buildCampaignPayload = (
     endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
     priority: values.priority ?? 'NORMAL',
     status,
-    donationMethod: values.donationMethod ?? 'PAYOS',
+    donationMethod: values.donationMethod ?? 'MANUAL_QR',
     qrImageUrl: values.qrImageUrl || null,
     qrBankInfo: values.qrBankInfo || null,
+    bankName: values.bankName || null,
+    bankAccountNumber: values.bankAccountNumber || null,
+    bankAccountHolderName: values.bankAccountHolderName || null,
   };
 };
 
@@ -165,9 +222,12 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       startDate: '',
       endDate: '',
       priority: 'NORMAL',
-      donationMethod: 'PAYOS',
+      donationMethod: 'MANUAL_QR',
       qrImageUrl: null,
       qrBankInfo: '',
+      bankName: '',
+      bankAccountNumber: '',
+      bankAccountHolderName: '',
     },
   });
 
@@ -213,9 +273,12 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: '',
           endDate: '',
           priority: 'NORMAL',
-          donationMethod: 'PAYOS',
+          donationMethod: 'MANUAL_QR',
           qrImageUrl: null,
           qrBankInfo: '',
+          bankName: '',
+          bankAccountNumber: '',
+          bankAccountHolderName: '',
         });
       }
       setSubmittingType(null);

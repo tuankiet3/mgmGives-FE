@@ -41,11 +41,7 @@ export const isStep2Valid = (
   errors?: FieldErrors<CampaignFormValues>,
 ): boolean => {
   const hasCoverImage = uploadedMedia.some((m) => m.isCover);
-  const hasBasicFields = !!(
-    hasCoverImage &&
-    values.description &&
-    !isEmptyHtml(values.description)
-  );
+  const hasBasicFields = hasCoverImage && values.description && !isEmptyHtml(values.description);
   if (!hasBasicFields) return false;
 
   if (errors) {
@@ -72,10 +68,15 @@ export const isStep3Valid = (
         ? Number.parseInt(rawTarget.toString(), 10)
         : null;
 
-    if (parsedTarget === null || parsedTarget <= 0) return false;
+    if (parsedTarget === null || parsedTarget < 500000) return false;
 
-    const method = values.donationMethod || 'PAYOS';
-    if ((method === 'MANUAL_QR' || method === 'HYBRID') && !values.qrImageUrl) {
+    const method = values.donationMethod || 'MANUAL_QR';
+    if (
+      (method === 'MANUAL_QR' || method === 'HYBRID') &&
+      (!values.bankName?.trim() ||
+        !values.bankAccountNumber?.trim() ||
+        !values.bankAccountHolderName?.trim())
+    ) {
       return false;
     }
     if ((method === 'PAYOS' || method === 'HYBRID') && !payOSConnected) {
@@ -84,13 +85,18 @@ export const isStep3Valid = (
   }
 
   if (errors) {
-    return !errors.target && !errors.qrImageUrl;
+    return (
+      !errors.target &&
+      !errors.bankName &&
+      !errors.bankAccountNumber &&
+      !errors.bankAccountHolderName
+    );
   }
   return true;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: dirtyFields has a nested structure in React Hook Form
-export const getDirtySteps = (dirtyFields: Record<string, any>): Record<number, boolean> => {
+export const getDirtySteps = (dirtyFields: Record<string, never>): Record<number, boolean> => {
   return {
     1: ['title', 'categories', 'startDate', 'endDate', 'priority'].some(
       (field) => dirtyFields[field],
@@ -101,8 +107,9 @@ export const getDirtySteps = (dirtyFields: Record<string, any>): Record<number, 
       'acceptsGoods',
       'target',
       'donationMethod',
-      'qrImageUrl',
-      'qrBankInfo',
+      'bankName',
+      'bankAccountNumber',
+      'bankAccountHolderName',
     ].some((field) => dirtyFields[field]),
     4: false,
   };

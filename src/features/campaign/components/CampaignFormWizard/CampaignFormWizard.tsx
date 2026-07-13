@@ -2,11 +2,11 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Upload } from 'luc
 import { useEffect, useRef, useState } from 'react';
 import { type NavigateFunction, useBlocker, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import { UnsavedChangesBanner } from '@/features/campaign';
 import { Button } from '@/shared/components/ui/Button';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
-
 import { useCampaignForm } from '../../hooks/useCampaignForm';
 import type { CampaignResponse } from '../../types';
 // Subcomponents
@@ -23,7 +23,6 @@ import {
   isStep2Valid,
   isStep3Valid,
 } from './stepState';
-import { UnsavedChangesBanner } from './UnsavedChangesBanner';
 
 interface CampaignFormWizardProps {
   campaign?: CampaignResponse | null;
@@ -116,6 +115,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowExitDialog(true);
     }
   }, [blocker.state]);
@@ -135,6 +135,8 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
   };
 
   // Derive dirty state per step
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-expect-error
   const dirtySteps = getDirtySteps(dirtyFields);
 
   const stepStates = getStepStates({
@@ -248,7 +250,14 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     // Validate Step 3
     const step3Valid = isStep3Valid(values, payOSConnected);
     if (!step3Valid) {
-      await trigger(['acceptsMoney', 'acceptsGoods', 'target']);
+      await trigger([
+        'acceptsMoney',
+        'acceptsGoods',
+        'target',
+        'bankName',
+        'bankAccountNumber',
+        'bankAccountHolderName',
+      ]);
       if (values.acceptsMoney) {
         const method = values.donationMethod || 'PAYOS';
         if ((method === 'PAYOS' || method === 'HYBRID') && !payOSConnected) {

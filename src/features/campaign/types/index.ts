@@ -78,6 +78,9 @@ export interface CampaignResponse {
   donationMethod?: DonationMethod;
   qrImageUrl?: string | null;
   qrBankInfo?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolderName?: string | null;
   creatorHasPayOS?: boolean;
 }
 
@@ -136,6 +139,9 @@ export interface CampaignRequest {
   donationMethod?: DonationMethod;
   qrImageUrl?: string | null;
   qrBankInfo?: string | null;
+  bankName?: string | null;
+  bankAccountNumber?: string | null;
+  bankAccountHolderName?: string | null;
 }
 
 export interface CampaignMeeting {
