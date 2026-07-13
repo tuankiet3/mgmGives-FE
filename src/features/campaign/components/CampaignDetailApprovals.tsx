@@ -108,7 +108,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
       style: 'currency',
       currency: 'VND',
     })
-      .format(isNaN(num) ? 0 : num)
+      .format(Number.isNaN(num) ? 0 : num)
       .replace(/\s₫/, ' VND');
   };
 

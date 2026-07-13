@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import heroImg2 from '@/assets/image/587060747_1431972062266474_4260127970844541890_n.jpg';
 import heroImg3 from '@/assets/image/587917354_1431971958933151_4503624089503503278_n.jpg';
 import heroImg1 from '@/assets/image/588562958_1431972428933104_8072517601409147699_n.jpg';
@@ -113,91 +113,45 @@ function FloatingSearchBar({
   );
 }
 
-function getPageNumbers(currentPage: number, totalPages: number): (number | 'ellipsis')[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i);
-  }
+function ScrollToTopButton({ topRef }: { topRef: React.RefObject<HTMLDivElement | null> }) {
+  const [isVisible, setIsVisible] = useState(false);
 
-  const pages: (number | 'ellipsis')[] = [];
-  pages.push(0);
+  useEffect(() => {
+    if (!topRef.current) return;
 
-  if (currentPage > 2) {
-    pages.push('ellipsis');
-  }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const firstEntry = entries[0];
+        if (firstEntry) {
+          setIsVisible(!firstEntry.isIntersecting);
+        }
+      },
+      { rootMargin: '100px 0px 0px 0px' },
+    );
 
-  const start = Math.max(1, currentPage - 1);
-  const end = Math.min(totalPages - 2, currentPage + 1);
+    observer.observe(topRef.current);
+    return () => observer.disconnect();
+  }, [topRef]);
 
-  for (let i = start; i <= end; i++) {
-    pages.push(i);
-  }
-
-  if (currentPage < totalPages - 3) {
-    pages.push('ellipsis');
-  }
-
-  pages.push(totalPages - 1);
-
-  return pages;
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  onPageChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
-}) {
-  const pages = getPageNumbers(currentPage, totalPages);
+  const scrollToTop = () => {
+    topRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   return (
-    <div className="flex items-center justify-center gap-1 pt-10">
-      <button
-        type="button"
-        disabled={currentPage === 0}
-        onClick={() => onPageChange(currentPage - 1)}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border text-sm text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed"
-        aria-label="Previous page"
-      >
-        <ChevronLeft className="h-4 w-4" />
-      </button>
-
-      {pages.map((page, idx) =>
-        page === 'ellipsis' ? (
-          <span
-            key={`ellipsis-${idx === 1 ? 'start' : 'end'}`}
-            className="flex h-9 w-9 items-center justify-center text-sm text-muted-foreground"
-          >
-            …
-          </span>
-        ) : (
-          <button
-            key={page}
-            type="button"
-            onClick={() => onPageChange(page)}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold transition-colors ${
-              currentPage === page
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'border text-foreground hover:bg-accent'
-            }`}
-          >
-            {page + 1}
-          </button>
-        ),
+    <AnimatePresence>
+      {isVisible && (
+        <motion.button
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          onClick={scrollToTop}
+          className="fixed bottom-8 right-8 z-50 p-3 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+          aria-label="Scroll to top"
+        >
+          <ArrowUp className="w-5 h-5" />
+        </motion.button>
       )}
-
-      <button
-        type="button"
-        disabled={currentPage === totalPages - 1}
-        onClick={() => onPageChange(currentPage + 1)}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border text-sm text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed"
-        aria-label="Next page"
-      >
-        <ChevronRight className="h-4 w-4" />
-      </button>
-    </div>
+    </AnimatePresence>
   );
 }
 
@@ -209,27 +163,40 @@ export default function BrowseCampaignPage() {
     statusFilter,
     priorityFilter,
     sortBy,
-    currentPage,
-    setCurrentPage,
     categories,
     campaigns,
-    totalPages,
     isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
     handleCategoryChange,
     handleStatusChange,
     handlePriorityChange,
     handleSortChange,
   } = useBrowseCampaigns();
 
-  const handlePageChange = useCallback(
-    (page: number) => {
-      setCurrentPage(page);
-      document
-        .getElementById('campaign-grid')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    },
-    [setCurrentPage],
-  );
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const firstEntry = entries[0];
+        if (firstEntry?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '400px' },
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (isLoading && campaigns.length === 0) {
     return (
@@ -248,7 +215,8 @@ export default function BrowseCampaignPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 relative">
+      <div ref={topRef} className="absolute top-0 left-0 w-full h-1 pointer-events-none" />
       <HeroCarousel />
       <FloatingSearchBar
         searchQuery={searchQuery}
@@ -284,10 +252,10 @@ export default function BrowseCampaignPage() {
                   key={campaign.id}
                   layout
                   className="h-full"
-                  initial={{ opacity: 0, scale: 0.9 }}
+                  initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.2 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
                 >
                   <CampaignCard campaign={campaign} />
                 </motion.div>
@@ -299,13 +267,16 @@ export default function BrowseCampaignPage() {
         )}
       </div>
 
-      {totalPages > 1 && (
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={handlePageChange}
-        />
+      {/* Infinite loading trigger point */}
+      {isFetchingNextPage && (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 pt-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-[480px] animate-pulse rounded-xl bg-muted" />
+          ))}
+        </div>
       )}
+      <div ref={loadMoreRef} className="h-10 w-full" />
+      <ScrollToTopButton topRef={topRef} />
     </div>
   );
 }

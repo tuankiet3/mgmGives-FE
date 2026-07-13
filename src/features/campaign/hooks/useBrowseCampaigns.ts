@@ -3,7 +3,7 @@ import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
 import { useCategories } from '@/features/category';
 import type { SortOption } from '../components';
 import type { CampaignPriority, CampaignQueryParams, CampaignStatus } from '../types';
-import { useCampaignQuery } from './useCampaignQuery';
+import { useInfiniteCampaignQuery } from './useCampaignQuery';
 
 export function useBrowseCampaigns() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -13,13 +13,11 @@ export function useBrowseCampaigns() {
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
-  const [currentPage, setCurrentPage] = useState(0);
   const pageSize = 9;
 
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearchQuery(searchQuery);
-      setCurrentPage(0);
     }, 400);
 
     return () => {
@@ -29,9 +27,8 @@ export function useBrowseCampaigns() {
 
   const { data: categories = [], isLoading: isCategoriesLoading } = useCategories();
 
-  const queryParams = useMemo<CampaignQueryParams>(() => {
-    const params: CampaignQueryParams = {
-      page: currentPage,
+  const queryParams = useMemo<Omit<CampaignQueryParams, 'page'>>(() => {
+    const params: Omit<CampaignQueryParams, 'page'> = {
       size: pageSize,
     };
 
@@ -51,57 +48,53 @@ export function useBrowseCampaigns() {
       params.priority = priorityFilter as CampaignPriority;
     }
 
-    if (sortBy === 'ending_soon') {
+    if (sortBy === 'following') {
+      params.isFollowing = true;
+      params.sort = 'createdAt,desc';
+    } else if (sortBy === 'ending_soon') {
       params.sort = 'endDate,asc';
     } else {
       params.sort = 'createdAt,desc'; // newest
     }
 
     return params;
-  }, [
-    currentPage,
-    debouncedSearchQuery,
-    selectedCategoryIds,
-    statusFilter,
-    priorityFilter,
-    sortBy,
-  ]);
+  }, [debouncedSearchQuery, selectedCategoryIds, statusFilter, priorityFilter, sortBy]);
 
   const { data: user } = useAuthUser();
-  const { data, isLoading: isCampaignsLoading } = useCampaignQuery(queryParams);
+  const {
+    data,
+    isLoading: isCampaignsLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteCampaignQuery(queryParams);
 
   const campaigns = useMemo(() => {
-    const rawCampaigns = data?.content || [];
+    if (!data?.pages) return [];
+    const rawCampaigns = data.pages.flatMap((page) => page.content || []);
     return rawCampaigns.filter(
       (c) =>
         ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status) &&
         (!user?.id || c.creatorId !== user.id) &&
-        c.isFollowed !== true &&
-        (sortBy !== 'ending_soon' || c.status !== 'COMPLETED'),
+        (sortBy !== 'ending_soon' || c.status !== 'COMPLETED') &&
+        (sortBy !== 'following' || c.isFollowed),
     );
-  }, [data?.content, user?.id, sortBy]);
-
-  const totalPages = data?.totalPages || 0;
-  const totalElements = data?.totalElements || campaigns.length;
+  }, [data?.pages, user?.id, sortBy]);
 
   const handleCategoryChange = (categoryIds: number[]) => {
     setSelectedCategoryIds(categoryIds);
-    setCurrentPage(0);
   };
 
   const handleStatusChange = (status: string) => {
     setStatusFilter(status);
-    setCurrentPage(0);
   };
 
   const handlePriorityChange = (priority: string) => {
     setPriorityFilter(priority);
-    setCurrentPage(0);
   };
 
   const handleSortChange = (sort: SortOption) => {
     setSortBy(sort);
-    setCurrentPage(0);
   };
 
   const isLoading = isCampaignsLoading || isCategoriesLoading;
@@ -113,13 +106,12 @@ export function useBrowseCampaigns() {
     statusFilter,
     priorityFilter,
     sortBy,
-    currentPage,
-    setCurrentPage,
     categories,
     campaigns,
-    totalPages,
-    totalElements,
     isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
     handleCategoryChange,
     handleStatusChange,
     handlePriorityChange,

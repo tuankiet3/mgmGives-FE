@@ -141,16 +141,16 @@ export default function MyDonationsPage() {
       .replace(/\s₫/, ' VND');
   };
 
-  const parseAmount = (val: any): number => {
+  const parseAmount = (val: unknown): number => {
     if (!val) return 0;
     const num = Number(val);
-    return isNaN(num) ? 0 : num;
+    return Number.isNaN(num) ? 0 : num;
   };
 
-  const displayAmount = (val: any): string => {
+  const displayAmount = (val: unknown): string => {
     if (val === undefined || val === null) return '—';
     const num = Number(val);
-    if (isNaN(num)) return String(val);
+    if (Number.isNaN(num)) return String(val);
     return formatVND(num);
   };
 

@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/shared/components/ui/Select';
 
-export type SortOption = 'newest' | 'ending_soon';
+export type SortOption = 'newest' | 'ending_soon' | 'following';
 
 interface CampaignFiltersProps {
   categories: Category[];
@@ -150,6 +150,7 @@ export function CampaignSortSelect({
         <SelectContent>
           <SelectItem value="newest">Newest</SelectItem>
           <SelectItem value="ending_soon">Ending Soon</SelectItem>
+          <SelectItem value="following">Following</SelectItem>
         </SelectContent>
       </Select>
     </div>

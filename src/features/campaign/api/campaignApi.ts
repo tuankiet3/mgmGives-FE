@@ -42,6 +42,7 @@ export interface GetCampaignsParams {
   page?: number;
   size?: number;
   sort?: string;
+  isFollowing?: boolean;
 }
 
 export const createCampaign = async (payload: CampaignRequest): Promise<CampaignResponse> => {

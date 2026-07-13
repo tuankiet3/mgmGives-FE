@@ -25,6 +25,7 @@ export interface Campaign {
   donorsCount: number;
   volunteersCount?: number;
   creatorId?: number;
+  creatorName?: string;
   isFollowed?: boolean;
 }
 
@@ -108,6 +109,7 @@ export interface CampaignQueryParams {
   page?: number;
   size?: number;
   sort?: string;
+  isFollowing?: boolean;
 }
 
 export interface ApiResponse<T> {

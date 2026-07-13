@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getCampaignCoverMedia, getCampaignMedia, getCampaigns } from '../api';
 import type {
@@ -28,6 +28,7 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     donorsCount: res.donorsCount ?? 0,
     volunteersCount: res.volunteersCount ?? 0,
     creatorId: res.creatorId,
+    creatorName: res.creatorName,
     isFollowed: res.isFollowed,
   };
 };
@@ -45,6 +46,33 @@ export const useCampaignQuery = (params?: CampaignQueryParams) => {
         };
       }
       throw new Error(response.message || 'Failed to fetch campaigns');
+    },
+    placeholderData: keepPreviousData,
+  });
+};
+
+export const useInfiniteCampaignQuery = (params?: Omit<CampaignQueryParams, 'page'>) => {
+  return useInfiniteQuery({
+    queryKey: ['campaigns', 'infinite', params],
+    queryFn: async ({ pageParam = 0 }) => {
+      const response = await getCampaigns({ ...params, page: pageParam });
+      if (response.success && response.result) {
+        const mappedContent = response.result.content.map(mapCampaignResponseToCampaign);
+        return {
+          ...response.result,
+          content: mappedContent,
+        };
+      }
+      throw new Error(response.message || 'Failed to fetch campaigns');
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => {
+      if (lastPage.last) return undefined;
+      const pageNum =
+        'number' in lastPage
+          ? (lastPage as { number: number }).number
+          : (lastPage as unknown as { page: number }).page;
+      return pageNum + 1;
     },
     placeholderData: keepPreviousData,
   });
