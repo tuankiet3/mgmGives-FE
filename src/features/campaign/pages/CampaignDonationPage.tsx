@@ -214,8 +214,7 @@ export default function CampaignDonationPage() {
   const getPayOsQrUrl = () => {
     if (!payOSInfo?.bin || !payOSInfo?.accountNumber) return '';
     console.log('getPayOsQrUrl - payOSInfo:', payOSInfo);
-    const url = `https://img.vietqr.io/image/${payOSInfo.bin}-${payOSInfo.accountNumber}-compact2.png?amount=${payOSInfo.amount}&addInfo=${encodeURIComponent(payOSInfo.description || '')}&accountName=${encodeURIComponent(payOSInfo.accountName || '')}`;
-    return url;
+    return `https://img.vietqr.io/image/${payOSInfo.bin}-${payOSInfo.accountNumber}-compact2.png?amount=${payOSInfo.amount}&addInfo=${encodeURIComponent(payOSInfo.description || '')}&accountName=${encodeURIComponent(payOSInfo.accountName || '')}`;
   };
 
   const handleDownloadQR = async (url: string, suffix: string = 'payment') => {
@@ -286,6 +285,7 @@ export default function CampaignDonationPage() {
 
   useEffect(() => {
     if (campaign) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedMethod(campaign.donationMethod === 'MANUAL_QR' ? 'MANUAL_QR' : 'PAYOS');
     }
   }, [campaign]);
@@ -377,6 +377,11 @@ export default function CampaignDonationPage() {
 
     if (!createdDonationId) {
       toast.error('Invalid donation record.');
+      return;
+    }
+
+    if (!transactionProofUrl) {
+      toast.error('Please upload your transaction receipt proof image to complete the donation.');
       return;
     }
 
@@ -488,6 +493,23 @@ export default function CampaignDonationPage() {
     } catch (err) {
       console.error(err);
       setPayOSInfo(null);
+    }
+  };
+
+  const handleCancelManualTransfer = async () => {
+    if (!createdDonationId) {
+      setManualStep(1);
+      return;
+    }
+    try {
+      await cancelPayOSDonation(createdDonationId);
+      toast.error('You have cancelled the donation.');
+      setCreatedDonationId(null);
+      setManualStep(1);
+    } catch (err) {
+      console.error('Failed to cancel manual donation:', err);
+      setCreatedDonationId(null);
+      setManualStep(1);
     }
   };
 
@@ -1108,8 +1130,7 @@ export default function CampaignDonationPage() {
                   <div className="max-w-2xl mx-auto space-y-4 pt-6 border-t border-gray-100 text-left w-full">
                     <div className="space-y-2">
                       <Label htmlFor="proofImage">
-                        Transaction Receipt Image{' '}
-                        <span className="text-xs text-gray-400 font-normal">(Optional)</span>
+                        Transaction Receipt Image <span className="text-red-500">*</span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         {transactionProofUrl ? (
@@ -1167,7 +1188,7 @@ export default function CampaignDonationPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setManualStep(1)}
+                      onClick={handleCancelManualTransfer}
                       className="flex-1 border-gray-200 hover:bg-gray-50 text-gray-705 font-semibold py-2.5 rounded-lg shadow-sm cursor-pointer"
                     >
                       Cancel & Go Back

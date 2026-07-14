@@ -25,8 +25,12 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
   FAILED: {
-    label: 'Failed',
+    label: 'Cancelled',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
+  },
+  REJECTED: {
+    label: 'Rejected',
+    className: 'bg-rose-100 text-rose-800 hover:bg-rose-100 font-semibold border-0',
   },
   PENDING: {
     label: 'Pending',
@@ -134,7 +138,8 @@ export default function AdminDonationManagement() {
           <option value="">All Statuses</option>
           <option value="PENDING">Pending</option>
           <option value="SUCCESSFUL">Successful</option>
-          <option value="FAILED">Failed</option>
+          <option value="FAILED">Cancelled</option>
+          <option value="REJECTED">Rejected</option>
         </select>
 
         {/* Type Filter */}

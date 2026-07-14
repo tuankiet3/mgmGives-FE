@@ -50,8 +50,12 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
   FAILED: {
-    label: 'Failed',
-    className: 'bg-red-100 text-red-800 hover:bg-red-100 font-semibold border-0',
+    label: 'Cancelled',
+    className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
+  },
+  REJECTED: {
+    label: 'Rejected',
+    className: 'bg-rose-100 text-rose-800 hover:bg-rose-100 font-semibold border-0',
   },
   PENDING: {
     label: 'Pending',
@@ -88,9 +92,10 @@ export default function CampaignDetailApprovalsPage() {
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const [rejectReason, setRejectReason] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'ALL'>(
-    'ALL',
-  );
+  const [rejectReasonError, setRejectReasonError] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<
+    'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'REJECTED' | 'ALL'
+  >('ALL');
   const [detailDonation, setDetailDonation] = useState<DonationResponseData | null>(null);
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
@@ -343,7 +348,7 @@ export default function CampaignDetailApprovalsPage() {
             <Select
               value={statusFilter}
               onValueChange={(val) => {
-                setStatusFilter(val as 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'ALL');
+                setStatusFilter(val as 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'REJECTED' | 'ALL');
                 setCurrentPage(1);
               }}
               modal={false}
@@ -355,7 +360,8 @@ export default function CampaignDetailApprovalsPage() {
                 <SelectItem value="ALL">All Statuses</SelectItem>
                 <SelectItem value="PENDING">Pending</SelectItem>
                 <SelectItem value="SUCCESSFUL">Successful</SelectItem>
-                <SelectItem value="FAILED">Failed</SelectItem>
+                <SelectItem value="FAILED">Cancelled</SelectItem>
+                <SelectItem value="REJECTED">Rejected</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -649,7 +655,7 @@ export default function CampaignDetailApprovalsPage() {
                 </div>
               )}
 
-              {detailDonation.status === 'FAILED' && detailDonation.confirmedAt && (
+              {detailDonation.status === 'REJECTED' && detailDonation.confirmedAt && (
                 <div className="flex justify-between items-center">
                   <span className="text-gray-500 font-medium">Rejected At:</span>
                   <span className="text-red-700 text-xs font-semibold">
@@ -658,16 +664,25 @@ export default function CampaignDetailApprovalsPage() {
                 </div>
               )}
 
+              {detailDonation.status === 'FAILED' && (
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500 font-medium">Cancelled At:</span>
+                  <span className="text-gray-900 text-xs font-semibold">
+                    {formatDate(detailDonation.updatedAt || detailDonation.createdAt)}
+                  </span>
+                </div>
+              )}
+
               {detailDonation.message && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-200/50">
                   <span className="text-gray-500 font-medium">Donor Message:</span>
                   <p className="text-gray-700 italic bg-white border border-slate-200/50 rounded-xl p-3 text-xs leading-relaxed">
-                    "{detailDonation.message}"
+                    {detailDonation.message}
                   </p>
                 </div>
               )}
 
-              {detailDonation.status === 'FAILED' && detailDonation.rejectReason && (
+              {detailDonation.status === 'REJECTED' && detailDonation.rejectReason && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-red-200/50">
                   <span className="text-red-650 font-semibold">Rejection Reason:</span>
                   <p className="text-red-705 bg-red-50/50 border border-red-105 rounded-xl p-3 text-xs leading-relaxed">
@@ -710,17 +725,28 @@ export default function CampaignDetailApprovalsPage() {
               <div className="space-y-2.5 pt-2 border-t border-slate-100 animate-fade-in">
                 <label
                   htmlFor="modal-reject-reason"
-                  className="block text-xs font-semibold text-gray-650 uppercase tracking-wide"
+                  className={`block text-xs font-semibold uppercase tracking-wide ${
+                    rejectReasonError ? 'text-red-500 font-bold' : 'text-gray-650'
+                  }`}
                 >
-                  Reason for Rejection
+                  Reason for Rejection <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   id="modal-reject-reason"
                   rows={3}
                   placeholder="Enter rejection reason (e.g. transaction ID not found, mismatch)..."
                   value={rejectReason}
-                  onChange={(e) => setRejectReason(e.target.value)}
-                  className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-gray-400"
+                  onChange={(e) => {
+                    setRejectReason(e.target.value);
+                    if (e.target.value.trim()) {
+                      setRejectReasonError(false);
+                    }
+                  }}
+                  className={`w-full text-sm bg-slate-50 border rounded-xl p-3 focus:outline-none placeholder-gray-400 ${
+                    rejectReasonError
+                      ? 'border-red-500 focus:ring-2 focus:ring-red-500/20 focus:border-red-500'
+                      : 'border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                  }`}
                 />
                 <div className="flex justify-end gap-2">
                   <Button
@@ -728,6 +754,7 @@ export default function CampaignDetailApprovalsPage() {
                     onClick={() => {
                       setShowRejectForm(false);
                       setRejectReason('');
+                      setRejectReasonError(false);
                     }}
                     className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
                   >
@@ -736,6 +763,10 @@ export default function CampaignDetailApprovalsPage() {
                   <Button
                     disabled={rejectMutation.isPending}
                     onClick={async () => {
+                      if (!rejectReason.trim()) {
+                        setRejectReasonError(true);
+                        return;
+                      }
                       await rejectMutation.mutateAsync({
                         id: detailDonation.id,
                         reason: rejectReason,
@@ -777,7 +808,7 @@ export default function CampaignDetailApprovalsPage() {
                       variant="outline"
                       disabled={confirmMutation.isPending || rejectMutation.isPending}
                       onClick={() => setShowRejectForm(true)}
-                      className="border border-red-200 text-red-650 hover:bg-red-50 hover:text-red-700 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                      className="bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:text-red-800 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
                     >
                       Reject
                     </Button>

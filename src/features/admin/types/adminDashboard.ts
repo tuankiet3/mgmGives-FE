@@ -1,3 +1,5 @@
+import type { DonationStatus } from '@/features/donations/types/types';
+
 export interface AdminDashboardOverview {
   totalEmployees: number;
   campaignAdmins: number;
@@ -27,7 +29,7 @@ export interface RecentDonationItem {
   amount: number | string | null;
   detail: string | null;
   type: 'MONEY' | 'GOODS';
-  status: 'PENDING' | 'SUCCESSFUL' | 'FAILED';
+  status: DonationStatus;
   isAnonymous: boolean;
   createdAt: string;
 }

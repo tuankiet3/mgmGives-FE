@@ -46,7 +46,8 @@ const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
   { value: '', label: 'All Statuses' },
   { value: 'SUCCESSFUL', label: 'Successful' },
   { value: 'PENDING', label: 'Pending' },
-  { value: 'FAILED', label: 'Failed' },
+  { value: 'FAILED', label: 'Cancelled' },
+  { value: 'REJECTED', label: 'Rejected' },
 ];
 
 const PAGE_SIZE = 10;
@@ -600,9 +601,13 @@ export default function MyDonationsPage() {
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-1">
                           Pending
                         </span>
+                      ) : donation.status === 'REJECTED' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full px-2.5 py-1">
+                          Rejected
+                        </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-full px-2.5 py-1">
-                          Failed
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 bg-gray-50 border border-gray-200 rounded-full px-2.5 py-1">
+                          Cancelled
                         </span>
                       )}
                     </TableCell>

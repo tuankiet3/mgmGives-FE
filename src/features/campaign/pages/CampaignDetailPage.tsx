@@ -195,7 +195,7 @@ export default function CampaignDetailPage() {
   });
 
   const rejectedDonation = myDonationsResp?.result?.find(
-    (d) => d.id === Number(rejectedDonationId) && d.status === 'FAILED',
+    (d) => d.id === Number(rejectedDonationId) && d.status === 'REJECTED',
   );
 
   useEffect(() => {
