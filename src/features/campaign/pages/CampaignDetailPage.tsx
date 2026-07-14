@@ -11,7 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { CampaignAnnouncements } from '@/features/announcement';
@@ -52,6 +52,7 @@ export default function CampaignDetailPage() {
   const donationsProps = useCampaignDonations(id);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CampaignDetailTab>('details');
@@ -124,7 +125,8 @@ export default function CampaignDetailPage() {
     setSearchParams(nextSearchParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const rejectedDonationId = searchParams.get('rejectedDonationId');
+  const rejectedDonationId =
+    searchParams.get('rejectedDonationId') || location.state?.rejectedDonationId;
   const [activeRejectedDonation, setActiveRejectedDonation] = useState<DonationResponseData | null>(
     null,
   );
@@ -141,14 +143,23 @@ export default function CampaignDetailPage() {
 
   useEffect(() => {
     if (rejectedDonation) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveRejectedDonation(rejectedDonation);
     }
   }, [rejectedDonation]);
 
   const closeRejectModal = () => {
-    const newParams = new URLSearchParams(searchParams);
-    newParams.delete('rejectedDonationId');
-    setSearchParams(newParams, { replace: true });
+    if (searchParams.has('rejectedDonationId')) {
+      const newParams = new URLSearchParams(searchParams);
+      newParams.delete('rejectedDonationId');
+      setSearchParams(newParams, { replace: true });
+    }
+    if (location.state?.rejectedDonationId) {
+      navigate(location.pathname + location.search, {
+        replace: true,
+        state: { ...location.state, rejectedDonationId: undefined },
+      });
+    }
     setTimeout(() => {
       setActiveRejectedDonation(null);
     }, 300);

@@ -9,6 +9,7 @@ import {
   useMarkNotificationReadMutation,
   useNotificationsQuery,
 } from '@/features/notification/hooks';
+import { navigateNotification } from '@/shared/utils/navigation';
 
 export default function NotificationsPage() {
   const [page, setPage] = useState(0);
@@ -25,7 +26,7 @@ export default function NotificationsPage() {
       markReadMutation.mutate(id);
     }
     if (linkUrl) {
-      navigate(linkUrl);
+      navigateNotification(navigate, linkUrl);
     }
   };
 

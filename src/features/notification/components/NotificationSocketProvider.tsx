@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket.ts';
 import type { NotificationPayload } from '@/features/notification/types/types.ts';
+import { navigateNotification } from '@/shared/utils/navigation';
 
 interface NotificationSocketProviderProps {
   children: ReactNode;
@@ -22,7 +23,7 @@ export function NotificationSocketProvider({ children }: NotificationSocketProvi
       action: notification.linkUrl
         ? {
             label: 'View',
-            onClick: () => navigate(notification.linkUrl as string),
+            onClick: () => navigateNotification(navigate, notification.linkUrl as string),
           }
         : undefined,
     });

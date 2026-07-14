@@ -2,6 +2,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { navigateNotification } from '@/shared/utils/navigation';
 import {
   useDeleteNotificationMutation,
   useMarkAllNotificationsReadMutation,
@@ -44,7 +45,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
     }
     onClose();
     if (linkUrl) {
-      navigate(linkUrl);
+      navigateNotification(navigate, linkUrl);
     }
   };
 
