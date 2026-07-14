@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { approveCampaign, rejectCampaign } from '../api/adminCampaignApi';
@@ -8,6 +9,11 @@ interface UseAdminCampaignMutationsProps {
 
 export function useAdminCampaignMutations({ onSuccess }: UseAdminCampaignMutationsProps = {}) {
   const [isMutating, setIsMutating] = useState(false);
+  const queryClient = useQueryClient();
+
+  const invalidateDashboard = () => {
+    void queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
+  };
 
   const handleApprove = async (campaignId: number) => {
     setIsMutating(true);
@@ -15,6 +21,7 @@ export function useAdminCampaignMutations({ onSuccess }: UseAdminCampaignMutatio
       const response = await approveCampaign(campaignId);
       if (response.success) {
         toast.success('Campaign approved successfully');
+        invalidateDashboard();
         onSuccess?.();
       } else {
         toast.error(response.message || 'Failed to approve campaign');
@@ -33,6 +40,7 @@ export function useAdminCampaignMutations({ onSuccess }: UseAdminCampaignMutatio
       const response = await rejectCampaign(campaignId, reason);
       if (response.success) {
         toast.success('Campaign rejected successfully');
+        invalidateDashboard();
         onSuccess?.();
       } else {
         toast.error(response.message || 'Failed to reject campaign');
@@ -44,7 +52,6 @@ export function useAdminCampaignMutations({ onSuccess }: UseAdminCampaignMutatio
       setIsMutating(false);
     }
   };
-
   return {
     isMutating,
     handleApprove,

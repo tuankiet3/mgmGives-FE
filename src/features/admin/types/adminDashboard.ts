@@ -3,6 +3,7 @@ export interface AdminDashboardOverview {
   campaignAdmins: number;
   totalCampaigns: number;
   pendingCampaigns: number;
+  activeCampaigns: number;
   totalDonation: number;
   newUsersThisMonth: number;
 }

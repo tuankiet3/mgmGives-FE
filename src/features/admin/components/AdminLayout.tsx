@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import {
   // Bell,
   FileText,
@@ -11,6 +12,7 @@ import {
 import { NavLink, Outlet } from 'react-router-dom';
 // import { Input } from '@/shared/components/ui/Input';
 import { Toaster } from 'sonner';
+import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import { Header } from '@/shared/components/ui';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Logo } from '@/shared/components/ui/Logo';
@@ -26,6 +28,14 @@ const navItems = [
 ];
 
 export default function AdminLayout() {
+  const queryClient = useQueryClient();
+
+  // Subscribe ở layout level để luôn lắng nghe dù đang ở trang admin nào.
+  // Khi nhận WebSocket event → invalidate cache → dashboard sẽ refetch khi mount lại.
+  useDashboardSocket(() => {
+    void queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
+  });
+
   return (
     <div className="flex h-screen bg-gray-50/50">
       {/* Sidebar */}

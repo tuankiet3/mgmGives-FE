@@ -1,5 +1,4 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
   CategoryMixChart,
   DashboardHeader,
@@ -12,10 +11,6 @@ import { useAdminDashboard } from '../hooks/useAdminDashboard';
 
 export default function AdminDashboardPage() {
   const { data, isLoading, isError, refetch } = useAdminDashboard();
-
-  useDashboardSocket(() => {
-    refetch();
-  });
 
   if (isLoading) {
     return (

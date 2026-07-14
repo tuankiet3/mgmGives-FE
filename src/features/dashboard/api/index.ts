@@ -13,7 +13,6 @@ export interface Activity {
 
 export interface DashboardOverviewData {
   totalDonatedAmount: number;
-  activeCampaignsCount: number;
   followedCampaignsCount: number;
   completedCampaignsCount: number;
   recommendedCampaigns: CampaignResponse[];

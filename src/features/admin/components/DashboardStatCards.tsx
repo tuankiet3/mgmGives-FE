@@ -6,7 +6,7 @@ import type { AdminDashboardOverview } from '../types';
 
 export function DashboardStatCards({ overview }: { overview: AdminDashboardOverview }) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-4 gap-5 place-items-stretch">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 place-items-stretch">
       <Link
         to={ROUTES.ADMIN_USERS}
         className="relative overflow-hidden rounded-2xl bg-white border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 group cursor-pointer block"
@@ -23,7 +23,7 @@ export function DashboardStatCards({ overview }: { overview: AdminDashboardOverv
           <p className="text-xs text-gray-400 mt-1 font-medium">
             {overview.newUsersThisMonth > 0
               ? `+${overview.newUsersThisMonth} new this month`
-              : 'All actived users'}
+              : 'All active users'}
           </p>
         </div>
       </Link>
@@ -50,24 +50,39 @@ export function DashboardStatCards({ overview }: { overview: AdminDashboardOverv
       </Link>
 
       <Link
-        to={ROUTES.ADMIN_DONATIONS}
-        className="relative overflow-hidden rounded-2xl bg-white border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 group sm:col-span-2 cursor-pointer block"
+        to={ROUTES.ADMIN_CAMPAIGNS}
+        className="relative overflow-hidden rounded-2xl bg-white border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 group cursor-pointer block"
       >
         <div className="flex items-center justify-center mb-3">
-          <Badge className="bg-yellow-50 text-yellow-600 border-0 hover:bg-white text-[12px] font-medium tracking-wider px-2.5 py-0.5">
+          <Badge className="bg-indigo-50 text-indigo-600 border-0 hover:bg-indigo-50 text-[12px] font-medium tracking-wider px-2.5 py-0.5">
+            Active campaigns
+          </Badge>
+        </div>
+        <div className="flex flex-col items-center">
+          <h3 className="text-3xl font-bold text-gray-900 tracking-tight">
+            {overview.activeCampaigns}
+          </h3>
+          <p className="text-xs text-gray-400 mt-1 font-medium">Running campaigns</p>
+        </div>
+      </Link>
+
+      <Link
+        to={ROUTES.ADMIN_DONATIONS}
+        className="relative overflow-hidden rounded-2xl bg-white border border-gray-100 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)] hover:-translate-y-0.5 transition-all duration-300 group cursor-pointer block"
+      >
+        <div className="flex items-center justify-center mb-3">
+          <Badge className="bg-yellow-50 text-yellow-600 border-0 hover:bg-yellow-50 text-[12px] font-medium tracking-wider px-2.5 py-0.5">
             Total donation
           </Badge>
         </div>
-        <div className="flex items-end justify-between">
-          <div className="min-w-0 flex-1 flex flex-col items-center">
-            <h3
-              className="text-3xl font-bold text-gray-900 tracking-tight truncate"
-              title={formatVND(overview.totalDonation)}
-            >
-              {formatVND(overview.totalDonation)}
-            </h3>
-            <p className="text-xs text-gray-400 mt-1 font-medium">Confirmed donations this year</p>
-          </div>
+        <div className="flex flex-col items-center">
+          <h3
+            className="text-3xl font-bold text-gray-900 tracking-tight truncate"
+            title={formatVND(overview.totalDonation)}
+          >
+            {formatVND(overview.totalDonation)}
+          </h3>
+          <p className="text-xs text-gray-400 mt-1 font-medium">Confirmed donations this year</p>
         </div>
       </Link>
     </div>

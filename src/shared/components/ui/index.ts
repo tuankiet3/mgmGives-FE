@@ -11,3 +11,4 @@ export * from './Logo';
 export * from './Popover';
 export * from './RichTextEditor';
 export * from './Select';
+export * from './Tooltip';

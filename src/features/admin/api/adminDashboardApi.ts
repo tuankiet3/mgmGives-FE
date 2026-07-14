@@ -13,7 +13,6 @@ import type {
   RecentDonationItem,
 } from '../types';
 import type { GetCampaignsParams } from './adminCampaignApi';
-import type { GetUsersParams } from './adminUserApi';
 
 const CATEGORY_COLORS = [
   '#3B82F6', // blue
@@ -29,18 +28,13 @@ const CATEGORY_COLORS = [
 ];
 
 export async function getAdminDashboardData() {
-  const usersPromise = apiClient.get<ApiResponse<PageResponse<{ role: string }>>>('admin/users', {
-    params: { page: 0, size: 1 } as GetUsersParams,
-  });
+  const overviewPromise = apiClient.get<ApiResponse<AdminDashboardOverview>>(
+    'admin/dashboard/overview',
+  );
 
   const campaignsPromise = apiClient.get<ApiResponse<PageResponse<AdminCampaignResponse>>>(
     'admin/campaigns',
     { params: { page: 0, size: 5, sort: 'createdAt,desc' } as GetCampaignsParams },
-  );
-
-  const pendingCampaignsPromise = apiClient.get<ApiResponse<PageResponse<AdminCampaignResponse>>>(
-    'admin/campaigns',
-    { params: { page: 0, size: 1, status: 'PENDING' } as GetCampaignsParams },
   );
 
   const donationsPromise = getAdminDonations({
@@ -54,54 +48,22 @@ export async function getAdminDashboardData() {
     { params: { page: 0, size: 100 } },
   );
 
-  const allUsersPromise = apiClient.get<ApiResponse<PageResponse<{ role: string }>>>(
-    'admin/users',
-    { params: { page: 0, size: 1, roles: 'ADMIN' } as GetUsersParams },
-  );
+  const [overviewRes, campaignsRes, donationsRes, categoriesRes] = await Promise.all([
+    overviewPromise,
+    campaignsPromise,
+    donationsPromise,
+    categoriesPromise,
+  ]);
 
-  const [usersRes, campaignsRes, pendingRes, donationsRes, categoriesRes, adminUsersRes] =
-    await Promise.all([
-      usersPromise,
-      campaignsPromise,
-      pendingCampaignsPromise,
-      donationsPromise,
-      categoriesPromise,
-      allUsersPromise,
-    ]);
-
-  const overview: AdminDashboardOverview = {
-    totalEmployees: usersRes.data.result?.totalElements || 0,
-    campaignAdmins: adminUsersRes.data.result?.totalElements || 0,
-    totalCampaigns: campaignsRes.data.result?.totalElements || 0,
-    pendingCampaigns: pendingRes.data.result?.totalElements || 0,
+  const overview = overviewRes.data.result || {
+    totalEmployees: 0,
+    campaignAdmins: 0,
+    totalCampaigns: 0,
+    pendingCampaigns: 0,
+    activeCampaigns: 0,
     totalDonation: 0,
     newUsersThisMonth: 0,
   };
-
-  try {
-    const allDonationsRes = await getAdminDonations({
-      page: 0,
-      size: 1,
-    });
-
-    const totalCount = allDonationsRes.result?.totalElements || 0;
-
-    if (totalCount > 0) {
-      const allBatch = await getAdminDonations({
-        page: 0,
-        size: Math.min(totalCount, 10000),
-      });
-      const currentYear = new Date().getFullYear();
-      overview.totalDonation = (allBatch.result?.content || [])
-        .filter((d) => {
-          const status = d.status as string;
-          if (status !== 'SUCCESSFUL' && status !== 'CONFIRMED') return false;
-          if (!d.createdAt) return false;
-          return new Date(d.createdAt).getFullYear() === currentYear;
-        })
-        .reduce((sum, d) => sum + Number(d.amount || 0), 0);
-    }
-  } catch {}
 
   const recentDonations: RecentDonationItem[] = (donationsRes.result?.content || []).map((d) => ({
     id: d.id,

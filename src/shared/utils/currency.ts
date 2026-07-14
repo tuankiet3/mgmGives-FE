@@ -10,3 +10,41 @@ export const formatVND = (value: number): string =>
   new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
     .format(value)
     .replace(/\s₫/, ' đ');
+
+/**
+ * Formats a raw number into a compact format using K, M, B, T suffixes.
+ * - Under 1000: returns the number as a string (e.g. 950 -> "950")
+ * - 1,250 -> "1.3K" (1 decimal max for K/M)
+ * - 2,450,000,000 -> "2.45B" (2 decimals max for B/T)
+ * - Removes unnecessary trailing zeroes.
+ */
+export const formatCompactNumber = (value: number): string => {
+  const absValue = Math.abs(value);
+  if (absValue < 1000) return value.toString();
+
+  const thresholds = [
+    { suffix: 'T', divisor: 1e12, maxDecimals: 2 },
+    { suffix: 'B', divisor: 1e9, maxDecimals: 2 },
+    { suffix: 'M', divisor: 1e6, maxDecimals: 1 },
+    { suffix: 'K', divisor: 1e3, maxDecimals: 1 },
+  ];
+
+  for (const { suffix, divisor, maxDecimals } of thresholds) {
+    if (absValue >= divisor) {
+      const val = value / divisor;
+      const formattedVal = val.toFixed(maxDecimals);
+      return parseFloat(formattedVal) + suffix;
+    }
+  }
+
+  return value.toString();
+};
+
+/**
+ * Formats a raw number with commas as thousands separators (English style) and adds currency code.
+ * Example: 9200000 -> "9,200,000 VND"
+ */
+export const formatFullCurrency = (value: number, currency = 'VND'): string => {
+  const formatted = new Intl.NumberFormat('en-US').format(value);
+  return `${formatted} ${currency}`;
+};
