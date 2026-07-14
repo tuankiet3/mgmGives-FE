@@ -66,7 +66,7 @@ export function FollowedCampaignCard({
 
   // Custom meta row: date range (left) + followed-at or "Ended" (right)
   const metaSlot = (
-    <div className="flex flex-col gap-1.5 text-xs text-muted-foreground font-medium pt-0.5">
+    <div className="flex flex-col gap-1.5 text-xs text-white/90 font-medium pt-0.5">
       <div className="flex items-center gap-1">
         <CalendarDays className="h-3.5 w-3.5 opacity-70 shrink-0" />
         <span>

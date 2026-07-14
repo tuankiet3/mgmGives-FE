@@ -1,5 +1,6 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
-import { Activity, ChevronDown, Flag, Tag } from 'lucide-react';
+import { Activity, ChevronDown, Flag, Search, Tag } from 'lucide-react';
+import { useState } from 'react';
 import type { Category } from '@/features/category';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import {
@@ -31,9 +32,15 @@ export function CampaignFilters({
   priority,
   onPriorityChange,
 }: CampaignFiltersProps) {
+  const [categorySearch, setCategorySearch] = useState('');
+
+  const filteredCategories = categories.filter((c) =>
+    c.name.toLowerCase().includes(categorySearch.toLowerCase()),
+  );
+
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto">
-      <div className="w-full sm:w-[180px] relative z-10">
+      <div className="w-full sm:w-[240px] relative z-10">
         <Listbox value={selectedCategoryIds} onChange={onCategoryChange} multiple>
           <ListboxButton className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
             <div className="flex items-center gap-2 truncate">
@@ -48,11 +55,26 @@ export function CampaignFilters({
             </div>
             <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
           </ListboxButton>
-          <ListboxOptions className="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border bg-popover shadow-md outline-none animate-in fade-in-80">
+          <ListboxOptions className="absolute z-50 mt-1 max-h-80 w-full overflow-auto rounded-md border bg-popover shadow-md outline-none animate-in fade-in-80">
+            <div className="sticky top-0 z-20 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 px-2 py-2 border-b">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search category..."
+                  className="h-8 w-full rounded-md border border-input bg-transparent px-3 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                  value={categorySearch}
+                  onChange={(e) => setCategorySearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                  }}
+                />
+              </div>
+            </div>
             {selectedCategoryIds.length > 0 && (
               <button
                 type="button"
-                className="w-full sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b p-1"
+                className="w-full sticky top-[49px] z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b p-1"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -71,25 +93,33 @@ export function CampaignFilters({
                 </div>
               </button>
             )}
-            {categories.map((category) => {
-              const isSelected = selectedCategoryIds.includes(category.id);
-              return (
-                <ListboxOption
-                  key={category.id}
-                  value={category.id}
-                  className="relative flex w-full cursor-pointer select-none items-center py-2 px-3 text-sm outline-none hover:bg-accent hover:text-accent-foreground ui-active:bg-accent ui-active:text-accent-foreground transition-colors"
-                >
-                  <div className="pointer-events-none flex items-center w-full">
-                    <Checkbox
-                      checked={isSelected}
-                      readOnly
-                      tabIndex={-1}
-                      label={<span className="truncate">{category.name}</span>}
-                    />
-                  </div>
-                </ListboxOption>
-              );
-            })}
+            <div className="py-1">
+              {filteredCategories.length > 0 ? (
+                filteredCategories.map((category) => {
+                  const isSelected = selectedCategoryIds.includes(category.id);
+                  return (
+                    <ListboxOption
+                      key={category.id}
+                      value={category.id}
+                      className="relative flex w-full cursor-pointer select-none items-center py-2 px-3 text-sm outline-none hover:bg-accent hover:text-accent-foreground ui-active:bg-accent ui-active:text-accent-foreground transition-colors"
+                    >
+                      <div className="pointer-events-none flex items-center w-full">
+                        <Checkbox
+                          checked={isSelected}
+                          readOnly
+                          tabIndex={-1}
+                          label={<span className="truncate">{category.name}</span>}
+                        />
+                      </div>
+                    </ListboxOption>
+                  );
+                })
+              ) : (
+                <div className="px-3 py-4 text-center text-sm text-muted-foreground">
+                  No category found
+                </div>
+              )}
+            </div>
           </ListboxOptions>
         </Listbox>
       </div>

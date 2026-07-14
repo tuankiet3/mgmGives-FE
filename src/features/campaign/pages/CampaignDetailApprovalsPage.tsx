@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { useAuthUser } from '@/features/auth/hooks';
@@ -61,6 +61,7 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 
 export default function CampaignDetailApprovalsPage() {
   const { id } = useParams<{ id: string }>();
+  const { state } = useLocation();
   const campaignId = Number(id);
   const queryClient = useQueryClient();
   const { isLoading: isLoadingUser } = useAuthUser();
@@ -266,6 +267,7 @@ export default function CampaignDetailApprovalsPage() {
       <div className="flex items-center gap-3">
         <Link
           to={ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaignId))}
+          state={state}
           className="inline-flex items-center gap-1 text-sm font-semibold text-gray-500 hover:text-gray-900 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />

@@ -205,7 +205,7 @@ export default function BrowseCampaignPage() {
         <div className="mx-auto -mt-10 max-w-[1000px] px-4 w-full">
           <div className="h-16 animate-pulse rounded-2xl bg-muted" />
         </div>
-        <div className="grid grid-cols-1 gap-6 pt-8 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-5 pt-8 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:max-w-[1400px] min-[1600px]:grid-cols-4 min-[1600px]:gap-5">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-[480px] animate-pulse rounded-xl bg-muted" />
           ))}
@@ -232,7 +232,7 @@ export default function BrowseCampaignPage() {
 
       <div
         id="campaign-grid"
-        className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between pt-2"
+        className="mx-auto flex w-full max-w-[1060px] flex-col gap-1 pt-2 sm:flex-row sm:items-end sm:justify-between min-[1600px]:max-w-[1400px]"
       >
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Explore Campaigns</h2>
@@ -245,7 +245,10 @@ export default function BrowseCampaignPage() {
 
       <div>
         {campaigns.length > 0 ? (
-          <motion.div layout className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.div
+            layout
+            className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:max-w-[1400px] min-[1600px]:grid-cols-4 min-[1600px]:gap-5"
+          >
             <AnimatePresence mode="popLayout">
               {campaigns.map((campaign) => (
                 <motion.div
@@ -257,7 +260,7 @@ export default function BrowseCampaignPage() {
                   exit={{ opacity: 0, scale: 0.95 }}
                   transition={{ duration: 0.3 }}
                 >
-                  <CampaignCard campaign={campaign} />
+                  <CampaignCard campaign={campaign} navigationState={{ from: 'browse' }} />
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -269,7 +272,7 @@ export default function BrowseCampaignPage() {
 
       {/* Infinite loading trigger point */}
       {isFetchingNextPage && (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 pt-4">
+        <div className="mx-auto grid w-full max-w-[1060px] grid-cols-1 gap-5 pt-4 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:max-w-[1400px] min-[1600px]:grid-cols-4 min-[1600px]:gap-5">
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-[480px] animate-pulse rounded-xl bg-muted" />
           ))}

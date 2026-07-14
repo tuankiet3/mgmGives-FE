@@ -15,7 +15,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import useEmblaCarousel from 'embla-carousel-react';
-import { GripVertical, Volume2, VolumeX, X } from 'lucide-react';
+import { GripVertical, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { CampaignMedia } from '@/features/campaign/types';
 import { DragScrollContainer } from '@/shared/components/ui/DragScrollContainer';
@@ -36,7 +36,6 @@ export function AnnouncementMediaGrid({
   onReorder,
 }: AnnouncementMediaGridProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [unmutedIds, setUnmutedIds] = useState<Record<number, boolean>>({});
   const [activeGrabbedIndex, setActiveGrabbedIndex] = useState<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -54,15 +53,6 @@ export function AnnouncementMediaGrid({
   );
 
   if (!media || media.length === 0) return null;
-
-  const handleMuteToggle = (itemId: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    setUnmutedIds((prev) => ({
-      ...prev,
-      [itemId]: !prev[itemId],
-    }));
-  };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -135,30 +125,24 @@ export function AnnouncementMediaGrid({
             >
               {isVideo ? (
                 <div className="w-full h-full flex items-center justify-center bg-gray-800 relative overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={(e) => handleMuteToggle(item.id, e)}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    className="absolute bottom-3 right-3 z-[10] p-2 rounded-full bg-black/60 text-white hover:bg-black/80 hover:scale-105 transition-all shadow-sm cursor-pointer"
-                  >
-                    {unmutedIds[item.id] ? (
-                      <Volume2 className="h-4 w-4" />
-                    ) : (
-                      <VolumeX className="h-4 w-4" />
-                    )}
-                  </button>
                   <video
                     src={src}
                     className="h-full w-auto object-cover"
                     autoPlay
-                    muted={!unmutedIds[item.id]}
+                    muted
                     loop
                     playsInline
                     preload="metadata"
                   />
                 </div>
               ) : (
-                <img src={src} alt="" className="h-full w-auto object-cover pointer-events-none" />
+                <img
+                  src={src}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-auto object-cover pointer-events-none"
+                />
               )}
             </div>
           );

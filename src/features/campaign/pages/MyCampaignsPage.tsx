@@ -259,7 +259,9 @@ export default function MyCampaignsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(`/campaigns/${c.id}`)}
+                          onClick={() =>
+                            navigate(`/campaigns/${c.id}`, { state: { from: 'my-campaigns' } })
+                          }
                           className="flex items-center gap-1 cursor-pointer"
                         >
                           View Details
@@ -326,7 +328,9 @@ export default function MyCampaignsPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => navigate(`/campaigns/${c.id}`)}
+                        onClick={() =>
+                          navigate(`/campaigns/${c.id}`, { state: { from: 'my-campaigns' } })
+                        }
                         className="flex items-center gap-1 cursor-pointer"
                       >
                         View Details

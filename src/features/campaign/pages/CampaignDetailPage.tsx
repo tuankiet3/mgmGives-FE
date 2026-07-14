@@ -1,10 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowUp,
   CalendarRange,
+  ChevronLeft,
   ChevronRight,
+  ClipboardList,
   ExternalLink,
   FileText,
-  Image,
   Megaphone,
   Pencil,
   Users,
@@ -27,21 +31,25 @@ import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { formatDateTime } from '@/shared/utils/format';
 import {
+  CampaignCard,
   CampaignDetailAbout,
-  CampaignDetailGallery,
   CampaignDetailHeader,
   CampaignDetailSidebar,
   CampaignDetailSupporters,
   CampaignMeetings,
 } from '../components';
-import { useCampaignDetails, useCampaignDonations } from '../hooks';
+import { useCampaignDetails, useCampaignDonations, useCampaignQuery } from '../hooks';
 
-type CampaignDetailTab = 'details' | 'gallery' | 'announcements' | 'meetings' | 'supporters';
+type CampaignDetailTab = 'details' | 'announcements' | 'meetings' | 'supporters';
+
+const PUBLIC_CAMPAIGN_STATUSES = new Set(['APPROVED', 'IN_PROGRESS', 'COMPLETED']);
 
 export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { state } = useLocation();
   const { data: response, isLoading, error } = useCampaignDetails(id || '');
   const campaign = response?.result;
+  const loadedCampaignId = campaign?.id;
 
   const { data: user } = useAuthUser();
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
@@ -50,18 +58,25 @@ export default function CampaignDetailPage() {
   const canManageAnnouncements = isCampaignAdmin;
 
   const donationsProps = useCampaignDonations(id);
+  const { data: relatedCampaignsResponse, isLoading: isRelatedCampaignsLoading } = useCampaignQuery(
+    {
+      page: 0,
+      size: 30,
+      sort: 'createdAt,desc',
+    },
+  );
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CampaignDetailTab>('details');
+  const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
 
   const tabs = [
-    { id: 'details', label: 'Details', icon: FileText },
-    { id: 'gallery', label: 'Gallery', icon: Image },
+    { id: 'details', label: 'Description', icon: FileText },
     { id: 'announcements', label: 'Announcement', icon: Megaphone },
-    { id: 'meetings', label: 'Meetings', icon: CalendarRange },
+    { id: 'meetings', label: 'Meeting', icon: CalendarRange },
     { id: 'supporters', label: 'Supporters', icon: Users },
   ];
 
@@ -73,7 +88,49 @@ export default function CampaignDetailPage() {
     },
   );
 
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const scroll = (direction: 'left' | 'right') => {
+    if (scrollRef.current) {
+      const { current } = scrollRef;
+      if (direction === 'left') {
+        if (current.scrollLeft <= 0) {
+          current.scrollTo({ left: current.scrollWidth, behavior: 'smooth' });
+        } else {
+          current.scrollBy({ left: -current.offsetWidth, behavior: 'smooth' });
+        }
+      } else {
+        const isAtEnd = current.scrollLeft + current.clientWidth >= current.scrollWidth - 10;
+        if (isAtEnd) {
+          current.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+          current.scrollBy({ left: current.offsetWidth, behavior: 'smooth' });
+        }
+      }
+    }
+  };
+
   const toastShown = useRef(false);
+
+  const topRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!id || !loadedCampaignId) return;
+    topRef.current?.parentElement?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [id, loadedCampaignId]);
+
+  useEffect(() => {
+    if (!loadedCampaignId) return;
+
+    const scrollContainer = topRef.current?.parentElement;
+    if (!scrollContainer) return;
+
+    const updateVisibility = () => setIsScrollTopVisible(scrollContainer.scrollTop > 400);
+    updateVisibility();
+    scrollContainer.addEventListener('scroll', updateVisibility, { passive: true });
+
+    return () => scrollContainer.removeEventListener('scroll', updateVisibility);
+  }, [loadedCampaignId]);
 
   useEffect(() => {
     const payment = searchParams.get('payment');
@@ -180,8 +237,22 @@ export default function CampaignDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      <div className="min-h-screen bg-surface px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl animate-pulse space-y-8">
+          <div className="h-5 w-56 rounded bg-secondary" />
+          <div className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-2">
+            <div className="min-h-80 bg-secondary lg:min-h-[34rem]" />
+            <div className="space-y-6 p-8 lg:p-10">
+              <div className="flex gap-2">
+                <div className="h-6 w-20 rounded bg-secondary" />
+                <div className="h-6 w-28 rounded bg-secondary" />
+              </div>
+              <div className="h-24 max-w-lg rounded bg-secondary" />
+              <div className="h-14 max-w-md rounded bg-secondary" />
+              <div className="mt-16 h-24 rounded bg-secondary" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -198,6 +269,12 @@ export default function CampaignDetailPage() {
   }
 
   const resultPath = ROUTES.CAMPAIGN_RESULT.replace(':id', String(campaign.id));
+  const relatedCampaigns = (relatedCampaignsResponse?.content ?? []).filter(
+    (relatedCampaign) =>
+      relatedCampaign.id !== String(campaign.id) &&
+      PUBLIC_CAMPAIGN_STATUSES.has(relatedCampaign.status) &&
+      (!user || relatedCampaign.creatorId !== user.id),
+  );
 
   const handleTabChange = (tabId: CampaignDetailTab) => {
     const nextSearchParams = new URLSearchParams(searchParams);
@@ -209,7 +286,7 @@ export default function CampaignDetailPage() {
       nextSearchParams.delete('editAnnouncementId');
     }
 
-    setSearchParams(nextSearchParams, { replace: true });
+    setSearchParams(nextSearchParams, { replace: true, state });
 
     if (tabId === 'supporters') {
       donationsProps.setMainTab('LEDGER');
@@ -217,26 +294,43 @@ export default function CampaignDetailPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50/60 via-zinc-50/30 to-slate-100/40 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        <nav className="flex items-center text-sm text-gray-500 mb-8 bg-white/50 backdrop-blur-xs py-2 px-4 rounded-full border border-gray-100/50 w-fit shadow-[var(--shadow-card)]">
+    <main
+      ref={topRef}
+      className="min-h-screen bg-background px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-6 overflow-x-hidden"
+    >
+      <div className="mx-auto max-w-7xl">
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-6 flex min-w-0 items-center gap-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500"
+        >
           <Link
             to={isCampaignCreator ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS}
-            className="hover:text-primary transition-all duration-200 font-medium"
+            className="inline-flex items-center gap-1 font-semibold text-gray-500 hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {isCampaignCreator ? 'My Campaigns' : 'Campaigns'}
+            <ArrowLeft className="h-4 w-4" />
+            {isCampaignCreator ? 'Back to My Campaigns' : 'Back to Campaigns'}
           </Link>
-          <ChevronRight className="w-4 h-4 mx-2 text-gray-400" />
-          <span className="text-gray-900 font-semibold truncate max-w-[200px] sm:max-w-xs">
-            {campaign.title}
-          </span>
+          <span className="text-gray-300">/</span>
+          <span className="truncate font-semibold text-gray-800">{campaign.title}</span>
         </nav>
+
+        {campaign.status === 'REJECTED' && (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 px-5 py-4 text-red-700 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
+            <div className="text-sm leading-6">
+              <p className="font-semibold">Campaign Rejected</p>
+              <p>{campaign.rejectionReason || 'No rejection feedback was provided.'}</p>
+            </div>
+          </div>
+        )}
 
         {/* Final report banner — result exists */}
         {isCompleted && !isLoadingFinalPost && !!campaignResult && (
-          <div className="flex items-center justify-between gap-4 bg-emerald-50 border border-emerald-100 rounded-2xl px-5 py-4 mb-6">
+          <div className="mb-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
-              <span className="text-xl">🎉</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <FileText className="h-4 w-4" />
+              </span>
               <div>
                 <p className="text-sm font-semibold text-emerald-900">Final report is available</p>
                 <p className="text-xs text-emerald-700">
@@ -244,7 +338,7 @@ export default function CampaignDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
               {isCampaignAdmin && (
                 <Button
                   variant="outline"
@@ -270,9 +364,11 @@ export default function CampaignDetailPage() {
 
         {/* Admin prompt — no result posted yet */}
         {isCompleted && isCampaignAdmin && !isLoadingFinalPost && campaignResult === null && (
-          <div className="flex items-center justify-between gap-4 bg-amber-50 border border-amber-100 rounded-2xl px-5 py-4 mb-6">
+          <div className="mb-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-amber-100 bg-amber-50 px-5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
-              <span className="text-xl">📋</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                <FileText className="h-4 w-4" />
+              </span>
               <div>
                 <p className="text-sm font-semibold text-amber-900">Campaign completed</p>
                 <p className="text-xs text-amber-700">
@@ -290,69 +386,69 @@ export default function CampaignDetailPage() {
           </div>
         )}
 
-        <CampaignDetailHeader campaign={campaign} donations={donationsProps.donations} />
+        <div className="grid items-start gap-7 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-500 lg:grid-cols-[minmax(0,0.98fr)_minmax(0,1.02fr)] lg:gap-10">
+          <CampaignDetailHeader campaign={campaign} />
+          <CampaignDetailSidebar
+            campaign={campaign}
+            donations={donationsProps.donations}
+            onPostReport={() => setIsEditorOpen(true)}
+          />
+        </div>
 
-        <style>{`
-        @keyframes tabFadeIn {
-          from { opacity: 0; transform: translateY(6px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .animate-tab-fade {
-          animation: tabFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
-        }
-        /* Custom scrollbar style inside tab container */
-        .scrollbar-thin::-webkit-scrollbar {
-          width: 5px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb {
-          background: #e2e8f0;
-          border-radius: 9999px;
-        }
-        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-          background: #cbd5e1;
-        }
-      `}</style>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          {/* Left main content: Unified Tab Card Container */}
-          <div className="lg:col-span-2 bg-white rounded-3xl p-6 sm:p-8 shadow-[0_12px_38px_rgba(0,0,0,0.03)] border border-gray-100/70 lg:h-[600px] flex flex-col">
-            {/* Tab navigation list */}
-            <div className="flex border-b border-gray-100 pb-4 mb-6 overflow-x-auto gap-2 scrollbar-none shrink-0">
-              {tabs.map((tab) => {
-                const TabIcon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      const tabId = tab.id as CampaignDetailTab;
-                      setActiveTab(tabId);
-                      handleTabChange(tabId);
-                    }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer shrink-0 ${
-                      isActive
-                        ? 'bg-primary/10 text-primary shadow-xs'
-                        : 'text-gray-500 hover:text-gray-800 hover:bg-slate-50'
-                    }`}
+        <div className="mt-14">
+          <section className="min-w-0">
+            <div className="py-2">
+              <div
+                className="flex gap-1 overflow-x-auto scrollbar-none"
+                role="tablist"
+                aria-label="Campaign information"
+              >
+                {tabs.map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        const tabId = tab.id as CampaignDetailTab;
+                        setActiveTab(tabId);
+                        handleTabChange(tabId);
+                      }}
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        isActive
+                          ? 'bg-primary text-primary-foreground font-semibold'
+                          : 'bg-secondary/80 text-muted-foreground font-medium hover:bg-secondary hover:text-foreground'
+                      }`}
+                    >
+                      <TabIcon className="h-4 w-4" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+                {(isCampaignAdmin || campaign.isJoined) && (
+                  <Link
+                    to={ROUTES.CAMPAIGN_TASKS.replace(':campaignId', String(campaign.id))}
+                    state={state}
+                    role="tab"
+                    aria-selected="false"
+                    className="flex shrink-0 items-center gap-2 rounded-full bg-secondary/80 px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <TabIcon className="w-4.5 h-4.5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
+                    <ClipboardList className="h-4 w-4" />
+                    Task Board
+                  </Link>
+                )}
+              </div>
             </div>
 
-            {/* Tab content panel - with internal scrollbar */}
             <div
-              className="flex-1 overflow-y-auto pr-1 scrollbar-thin animate-tab-fade"
+              className="pt-8 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300"
               key={activeTab}
+              role="tabpanel"
             >
               {activeTab === 'details' && <CampaignDetailAbout campaign={campaign} />}
-              {activeTab === 'gallery' && <CampaignDetailGallery campaign={campaign} />}
               {activeTab === 'announcements' && (
                 <CampaignAnnouncements
                   campaignId={campaign.id}
@@ -375,23 +471,83 @@ export default function CampaignDetailPage() {
                 />
               )}
             </div>
-          </div>
-
-          {/* Right main sidebar action panel (Sticky top-24 internally) */}
-          <div className="lg:col-span-1">
-            <CampaignDetailSidebar campaign={campaign} onPostReport={() => setIsEditorOpen(true)} />
-          </div>
+          </section>
         </div>
 
-        {/* Standalone Messages Wall Section directly below */}
-        <div className="mt-8 bg-white rounded-3xl p-6 sm:p-8 shadow-[0_12px_38px_rgba(0,0,0,0.03)] border border-gray-100/70">
+        <section className="mt-2 border-t border-border/60 pt-14 lg:mt-4 lg:pt-4">
           <CampaignDetailSupporters
             {...donationsProps}
             isCampaignAdmin={isCampaignAdmin}
             hideTabSelector={true}
             mainTab="WALL"
           />
-        </div>
+        </section>
+
+        {(isRelatedCampaignsLoading || relatedCampaigns.length > 0) && (
+          <section className="relative -mx-4 mt-16 py-16 sm:-mx-6 lg:-mx-8 lg:mt-20 lg:py-20">
+            <div
+              aria-hidden="true"
+              className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 bg-surface"
+            />
+            <div className="@container relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+              <div className="mb-9 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+                  Keep making an impact
+                </p>
+                <h2 className="mx-auto mt-2 max-w-xl text-balance font-display text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl">
+                  More Campaigns You May Like
+                </h2>
+              </div>
+
+              {isRelatedCampaignsLoading ? (
+                <div className="grid gap-6 @min-[641px]:grid-cols-2 @min-[1008px]:grid-cols-3">
+                  {['related-1', 'related-2', 'related-3'].map((skeletonKey) => (
+                    <div
+                      key={skeletonKey}
+                      className="h-[30rem] animate-pulse rounded-xl bg-secondary"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="group/carousel relative mx-auto @min-[641px]:@max-[1007px]:max-w-[760px]">
+                  {relatedCampaigns.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => scroll('left')}
+                        className="absolute -left-5 top-1/2 -translate-y-1/2 z-10 hidden h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition-all hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary lg:flex opacity-0 group-hover/carousel:opacity-100"
+                      >
+                        <ChevronLeft className="h-6 w-6 text-gray-600" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scroll('right')}
+                        className="absolute -right-5 top-1/2 -translate-y-1/2 z-10 hidden h-10 w-10 items-center justify-center rounded-full bg-white shadow-md transition-all hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary lg:flex opacity-0 group-hover/carousel:opacity-100"
+                      >
+                        <ChevronRight className="h-6 w-6 text-gray-600" />
+                      </button>
+                    </>
+                  )}
+                  <div className="mx-14 overflow-hidden">
+                    <div
+                      ref={scrollRef}
+                      className="-mx-1 flex snap-x snap-mandatory gap-6 overflow-x-auto px-1 py-4 @min-[641px]:gap-4 @min-[1008px]:gap-6 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                    >
+                      {relatedCampaigns.map((relatedCampaign) => (
+                        <div
+                          key={relatedCampaign.id}
+                          className="w-full shrink-0 snap-start @min-[641px]:w-[calc(50%-8px)] @min-[1008px]:w-[calc(33.333%-16px)]"
+                        >
+                          <CampaignCard campaign={relatedCampaign} enableHoverScale={false} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {isCampaignAdmin && (
           <FinalPostEditorDialog
@@ -401,6 +557,22 @@ export default function CampaignDetailPage() {
           />
         )}
       </div>
+
+      <button
+        type="button"
+        onClick={() =>
+          topRef.current?.parentElement?.scrollTo({ top: 0, left: 0, behavior: 'smooth' })
+        }
+        className={`fixed right-8 bottom-8 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-[opacity,transform,background-color] duration-300 hover:-translate-y-0.5 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+          isScrollTopVisible
+            ? 'pointer-events-auto translate-y-0 opacity-100'
+            : 'pointer-events-none translate-y-3 opacity-0'
+        }`}
+        aria-label="Back to top"
+        title="Back to top"
+      >
+        <ArrowUp className="h-5 w-5" />
+      </button>
 
       {(() => {
         const displayDonation = rejectedDonation || activeRejectedDonation;
@@ -446,6 +618,6 @@ export default function CampaignDetailPage() {
           </Dialog>
         );
       })()}
-    </div>
+    </main>
   );
 }

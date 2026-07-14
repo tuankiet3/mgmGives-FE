@@ -86,13 +86,13 @@ export function FollowedCampaignsPage() {
   // ── Loading skeleton ─────────────────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div className="container mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)]">
+      <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)]">
         <div>
           <div className="h-8 w-64 animate-pulse rounded-md bg-muted" />
           <div className="mt-2 h-4 w-80 animate-pulse rounded-md bg-muted/60" />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:grid-cols-4 min-[1600px]:gap-5">
           {skeletonItems.map((item) => (
             <div key={item} className="h-[420px] bg-muted animate-pulse rounded-xl" />
           ))}
@@ -104,7 +104,7 @@ export function FollowedCampaignsPage() {
   // ── Error state ───────────────────────────────────────────────────────────────
   if (isError) {
     return (
-      <div className="container mx-auto px-2 py-2 min-h-[calc(100vh-200px)]">
+      <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 min-h-[calc(100vh-200px)]">
         <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
           <div className="flex items-start gap-3">
             <div className="rounded-full bg-red-100 p-2">
@@ -137,7 +137,7 @@ export function FollowedCampaignsPage() {
 
   // ── Main content ──────────────────────────────────────────────────────────────
   return (
-    <div className="container mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)]">
+    <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
         <div>
@@ -189,7 +189,10 @@ export function FollowedCampaignsPage() {
       ) : (
         <>
           {/* Card grid */}
-          <motion.div layout className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.div
+            layout
+            className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:grid-cols-4 min-[1600px]:gap-5"
+          >
             <AnimatePresence mode="popLayout">
               {campaigns.map((campaign) => (
                 <motion.div

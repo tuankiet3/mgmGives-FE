@@ -23,10 +23,12 @@ export default function Sidebar() {
   const campaignMatch = pathname.match(/^\/campaigns\/(\d+)/);
   const campaignId = campaignMatch ? campaignMatch[1] : null;
 
-  // Detect if we navigated here from the Followed / Joined Campaigns page
+  // Detect if we navigated here from the Followed / Joined / My / Browse Campaigns page
   const navigationFrom = (state as { from?: string } | null)?.from;
   const fromFollowed = navigationFrom === 'followed';
   const fromJoined = navigationFrom === 'joined';
+  const fromMyCampaigns = navigationFrom === 'my-campaigns';
+  const fromBrowse = navigationFrom === 'browse';
 
   // Fetch campaign details and check creator ownership
   const { data: campaignResponse } = useCampaignDetails(campaignId || '');
@@ -39,13 +41,17 @@ export default function Sidebar() {
     }
 
     // On a campaign detail subroute, exactly one item should be active — prioritize
-    // the page we navigated from over incidental facts like campaign ownership,
-    // so e.g. opening a joined campaign you also happen to own keeps "Joined
-    // Campaigns" highlighted instead of both it and "My Campaigns".
+    // the page we navigated from over incidental facts like campaign ownership.
     if (campaignId) {
       if (fromJoined) return to === ROUTES.JOINED_CAMPAIGNS;
       if (fromFollowed) return to === ROUTES.FOLLOWED_CAMPAIGNS;
+      if (fromMyCampaigns) return to === ROUTES.MY_CAMPAIGNS;
+      if (fromBrowse) return to === ROUTES.CAMPAIGNS;
+
+      // Fallbacks when no history state is available (e.g. direct load, refresh)
       if (isOwnCampaignDetail) return to === ROUTES.MY_CAMPAIGNS;
+      if (campaignData?.isJoined) return to === ROUTES.JOINED_CAMPAIGNS;
+      if (campaignData?.isFollowed) return to === ROUTES.FOLLOWED_CAMPAIGNS;
       return to === ROUTES.CAMPAIGNS;
     }
 

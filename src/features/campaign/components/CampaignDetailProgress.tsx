@@ -7,11 +7,10 @@ interface CampaignDetailProgressProps {
   donations: DonationResponseData[];
 }
 
-// ─── Shared logic ────────────────────────────────────────────────────────────
-
 function useProgressValues(campaign: CampaignResponse, donations: DonationResponseData[]) {
   const isMasked = donations.some(
-    (d) => d.type === 'MONEY' && d.status === 'SUCCESSFUL' && d.amount == null,
+    (donation) =>
+      donation.type === 'MONEY' && donation.status === 'SUCCESSFUL' && donation.amount == null,
   );
 
   const confirmedRaisedAmount = isMasked
@@ -31,80 +30,123 @@ function useProgressValues(campaign: CampaignResponse, donations: DonationRespon
     confirmedRaisedAmount,
     goalAmount: campaign.target || 0,
     progressPercent,
+    isGoalReached: campaign.target != null && campaign.target > 0 && rawPercent >= 100,
   };
 }
 
-// ─── Standalone card (kept for backward compat — not used in page anymore) ───
-
 export function CampaignDetailProgress({ campaign, donations }: CampaignDetailProgressProps) {
-  const { confirmedRaisedAmount, goalAmount, progressPercent } = useProgressValues(
+  const { confirmedRaisedAmount, goalAmount, progressPercent, isGoalReached } = useProgressValues(
     campaign,
     donations,
   );
 
   return (
-    <section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-      <h2 className="text-xl font-bold text-gray-900 mb-4">Progress</h2>
-      <div className="flex justify-between items-end mb-2">
+    <section className="rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
+      <h2 className="mb-4 text-xl font-bold text-foreground">Progress</h2>
+      <div className="mb-3 flex items-end justify-between gap-4">
         <div>
-          <span className="text-3xl font-bold text-green-600">
+          <span className="text-3xl font-bold text-primary tabular-nums">
             {formatCurrency(confirmedRaisedAmount)}
           </span>
-          <p className="text-gray-500 text-sm mt-1">raised of {formatCurrency(goalAmount)} goal</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            raised of {formatCurrency(goalAmount)} goal
+          </p>
         </div>
         <div className="text-right">
-          <span className="text-2xl font-bold text-gray-900">{progressPercent}%</span>
-          <p className="text-gray-500 text-sm">funded</p>
+          <span className="text-2xl font-bold text-foreground tabular-nums">
+            {isGoalReached ? 'Goal reached' : `${progressPercent}%`}
+          </span>
+          <p className="text-sm text-muted-foreground">funded</p>
         </div>
       </div>
-      <div className="w-full bg-gray-100 rounded-full h-3 mt-4 overflow-hidden">
-        <div
-          className="bg-primary h-3 rounded-full transition-all duration-500 ease-out"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
+      <ProgressBar progressPercent={progressPercent} isGoalReached={isGoalReached} />
     </section>
   );
 }
 
-// ─── Hero-embedded variant (light text on dark/image background) ──────────────
-
 export function CampaignHeroProgress({ campaign, donations }: CampaignDetailProgressProps) {
-  const { confirmedRaisedAmount, goalAmount, progressPercent } = useProgressValues(
+  const { confirmedRaisedAmount, goalAmount, progressPercent, isGoalReached } = useProgressValues(
     campaign,
     donations,
   );
 
   return (
-    <div className="mt-5">
-      {/* Stats row */}
-      <div className="flex items-end justify-between mb-2.5 gap-4">
-        <div>
-          <span className="text-2xl font-bold text-white leading-none">
+    <div className="mt-6">
+      <ProgressBar
+        progressPercent={progressPercent}
+        isGoalReached={isGoalReached}
+        heightClass="h-2.5"
+      />
+      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span className="truncate">
+          Raised{' '}
+          <strong className="font-semibold text-foreground">
             {formatCurrency(confirmedRaisedAmount)}
-          </span>
-          <p className="text-white/70 text-xs mt-0.5">
-            raised of{' '}
-            <span className="text-white/90 font-semibold">{formatCurrency(goalAmount)}</span> goal
-          </p>
-        </div>
-        <div className="text-right shrink-0">
-          <span className="text-xl font-bold text-white leading-none">{progressPercent}%</span>
-          <p className="text-white/70 text-xs mt-0.5">funded</p>
-        </div>
+          </strong>
+        </span>
+        <span className="truncate text-right">
+          Goal{' '}
+          <strong className="font-semibold text-foreground">{formatCurrency(goalAmount)}</strong>
+        </span>
       </div>
+    </div>
+  );
+}
 
-      {/* Progress bar — animates from 0 on mount via CSS */}
-      <div className="w-full bg-white/20 rounded-full h-2.5 overflow-hidden backdrop-blur-sm">
+function ProgressBar({
+  progressPercent,
+  isGoalReached,
+  heightClass = 'h-1.5',
+}: {
+  progressPercent: string;
+  isGoalReached: boolean;
+  heightClass?: string;
+}) {
+  const percentNum = Number(progressPercent);
+  const [hasAnimated, setHasAnimated] = useState(false);
+
+  useEffect(() => {
+    setHasAnimated(false);
+    const animationFrame = requestAnimationFrame(() => setHasAnimated(true));
+    return () => cancelAnimationFrame(animationFrame);
+  }, []);
+
+  const displayedProgress = hasAnimated ? progressPercent : '0';
+
+  return (
+    <div className="relative mt-6">
+      <div
+        className="absolute bottom-full mb-1 flex flex-col items-center transition-[left] duration-700 ease-out motion-reduce:transition-none"
+        style={{ left: `${displayedProgress}%`, transform: 'translateX(-50%)' }}
+      >
         <div
-          className="h-2.5 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.6)]"
-          style={{
-            width: `${progressPercent}%`,
-            animation: 'heroProgressFill 1.2s cubic-bezier(0.4, 0, 0.2, 1) both',
-            animationDelay: '0.3s',
-          }}
+          className={`whitespace-nowrap px-2 py-0.5 text-xs font-semibold shadow-sm transition-transform duration-700 ease-out ${
+            isGoalReached
+              ? 'rounded-full bg-amber-400 text-amber-950'
+              : 'rounded-[4px] bg-primary text-primary-foreground'
+          }`}
+        >
+          {isGoalReached ? 'Goal reached' : `${progressPercent}%`}
+        </div>
+        {!isGoalReached && (
+          <div className="h-0 w-0 border-x-[5px] border-t-[5px] border-x-transparent border-t-primary" />
+        )}
+      </div>
+      <div
+        className={`${heightClass} w-full overflow-hidden rounded-full bg-secondary`}
+        role="progressbar"
+        aria-label="Campaign funding progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percentNum}
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none"
+          style={{ width: `${displayedProgress}%` }}
         />
       </div>
     </div>
   );
 }
+
+import { useEffect, useState } from 'react';

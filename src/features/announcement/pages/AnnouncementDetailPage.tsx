@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignQuery } from '@/features/campaign/hooks/useCampaigns';
 import { Button } from '@/shared/components/ui/Button';
@@ -46,6 +46,7 @@ export default function AnnouncementDetailPage() {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const repliesRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const isEditing = searchParams.get('edit') === 'true';
   const { campaignId, announcementId } = useParams<{
@@ -76,7 +77,7 @@ export default function AnnouncementDetailPage() {
     if (!announcement) return;
     await deleteAnnouncement.mutateAsync(announcement.id);
     setIsDeleteDialogOpen(false);
-    navigate(campaignAnnouncementPath);
+    navigate(campaignAnnouncementPath, { state });
   };
 
   const handleEditSubmit = async (form: {
@@ -132,6 +133,7 @@ export default function AnnouncementDetailPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <Link
           to={campaignAnnouncementPath}
+          state={state}
           className="inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-gray-900"
         >
           <ChevronLeft className="h-4 w-4" />

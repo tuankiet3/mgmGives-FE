@@ -1,5 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bookmark, Heart, Target, TrendingUp, User } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Bookmark,
+  Clock,
+  Heart,
+  Image as ImageIcon,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -9,16 +17,14 @@ import { followedCampaignsQueryKey } from '@/features/campaign/hooks/useFollowed
 import { Button } from '@/shared/components/ui/Button';
 import { formatCurrency } from '@/shared/utils/currency';
 import { getMediaUrl } from '@/shared/utils/media';
-import type { Campaign } from '../types';
+import type { Campaign, CampaignPriority } from '../types';
 
 interface CampaignCardProps {
   campaign: Campaign;
-  /** Replaces the donors/volunteers/days-left row with custom content */
   metaSlot?: React.ReactNode;
-  /** Replaces the Donate button with custom content (View details is always shown) */
   actionSlot?: React.ReactNode;
-  /** State forwarded to react-router navigate() — used to preserve sidebar active item */
   navigationState?: Record<string, unknown>;
+  enableHoverScale?: boolean;
 }
 
 export function CampaignCard({
@@ -26,14 +32,16 @@ export function CampaignCard({
   metaSlot,
   actionSlot,
   navigationState,
+  enableHoverScale = true,
 }: CampaignCardProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isToggling, setIsToggling] = useState(false);
+  const [imageError, setImageError] = useState(false);
   const isFollowed = campaign.isFollowed;
 
-  const handleToggleFollow = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleToggleFollow = async (event: React.MouseEvent) => {
+    event.stopPropagation();
     if (isToggling) return;
 
     setIsToggling(true);
@@ -46,7 +54,6 @@ export function CampaignCard({
         toast.success('Followed campaign');
       }
 
-      // Update the cache manually so the card doesn't disappear from the list
       queryClient.setQueriesData({ queryKey: campaignQueryKeys.lists }, (oldData: unknown) => {
         if (!oldData || typeof oldData !== 'object') return oldData;
 
@@ -54,28 +61,27 @@ export function CampaignCard({
           pages?: { content: Campaign[] }[];
           content?: Campaign[];
         };
-
         const data = oldData as CacheData;
 
-        // Handle infinite queries (has .pages)
         if (data.pages) {
           return {
             ...data,
             pages: data.pages.map((page) => ({
               ...page,
-              content: page.content.map((c) =>
-                String(c.id) === String(campaign.id) ? { ...c, isFollowed: !isFollowed } : c,
+              content: page.content.map((item) =>
+                String(item.id) === String(campaign.id)
+                  ? { ...item, isFollowed: !isFollowed }
+                  : item,
               ),
             })),
           };
         }
 
-        // Handle normal queries (has .content)
         if (data.content) {
           return {
             ...data,
-            content: data.content.map((c) =>
-              String(c.id) === String(campaign.id) ? { ...c, isFollowed: !isFollowed } : c,
+            content: data.content.map((item) =>
+              String(item.id) === String(campaign.id) ? { ...item, isFollowed: !isFollowed } : item,
             ),
           };
         }
@@ -95,223 +101,218 @@ export function CampaignCard({
   };
 
   const { title, coverImage, categories, status, priority, endDate } = campaign;
-
   const targetGoal = campaign.target || 0;
   const currentRaised = campaign.currentRaised || 0;
-
   const displayImage = getMediaUrl(coverImage);
-
   const rawPercent = targetGoal > 0 ? (currentRaised / targetGoal) * 100 : 0;
   const progressPercent =
     rawPercent > 0 && rawPercent < 0.01 ? '0.01' : Math.min(100, rawPercent).toFixed(2);
 
   const getStatusBadge = () => {
     const baseClasses =
-      'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold text-white shadow-sm';
+      'inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-white shadow-md backdrop-blur-md';
     switch (status) {
       case 'APPROVED':
-        return <span className={`${baseClasses} bg-yellow-500`}>Approved</span>;
+        return <span className={`${baseClasses} bg-amber-500`}>Approved</span>;
       case 'IN_PROGRESS':
-        return <span className={`${baseClasses} bg-primary`}>In Progress</span>;
+        return <span className={`${baseClasses} bg-[#2563eb]`}>In progress</span>;
       case 'COMPLETED':
-        return <span className={`${baseClasses} bg-green-500`}>Completed</span>;
+        return <span className={`${baseClasses} bg-emerald-500`}>Completed</span>;
       default:
         return null;
     }
   };
 
   const getDaysLeftText = () => {
-    if (status === 'COMPLETED') {
-      return 'Ended';
-    }
+    if (status === 'COMPLETED') return 'Ended';
+    // eslint-disable-next-line react-hooks/purity
     const diffTime = new Date(endDate).getTime() - Date.now();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    if (diffDays <= 0) {
-      return 'Ended';
-    }
-    return `${diffDays} days left`;
+    return diffDays <= 0 ? 'Ended' : `${diffDays} days left`;
   };
 
-  const getPriorityBadgeProps = (p: string) => {
+  const getPriorityBadge = (value: CampaignPriority) => {
     const baseClasses =
-      'inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold shadow-sm uppercase tracking-wider';
-    switch (p) {
-      case 'URGENT':
-        return `${baseClasses} bg-red-100 text-red-800`;
-      case 'HIGH':
-        return `${baseClasses} bg-[#fef4d4] text-[#a16207]`;
-      case 'NORMAL':
-        return `${baseClasses} bg-green-100 text-green-800`;
-      default:
-        return `${baseClasses} bg-gray-100 text-gray-800`;
-    }
+      'inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold shadow-md backdrop-blur-md';
+    const config: Record<CampaignPriority, { label: string; className: string }> = {
+      LOW: { label: 'Low', className: 'bg-slate-100 text-slate-800' },
+      NORMAL: { label: 'Normal', className: 'bg-emerald-100 text-emerald-900' },
+      HIGH: { label: 'High', className: 'bg-amber-200 text-amber-950' },
+      URGENT: { label: 'Urgent', className: 'bg-red-200 text-red-900' },
+    };
+
+    return (
+      <span className={`${baseClasses} ${config[value].className}`}>{config[value].label}</span>
+    );
   };
+
   const creatorName = campaign.creatorName || 'Anonymous';
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: using div as card is standard
+    // biome-ignore lint/a11y/useSemanticElements: the entire card is an interactive navigation target
     <div
       role="button"
       tabIndex={0}
-      className="group flex flex-col h-full overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm transition-all hover:shadow-md cursor-pointer p-3 pb-5"
+      className={`group/card relative isolate mx-auto flex h-[420px] w-full max-w-[340px] [container-type:inline-size] flex-col justify-end overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-[0_4px_14px_rgba(15,23,42,0.08)] transition-[transform,box-shadow] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none ${
+        enableHoverScale
+          ? 'hover:z-10 hover:scale-105 hover:shadow-[0_12px_30px_rgba(15,23,42,0.16)] motion-reduce:hover:scale-100'
+          : ''
+      }`}
       onClick={() => navigate(`/campaigns/${campaign.id}`, { state: navigationState })}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+      onKeyDown={(event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
           navigate(`/campaigns/${campaign.id}`, { state: navigationState });
         }
       }}
     >
-      <div className="relative h-[200px] w-full overflow-hidden rounded-xl border border-black/5 bg-gray-100">
+      {displayImage && !imageError ? (
         <img
           src={displayImage}
           alt={title}
-          className="h-full w-full object-cover transition-transform hover:scale-105"
+          onError={() => setImageError(true)}
+          className="absolute inset-0 h-full w-full object-cover transition-[transform,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[transform,filter] group-hover/card:scale-[1.025] group-hover/card:blur-[1.5px] group-hover/card:brightness-75"
         />
-        <div className="absolute left-3 top-3">{getStatusBadge()}</div>
-        {priority && (
-          <div className="absolute right-3 top-3">
-            <span className={getPriorityBadgeProps(priority)}>{priority}</span>
-          </div>
-        )}
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center bg-[#5a453b]">
+          <ImageIcon className="h-16 w-16 text-[#3d2e27] opacity-80" />
+        </div>
+      )}
+
+      <div className="pointer-events-none absolute top-4 right-4 left-4 z-30 flex items-center justify-between">
+        <div>{getStatusBadge()}</div>
+        {priority && <div>{getPriorityBadge(priority)}</div>}
       </div>
 
-      <div className="flex flex-1 flex-col pt-4 px-2">
-        <div className="mb-4 flex flex-wrap gap-2">
-          {categories && categories.length > 0 ? (
-            <>
-              {categories
-                .slice()
-                .sort((a, b) => a.id - b.id)
-                .slice(0, 3)
-                .map((cat) => (
-                  <span
-                    key={cat.id}
-                    className="text-[11px] font-semibold text-[#4361c2] bg-[#f0f4ff] uppercase tracking-wide px-3 py-1 rounded-full"
-                  >
-                    {cat.name}
-                  </span>
-                ))}
-              {categories.length > 3 && (
-                <span className="text-[11px] font-semibold text-[#4361c2] bg-[#f0f4ff] uppercase tracking-wide px-3 py-1 rounded-full">
-                  +{categories.length - 3}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-[11px] font-semibold text-[#4361c2] bg-[#f0f4ff] uppercase tracking-wide px-3 py-1 rounded-full">
-              Community
-            </span>
+      <div className="relative z-10 flex shrink-0 flex-col border-t border-black/5 bg-card p-4 text-card-foreground transition-opacity duration-300 ease-out group-hover/card:opacity-0">
+        <h3 className="mb-3 line-clamp-1 break-words [overflow-wrap:anywhere] text-lg font-bold leading-snug tracking-tight text-foreground">
+          {isFollowed && (
+            <Heart className="mr-2 -mt-0.5 inline-block h-4 w-4 fill-red-500 text-red-500 align-middle" />
           )}
-        </div>
+          {title}
+        </h3>
 
-        <div className="relative mb-2 mt-4">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-primary/20">
+        <div className="relative mb-3.5">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary/20">
             <div
-              className="h-full bg-primary transition-all duration-500 ease-in-out"
-              style={{ width: `${progressPercent}%`, borderRadius: '9999px' }}
+              className="h-full rounded-full bg-primary transition-all duration-500 ease-in-out"
+              style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
 
-        <div className="mb-5 mt-3 flex items-center justify-between text-sm">
-          <span className="flex items-center gap-1.5 font-bold text-foreground">
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-            {formatCurrency(currentRaised)}
-          </span>
-          <span className="flex items-center gap-1.5 text-muted-foreground font-medium">
-            <Target className="h-4 w-4" />
-            {formatCurrency(targetGoal)}
-          </span>
+        <div className="flex items-center justify-between gap-3 whitespace-nowrap text-[clamp(0.7rem,4.5cqw,1rem)] tabular-nums">
+          <div
+            className="flex min-w-0 items-center gap-1.5 font-extrabold text-foreground"
+            title={`Raised ${formatCurrency(currentRaised)}`}
+          >
+            <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="truncate">{formatCurrency(currentRaised)}</span>
+          </div>
+          <div
+            className="flex min-w-0 items-center justify-end gap-1.5 font-medium text-muted-foreground"
+            title={`Target ${formatCurrency(targetGoal)}`}
+          >
+            <Target className="h-4 w-4 shrink-0" />
+            <span className="truncate">{formatCurrency(targetGoal)}</span>
+          </div>
         </div>
+      </div>
 
-        <div className="mb-6 max-w-full">
-          <h3 className="line-clamp-2 text-2xl font-bold leading-snug tracking-tight text-foreground">
-            <span className="bg-gradient-to-r from-foreground to-foreground bg-[length:0%_2px] bg-left-bottom bg-no-repeat transition-[background-size] duration-300 ease-out group-hover:bg-[length:100%_2px] align-middle">
-              {title}
-            </span>
-            {isFollowed && (
-              <Heart className="inline-block ml-2 h-5 w-5 fill-red-500 text-red-500 align-middle -mt-1" />
+      <div className="pointer-events-none absolute inset-0 z-20 box-border flex h-full w-full flex-col justify-end overflow-hidden rounded-[inherit] bg-gradient-to-b from-black/35 via-black/45 to-black/85 p-4 text-white opacity-0 transition-opacity duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:pointer-events-auto group-hover/card:opacity-100">
+        <div className="translate-y-2 space-y-3.5 pt-4 opacity-0 transition-[opacity,transform] delay-75 duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform] group-hover/card:translate-y-0 group-hover/card:opacity-100 motion-reduce:translate-y-0 motion-reduce:delay-0">
+          <div className="flex flex-wrap gap-2">
+            {categories && categories.length > 0 ? (
+              <>
+                {categories.slice(0, 5).map((category) => (
+                  <span
+                    key={category.id}
+                    className="rounded-full border border-white/10 bg-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md"
+                  >
+                    {category.name}
+                  </span>
+                ))}
+                {categories.length > 5 && (
+                  <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md">
+                    +{categories.length - 5} more
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="rounded-full border border-white/10 bg-white/20 px-3.5 py-1 text-xs font-semibold text-white backdrop-blur-md">
+                Community
+              </span>
             )}
-          </h3>
-        </div>
+          </div>
 
-        <div className="mt-auto space-y-4">
           {metaSlot ?? (
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between pt-0.5 text-xs font-medium text-white/90">
               <div className="flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gray-100 text-gray-500">
-                  <User className="h-3.5 w-3.5" />
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/20 backdrop-blur-sm">
+                  {campaign.creatorAvatarUrl ? (
+                    <img
+                      src={getMediaUrl(campaign.creatorAvatarUrl)}
+                      alt={creatorName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[10px] font-bold text-white uppercase">
+                      {creatorName.charAt(0)}
+                    </span>
+                  )}
                 </div>
-                <span className="font-medium text-foreground">{creatorName}</span>
+                <span className="font-semibold">{creatorName}</span>
               </div>
-              <div className="flex items-center gap-1.5 font-medium text-muted-foreground">
-                <svg
-                  className="h-4 w-4 opacity-80"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
+              <div className="flex items-center gap-1.5 text-white/90">
+                <Clock className="h-3.5 w-3.5 opacity-80" />
                 <span>{getDaysLeftText()}</span>
               </div>
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <h3 className="break-words [overflow-wrap:anywhere] text-xl font-bold leading-snug tracking-tight text-white">
+            {isFollowed && (
+              <Heart className="mr-2 -mt-0.5 inline-block h-4 w-4 fill-red-500 text-red-500 align-middle" />
+            )}
+            {title}
+          </h3>
+
+          <div className="relative">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/30 backdrop-blur-sm">
+              <div
+                className="h-full rounded-full bg-white transition-all duration-500 ease-in-out"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 pt-1">
             {actionSlot ?? (
               <>
                 {getDaysLeftText() !== 'Ended' && campaign.status !== 'APPROVED' && (
                   <Button
-                    className="group/donate flex-[1.5] bg-primary hover:bg-primary/90 text-white font-semibold shadow-sm h-11"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    className="h-11 flex-1 rounded-xl border-0 bg-white text-sm font-bold text-[#7c2d12] shadow-md transition-all duration-200 hover:bg-white/90"
+                    onClick={(event) => {
+                      event.stopPropagation();
                       navigate(`/campaigns/${campaign.id}/donate`, { state: navigationState });
                     }}
                   >
-                    Donate now
-                    <svg
-                      className="ml-1.5 h-4 w-4 transition-transform duration-300 group-hover/donate:rotate-45"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                      xmlns="http://www.w3.org/2000/svg"
-                      aria-hidden="true"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2.5}
-                        d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"
-                      />
-                    </svg>
+                    Support our cause
+                    <ArrowUpRight className="ml-1 h-4 w-4 stroke-[2.5]" />
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  className={`group/follow flex-1 font-semibold border-input h-11 transition-colors ${
-                    isFollowed
-                      ? 'bg-gray-200 text-foreground border-transparent hover:bg-gray-300'
-                      : 'hover:bg-gray-200'
-                  }`}
+                <button
+                  type="button"
                   disabled={isToggling}
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 text-white backdrop-blur-sm transition-all duration-200 ${
+                    isFollowed ? 'bg-white/30' : 'bg-white/20 hover:bg-white/30'
+                  }`}
                   onClick={handleToggleFollow}
+                  title={isFollowed ? 'Unfollow' : 'Follow'}
                 >
-                  {isFollowed ? (
-                    <Bookmark className="w-4 h-4 mr-1.5 fill-current" />
-                  ) : (
-                    <span className="inline-block transition-transform duration-500 group-hover/follow:rotate-[360deg] mr-1">
-                      +
-                    </span>
-                  )}
-                  {isFollowed ? 'Followed' : 'Follow'}
-                </Button>
+                  <Bookmark
+                    className={`h-5 w-5 ${isFollowed ? 'fill-white text-white' : 'text-white'}`}
+                  />
+                </button>
               </>
             )}
           </div>

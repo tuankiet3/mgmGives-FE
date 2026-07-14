@@ -26,6 +26,7 @@ export interface Campaign {
   volunteersCount?: number;
   creatorId?: number;
   creatorName?: string;
+  creatorAvatarUrl?: string | null;
   isFollowed?: boolean;
 }
 
@@ -57,6 +58,7 @@ export interface CampaignResponse {
   rejectionReason: string | null;
   creatorId: number;
   creatorName: string;
+  creatorAvatarUrl?: string | null;
   categories: Category[];
   media?: CampaignMedia[];
   coverImageUrl: string | null;

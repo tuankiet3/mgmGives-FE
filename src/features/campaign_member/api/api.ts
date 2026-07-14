@@ -25,7 +25,7 @@ export async function getJoinedCampaigns({
       params: {
         page,
         size,
-        ...(keyword && keyword.trim() ? { keyword: keyword.trim() } : {}),
+        ...(keyword?.trim() ? { keyword: keyword.trim() } : {}),
         ...(status && status !== 'ALL' ? { status } : {}),
         ...(priority && priority !== 'ALL' ? { priority } : {}),
         ...(categoryIds && categoryIds.length > 0 ? { categoryIds: categoryIds.join(',') } : {}),

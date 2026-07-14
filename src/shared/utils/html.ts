@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 
-export const sanitizeAnnouncementContent = (html: string) =>
-  DOMPurify.sanitize(html, {
+export const sanitizeAnnouncementContent = (html: string) => {
+  const sanitized = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: [
       'h1',
       'h2',
@@ -32,6 +32,14 @@ export const sanitizeAnnouncementContent = (html: string) =>
       'preload',
     ],
   });
+
+  // Announcement feeds can contain several uploaded videos. Prevent each preview from
+  // fetching metadata as soon as the tab is opened; playback still loads on demand.
+  return sanitized.replace(/<video\b([^>]*)>/gi, (_, attributes: string) => {
+    const withoutPreload = attributes.replace(/\s+preload=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    return `<video${withoutPreload} preload="none">`;
+  });
+};
 
 /**
  * Helper to filter campaign descriptions for card displays.

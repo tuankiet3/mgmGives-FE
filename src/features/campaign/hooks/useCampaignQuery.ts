@@ -29,6 +29,7 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     volunteersCount: res.volunteersCount ?? 0,
     creatorId: res.creatorId,
     creatorName: res.creatorName,
+    creatorAvatarUrl: res.creatorAvatarUrl,
     isFollowed: res.isFollowed,
   };
 };

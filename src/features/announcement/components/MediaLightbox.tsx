@@ -153,7 +153,7 @@ export function MediaLightbox({ media, activeIndex, onClose, onNavigate }: Media
                     <video
                       src={thumbSrc}
                       className="h-full w-full object-cover pointer-events-none"
-                      preload="metadata"
+                      preload="none"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/35">
                       <svg className="h-4 w-4 fill-white" viewBox="0 0 24 24">
@@ -167,6 +167,8 @@ export function MediaLightbox({ media, activeIndex, onClose, onNavigate }: Media
                     src={thumbSrc}
                     alt=""
                     className="h-full w-full object-cover pointer-events-none"
+                    loading="lazy"
+                    decoding="async"
                   />
                 )}
               </button>

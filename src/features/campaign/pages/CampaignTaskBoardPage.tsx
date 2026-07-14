@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
@@ -10,6 +10,7 @@ import { TaskBoard } from '../components/tasks/TaskBoard';
 
 export default function CampaignTaskBoardPage() {
   const { campaignId } = useParams<{ campaignId: string }>();
+  const { state } = useLocation();
 
   // Fetch campaign data from the API to display the title and resolve admin permissions
   const { data: response, isLoading, error } = useCampaignDetails(campaignId || '');
@@ -68,6 +69,7 @@ export default function CampaignTaskBoardPage() {
           <ChevronRight className="w-4 h-4 mx-2 text-gray-400" />
           <Link
             to={ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaign.id))}
+            state={state}
             className="hover:text-primary transition-all duration-200 font-medium truncate max-w-[200px]"
           >
             {campaign.title}

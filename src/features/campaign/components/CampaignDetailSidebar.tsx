@@ -1,17 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   Bookmark,
-  ClipboardList,
+  CalendarDays,
   Clock,
+  CreditCard,
   FileText,
   Flag,
   Heart,
-  MessageSquare,
   Pencil,
   Share2,
   ShieldCheck,
   Trash2,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -33,18 +33,23 @@ import {
 import { followedCampaignsQueryKey } from '@/features/campaign/hooks/useFollowedCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
 import { getCampaignDonations } from '@/features/donations/api';
+import type { DonationResponseData } from '@/features/donations/types/types';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
-
-const ACTION_BUTTON_BASE =
-  'flex-1 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-xs';
+import { CampaignHeroProgress } from './CampaignDetailProgress';
+import { CampaignTags } from './CampaignTags';
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
+  donations: DonationResponseData[];
   onPostReport?: () => void;
 }
 
-export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetailSidebarProps) {
+export function CampaignDetailSidebar({
+  campaign,
+  donations,
+  onPostReport,
+}: CampaignDetailSidebarProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser();
@@ -129,6 +134,23 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
   const endDate = new Date(campaign.endDate || Date.now() + 86400000 * 30);
   const daysLeft = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
   const isEnded = daysLeft <= 0 || campaign.status === 'COMPLETED';
+  const startDate = new Date(campaign.startDate || campaign.createdAt);
+  const dateFormatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const organizerName =
+    campaign.creatorName ||
+    ((campaign as unknown as Record<string, unknown>).organizerName as string) ||
+    'mgm Cares Team';
+  const showManagement =
+    isEditable ||
+    isDeletable ||
+    isEndable ||
+    isPostReportable ||
+    campaign.status === 'REJECTED' ||
+    isCampaignAdmin;
 
   const handleToggleFollow = async () => {
     if (isToggling) return;
@@ -255,42 +277,22 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
   };
 
   return (
-    <div className="space-y-6 sticky top-24">
-      {/* Campaign Controls Card (including Rejection info if rejected) */}
-      {(isEditable ||
-        isDeletable ||
-        isEndable ||
-        isPostReportable ||
-        campaign.status === 'REJECTED' ||
-        isCampaignAdmin ||
-        isJoined) && (
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
-          {campaign.status === 'REJECTED' && (
-            <div className="flex items-start gap-3 bg-red-50/70 border border-red-100/50 rounded-xl p-3 text-red-700">
-              <AlertTriangle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
-              <div className="space-y-1 w-full">
-                <p className="text-sm font-semibold text-red-955">Campaign Rejected</p>
-                {campaign.rejectionReason ? (
-                  <div className="text-xs text-red-800 leading-relaxed">
-                    <span className="font-semibold text-red-900">Feedback: </span>
-                    <span className="italic">"{campaign.rejectionReason}"</span>
-                  </div>
-                ) : (
-                  <p className="text-xs text-red-700 italic">No rejection feedback was provided.</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {(isEditable || isDeletable || isEndable || isPostReportable) && (
-            <div className="flex gap-2">
+    <div className="contents">
+      {showManagement && (
+        <section className="order-3 mt-3 overflow-hidden rounded-xl border border-border bg-secondary/30 lg:col-span-2">
+          <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border/70 bg-card px-5 py-3">
+            <h2 className="text-sm font-semibold text-foreground">Campaign Management</h2>
+            <div className="flex items-center gap-1.5">
               {isPostReportable && (
                 <button
                   type="button"
                   onClick={onPostReport}
-                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-blue-50 text-blue-600 border border-blue-200 hover:border-blue-300`}
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-primary transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Post final report"
+                  title="Post final report"
                 >
-                  <FileText className="w-3.5 h-3.5" /> Post Report
+                  <FileText className="h-3.5 w-3.5" />
+                  Post report
                 </button>
               )}
               {isEndable && (
@@ -298,19 +300,24 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
                   type="button"
                   onClick={() => setShowEndConfirm(true)}
                   disabled={endCampaignMutation.isPending}
-                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-orange-50 text-orange-600 border border-orange-200 hover:border-orange-300`}
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-orange-600 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  aria-label="End campaign"
+                  title="End campaign"
                 >
-                  <Flag className="w-3.5 h-3.5" />{' '}
-                  {endCampaignMutation.isPending ? 'Ending...' : 'End Campaign'}
+                  <Flag className="h-3.5 w-3.5" />
+                  End campaign
                 </button>
               )}
               {isEditable && (
                 <button
                   type="button"
                   onClick={() => navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)))}
-                  className={`${ACTION_BUTTON_BASE} bg-primary hover:bg-primary/90 text-white`}
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Edit campaign"
+                  title="Edit campaign"
                 >
-                  <Pencil className="w-3.5 h-3.5" /> Edit / Submit
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit
                 </button>
               )}
               {isDeletable && (
@@ -318,186 +325,163 @@ export function CampaignDetailSidebar({ campaign, onPostReport }: CampaignDetail
                   type="button"
                   onClick={() => setShowDeleteConfirm(true)}
                   disabled={deleteCampaignMutation.isPending}
-                  className={`${ACTION_BUTTON_BASE} bg-white hover:bg-red-50 text-red-600 border border-red-200 hover:border-red-300`}
+                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-destructive transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  aria-label="Delete campaign"
+                  title="Delete campaign"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />{' '}
-                  {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
                 </button>
               )}
             </div>
-          )}
+          </div>
 
-          {(isCampaignAdmin || isJoined) && (
-            <button
-              type="button"
-              onClick={() =>
-                navigate(ROUTES.CAMPAIGN_TASKS.replace(':campaignId', String(campaign.id)))
-              }
-              className="w-full bg-primary/10 hover:bg-primary/20 text-primary font-bold py-2.5 px-3 rounded-xl border border-primary/25 hover:border-primary/40 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer text-xs shadow-sm hover:shadow-md active:scale-[0.97]"
-            >
-              <ClipboardList className="w-4 h-4 text-primary shrink-0" /> Task Board
-            </button>
+          {isCampaignAdmin && (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-5">
+              <div className="flex flex-1 min-h-14 items-center gap-3 rounded-lg border border-border/60 bg-card px-4 py-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                  <ShieldCheck className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Pending QR transfers
+                  </p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
+                    {pendingDonations.length}{' '}
+                    <span className="font-normal text-muted-foreground">transfers</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))
+                }
+                className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Review Approvals
+              </button>
+            </div>
           )}
-        </div>
+        </section>
       )}
 
-      {isCampaignAdmin && (
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col gap-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-gray-100">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-              <ShieldCheck className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">Campaign Admin Console</h3>
-              <p className="text-[10px] text-gray-400 font-medium font-sans">
-                Verify transfers & manage campaign
-              </p>
-            </div>
-          </div>
+      <aside className="order-2 flex min-w-0 flex-col lg:pl-3">
+        <h1 className="max-w-[15ch] text-balance font-display text-3xl font-bold leading-[0.98] tracking-[-0.035em] text-foreground sm:text-4xl lg:text-[2.65rem]">
+          {campaign.title}
+        </h1>
 
-          <div className="flex justify-between items-center bg-slate-50/75 border border-slate-100 rounded-xl p-3.5">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs text-gray-500 font-medium">Pending Manual QR</span>
-              <span className="text-lg font-extrabold text-gray-900">
-                {pendingDonations.length} transfers
-              </span>
-            </div>
-            {pendingDonations.length > 0 && (
-              <span className="flex h-2.5 w-2.5 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
-              </span>
-            )}
-          </div>
+        <CampaignTags
+          tags={
+            campaign.categories?.length
+              ? [...campaign.categories]
+                  .sort((a, b) => a.id - b.id || a.name.localeCompare(b.name))
+                  .map((c) => c.name)
+              : [campaign.categoryName || 'Community']
+          }
+        />
 
-          <button
-            type="button"
-            onClick={() => navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))}
-            className="w-full bg-primary hover:bg-primary/90 text-white font-semibold py-2.5 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-xs cursor-pointer"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            Review Approvals
-          </button>
-        </div>
-      )}
-
-      <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-[0_12px_38px_rgba(0,0,0,0.03)] border border-gray-100/70">
-        <div className="grid grid-cols-3 gap-2.5 mb-6 text-center">
-          <div className="bg-rose-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-rose-100/30 transition-all duration-300 hover:bg-rose-50/70">
-            <Heart className="w-5 h-5 text-rose-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
-            <span className="font-bold text-gray-900 text-base">{campaign.donorsCount || 0}</span>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
-              Donors
-            </span>
-          </div>
-          <div className="bg-emerald-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-emerald-100/30 transition-all duration-300 hover:bg-emerald-50/70">
-            <Users className="w-5 h-5 text-emerald-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
-            <span className="font-bold text-gray-900 text-base">
-              {campaign.volunteersCount || 0}
-            </span>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
-              Volunteers
-            </span>
-          </div>
-          <div className="bg-amber-50/45 rounded-2xl p-3 flex flex-col items-center justify-center border border-amber-100/30 transition-all duration-300 hover:bg-amber-50/70">
-            <Clock className="w-5 h-5 text-amber-500 mb-1.5 transition-transform duration-300 hover:scale-110" />
-            <span className="font-bold text-gray-900 text-base">{daysLeft}</span>
-            <span className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mt-0.5">
-              Days left
-            </span>
-          </div>
-        </div>
-
-        {campaign.acceptsMoney && (
-          <div className="mb-4 p-3.5 bg-slate-50/50 rounded-2xl border border-slate-100 flex items-center justify-between text-xs">
-            <span className="text-gray-500 font-semibold uppercase tracking-wider text-[10px]">
-              Donation methods
-            </span>
-            <div className="flex gap-1.5 font-bold">
-              {(campaign.donationMethod === 'PAYOS' || campaign.donationMethod === 'HYBRID') && (
-                <span className="px-2.5 py-1 bg-blue-50 text-blue-750 border border-blue-100 rounded-lg">
-                  PayOS Gateway
-                </span>
-              )}
-              {(campaign.donationMethod === 'MANUAL_QR' ||
-                campaign.donationMethod === 'HYBRID') && (
-                <span className="px-2.5 py-1 bg-emerald-50 text-emerald-750 border border-emerald-100 rounded-lg">
-                  Manual QR Transfer
-                </span>
-              )}
-            </div>
-          </div>
-        )}
-
-        {!isEnded && !isOwnCampaign && (
-          <button
-            type="button"
-            onClick={() => navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))}
-            className="w-full bg-gradient-to-r from-primary to-blue-600 hover:from-primary/90 hover:to-blue-500 active:scale-[0.97] text-white font-bold py-3.5 px-4 rounded-2xl transition-all duration-300 mb-3 flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(37,99,235,0.2)] hover:shadow-[0_8px_24px_rgba(37,99,235,0.3)] cursor-pointer"
-          >
-            <Heart className="w-5 h-5 fill-current" /> Support Our Cause
-          </button>
-        )}
-        {!isEnded && !isOwnCampaign && (
-          <button
-            type="button"
-            onClick={handleToggleJoin}
-            disabled={isTogglingJoin}
-            className={`w-full font-semibold py-3 px-4 rounded-2xl transition-all duration-300 mb-3 flex items-center justify-center gap-2 border cursor-pointer ${
-              isJoined
-                ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/15'
-                : 'bg-white text-primary border-primary/30 hover:border-primary/45 hover:bg-primary/5 hover:shadow-xs'
-            }`}
-          >
-            <Users className="w-5 h-5" /> {isJoined ? 'Joined as Volunteer' : 'Join as Volunteer'}
-          </button>
-        )}
-        <div className="flex gap-4 border-t border-gray-100 pt-4 mt-4">
+        <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
           {!isOwnCampaign && (
             <button
               type="button"
               onClick={handleToggleFollow}
-              disabled={isJoined}
-              className={`flex-1 flex items-center justify-center gap-2 text-sm font-semibold transition-all duration-200 cursor-pointer rounded-xl py-2 hover:bg-slate-50 ${
-                isJoined
-                  ? 'text-primary opacity-60 cursor-not-allowed bg-slate-50/50'
-                  : isFollowed
-                    ? 'text-primary'
-                    : 'text-gray-500 hover:text-gray-800'
+              disabled={isJoined || isToggling}
+              className={`inline-flex items-center gap-1.5 rounded px-2 py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+                isFollowed ? 'text-primary' : 'hover:text-foreground'
               }`}
             >
-              <Bookmark className={`w-4 h-4 ${isFollowed ? 'fill-current text-primary' : ''}`} />
-              {isFollowed ? 'Followed' : 'Follow'}
+              <Bookmark className={`h-5 w-5 ${isFollowed ? 'fill-current' : ''}`} />
+              <span className="font-medium">{isFollowed ? 'Followed' : 'Follow'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => setIsShareOpen(true)}
-            className="flex-1 flex items-center justify-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-800 hover:bg-slate-50 transition-all duration-200 cursor-pointer rounded-xl py-2"
+            className="inline-flex items-center gap-1.5 rounded px-2 py-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Share2 className="w-4 h-4" /> Share
+            <Share2 className="h-5 w-5" />
+            <span className="font-medium">Share</span>
           </button>
         </div>
-      </div>
 
-      <div className="bg-amber-50/45 rounded-3xl p-5 border border-amber-100/70 shadow-xs flex gap-3.5 items-start">
-        <Heart className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
-        <div>
-          <h4 className="font-bold text-gray-900 text-sm mb-1 leading-snug">
-            100% of donations go directly to the beneficiaries.
-          </h4>
-          <p className="text-xs text-gray-500 leading-normal">
-            mgm-tp covers all platform & transaction fees.
-          </p>
+        <CampaignHeroProgress campaign={campaign} donations={donations} />
+
+        <div className="mt-5 space-y-2.5 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2.5">
+            <UserRound className="h-4 w-4 text-foreground/70" />
+            <span>Organized by</span>
+            <span className="font-semibold text-foreground">{organizerName}</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <CalendarDays className="h-4 w-4 text-foreground/70" />
+            <span>
+              {dateFormatter.format(startDate)} - {dateFormatter.format(endDate)}
+            </span>
+          </div>
         </div>
-      </div>
 
-      <div className="bg-white rounded-3xl p-5 border border-gray-100/80 flex gap-4 items-start shadow-[0_4px_20px_rgba(0,0,0,0.01)] cursor-pointer hover:border-gray-200 hover:shadow-xs transition-all duration-300">
-        <MessageSquare className="w-5 h-5 text-gray-400 shrink-0 mt-0.5" />
-        <p className="text-sm text-gray-600 leading-relaxed font-medium">
-          Have questions? Contact the campaign organizer.
-        </p>
-      </div>
+        <div className="mt-6 grid grid-cols-4 gap-2.5 text-center">
+          <div className="flex flex-col items-center justify-center rounded-xl bg-secondary/30 border border-border/50 px-2 py-4 transition-transform hover:scale-[1.02]">
+            <Heart className="mb-2 h-5 w-5 text-rose-500" />
+            <span className="text-xl font-bold text-foreground tabular-nums">
+              {campaign.donorsCount || 0}
+            </span>
+            <span className="mt-1 text-[11px] font-semibold text-rose-600">Donors</span>
+          </div>
+          <div className="flex flex-col items-center justify-center rounded-xl bg-secondary/30 border border-border/50 px-2 py-4 transition-transform hover:scale-[1.02]">
+            <Users className="mb-2 h-5 w-5 text-blue-500" />
+            <span className="text-xl font-bold text-foreground tabular-nums">
+              {campaign.volunteersCount || 0}
+            </span>
+            <span className="mt-1 text-[11px] font-semibold text-blue-600">Volunteers</span>
+          </div>
+          <div className="flex flex-col items-center justify-center rounded-xl bg-secondary/30 border border-border/50 px-2 py-4 transition-transform hover:scale-[1.02]">
+            <Clock className="mb-2 h-5 w-5 text-amber-500" />
+            <span className="text-xl font-bold text-foreground tabular-nums">{daysLeft}</span>
+            <span className="mt-1 text-[11px] font-semibold text-amber-600">Days left</span>
+          </div>
+          <div className="flex flex-col items-center justify-center rounded-xl bg-secondary/30 border border-border/50 px-2 py-4 transition-transform hover:scale-[1.02]">
+            <CreditCard className="mb-2 h-5 w-5 text-emerald-500" />
+            <span className="max-w-full truncate text-xs font-bold text-foreground leading-[28px]">
+              {campaign.donationMethod === 'MANUAL_QR' ? 'Manual QR' : 'PayOS'}
+            </span>
+            <span className="mt-1 text-[11px] font-semibold text-emerald-600">Method</span>
+          </div>
+        </div>
+
+        <div
+          className={`mt-5 grid gap-2.5 ${
+            campaign.status === 'APPROVED' ? 'grid-cols-1' : 'sm:grid-cols-2 lg:grid-cols-2'
+          }`}
+        >
+          {!isEnded && !isOwnCampaign && campaign.status !== 'APPROVED' && (
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))}
+              className="flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Heart className="h-4 w-4 fill-current" /> Support Our Cause
+            </button>
+          )}
+          {!isEnded && !isOwnCampaign && (
+            <button
+              type="button"
+              onClick={handleToggleJoin}
+              disabled={isTogglingJoin}
+              className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                isJoined
+                  ? 'border border-transparent bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  : 'border border-primary bg-white text-primary hover:bg-primary-soft'
+              }`}
+            >
+              <Users className="h-4 w-4" />
+              {isJoined ? 'Joined as Volunteer' : 'Join as Volunteer'}
+            </button>
+          )}
+        </div>
+      </aside>
 
       <ConfirmDialog
         isOpen={showUnfollowConfirm}
