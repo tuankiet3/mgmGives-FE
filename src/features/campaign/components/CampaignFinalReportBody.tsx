@@ -1,11 +1,12 @@
 import DOMPurify from 'dompurify';
-import { Eye, FileText, Share2, Users } from 'lucide-react';
+import { Download, Eye, FileText, Share2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
+import { API_ENDPOINTS } from '@/shared/constants/api';
 import { ROUTES } from '@/shared/constants/routes';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getMediaKind } from '../constants/media';
@@ -21,6 +22,9 @@ export function CampaignFinalReportBody({
 }: CampaignFinalReportBodyProps) {
   const navigate = useNavigate();
   const [isShareOpen, setIsShareOpen] = useState(false);
+
+  const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  const pdfUrl = `${apiBaseUrl}/${API_ENDPOINTS.CAMPAIGN.RESULT_PDF(campaign.id)}`;
 
   const galleryMedia = (campaignResult.media ?? []).filter((m) => !m.isCover && !!m.url);
 
@@ -156,6 +160,15 @@ export function CampaignFinalReportBody({
           <Share2 className="h-4 w-4" />
           Share this report
         </button>
+        <a
+          href={pdfUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+        >
+          <Download className="h-4 w-4" />
+          View PDF
+        </a>
         <button
           type="button"
           onClick={() => navigate(ROUTES.CAMPAIGNS)}
