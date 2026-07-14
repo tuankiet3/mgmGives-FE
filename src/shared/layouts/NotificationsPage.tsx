@@ -1,25 +1,48 @@
 import { formatDistanceToNow } from 'date-fns';
-import { Bell, Check, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { Bell, Check, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useDeleteNotificationMutation,
+  useInfiniteNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
-  useNotificationsQuery,
 } from '@/features/notification/hooks';
 import { navigateNotification } from '@/shared/utils/navigation';
 
 export default function NotificationsPage() {
-  const [page, setPage] = useState(0);
   const navigate = useNavigate();
   const pageSize = 10;
 
-  const { data, isLoading } = useNotificationsQuery(page, pageSize);
+  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
+    useInfiniteNotificationsQuery(pageSize);
+
   const markReadMutation = useMarkNotificationReadMutation();
   const markAllReadMutation = useMarkAllNotificationsReadMutation();
   const deleteMutation = useDeleteNotificationMutation();
+
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const firstEntry = entries[0];
+        if (firstEntry?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const handleNotificationClick = (id: number, linkUrl: string | null, isRead: boolean) => {
     if (!isRead) {
@@ -39,7 +62,7 @@ export default function NotificationsPage() {
     markAllReadMutation.mutate();
   };
 
-  const totalPages = data?.totalPages || 0;
+  const notifications = data?.pages.flatMap((page) => page.content) || [];
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
@@ -55,7 +78,7 @@ export default function NotificationsPage() {
           <p className="text-sm text-gray-500 mt-1">Your activity and updates in one place.</p>
         </div>
 
-        {data && data.content.length > 0 && (
+        {notifications.length > 0 && (
           <button
             type="button"
             onClick={handleMarkAllRead}
@@ -75,7 +98,7 @@ export default function NotificationsPage() {
             <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
             <p className="text-sm font-medium">Loading notifications...</p>
           </div>
-        ) : !data || data.content.length === 0 ? (
+        ) : notifications.length === 0 ? (
           <div className="p-16 text-center text-gray-400 flex flex-col items-center justify-center">
             <Bell className="w-12 h-12 mb-3 text-gray-300 stroke-[1.5]" />
             <p className="text-base font-semibold text-gray-900 mb-1">No notifications yet</p>
@@ -87,7 +110,7 @@ export default function NotificationsPage() {
           <div className="divide-y divide-gray-150">
             {/* List */}
             <div className="divide-y divide-gray-50">
-              {data.content.map((notification) => (
+              {notifications.map((notification) => (
                 <div
                   key={notification.id}
                   className={`flex justify-between items-start group transition-all duration-200 hover:bg-gray-50/50 px-6 py-4 ${
@@ -152,33 +175,28 @@ export default function NotificationsPage() {
               ))}
             </div>
 
-            {/* Pagination Controls */}
-            {totalPages > 1 && (
-              <div className="px-6 py-4 bg-gray-50/30 flex items-center justify-between gap-4 border-t border-gray-100">
-                <span className="text-xs font-semibold text-gray-500">
-                  Page {page + 1} of {totalPages}
-                </span>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPage((prev) => Math.max(0, prev - 1))}
-                    disabled={page === 0}
-                    className="p-1.5 border border-gray-250 rounded-lg hover:bg-white transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPage((prev) => Math.min(totalPages - 1, prev + 1))}
-                    disabled={page === totalPages - 1}
-                    className="p-1.5 border border-gray-250 rounded-lg hover:bg-white transition-colors disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+            {/* Infinite Scroll Loader Trigger */}
+            <div
+              ref={loadMoreRef}
+              className={`py-6 flex justify-center items-center ${
+                hasNextPage ? 'border-t border-gray-100 bg-gray-50/20' : ''
+              }`}
+            >
+              {isFetchingNextPage ? (
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-gray-500">
+                  <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                  <span>Loading more notifications...</span>
                 </div>
-              </div>
-            )}
+              ) : hasNextPage ? (
+                <span className="text-xs font-medium text-gray-400 animate-pulse">
+                  Scroll down to load more
+                </span>
+              ) : (
+                <span className="text-xs font-semibold text-gray-400 py-2">
+                  You've reached the end of your notifications.
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>
