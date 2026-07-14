@@ -70,7 +70,7 @@ export const isStep3Valid = (
 
     if (parsedTarget === null || parsedTarget < 500000) return false;
 
-    const method = values.donationMethod || 'PAYOS';
+    const method = values.donationMethod || 'MANUAL_QR';
     if (
       (method === 'MANUAL_QR' || method === 'HYBRID') &&
       (!values.bankCode || !values.bankAccountNumber || !values.bankAccountHolderName)

@@ -191,7 +191,9 @@ export function Step3Donation({
             type="button"
             onClick={() => !disabled && setIsOpenBankDropdown(!isOpenBankDropdown)}
             disabled={disabled}
-            className="w-full text-left bg-white border border-gray-250 rounded-xl px-4 py-3 flex items-center justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50"
+            className={`w-full text-left bg-white border ${
+              errors.bankCode ? 'border-red-500' : 'border-gray-250'
+            } rounded-xl px-4 py-3 flex items-center justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50`}
           >
             <div className="flex flex-1 items-center gap-3 min-w-0">
               {selectedBank ? (
@@ -313,7 +315,7 @@ export function Step3Donation({
           <div className="flex flex-col items-center justify-center my-auto">
             <div className="w-72 h-72 border border-gray-150 rounded-2xl overflow-hidden bg-white p-2 flex items-center justify-center shadow-xs">
               <img
-                src={`https://img.vietqr.io/image/${bankBin}-${bankAccountNumber}-compact2.png?accountName=${encodeURIComponent(bankAccountHolderName || '')}`}
+                src={`https://img.vietqr.io/image/${bankBin}-${bankAccountNumber}-compact.png?accountName=${encodeURIComponent(bankAccountHolderName || '')}`}
                 alt="VietQR Preview"
                 className="w-full h-full object-contain"
               />

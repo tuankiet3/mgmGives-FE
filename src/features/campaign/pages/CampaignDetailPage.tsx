@@ -20,10 +20,12 @@ import { FinalPostEditorDialog, useCampaignResult } from '@/features/campaign';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import { getMyDonations } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
+import type { DonationResponseData } from '@/features/donations/types/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
+import { formatDateTime } from '@/shared/utils/format';
 import {
   CampaignDetailAbout,
   CampaignDetailGallery,
@@ -123,6 +125,9 @@ export default function CampaignDetailPage() {
   }, [searchParams, setSearchParams]);
 
   const rejectedDonationId = searchParams.get('rejectedDonationId');
+  const [activeRejectedDonation, setActiveRejectedDonation] = useState<DonationResponseData | null>(
+    null,
+  );
 
   const { data: myDonationsResp } = useQuery({
     queryKey: ['myDonations'],
@@ -134,10 +139,19 @@ export default function CampaignDetailPage() {
     (d) => d.id === Number(rejectedDonationId) && d.status === 'FAILED',
   );
 
+  useEffect(() => {
+    if (rejectedDonation) {
+      setActiveRejectedDonation(rejectedDonation);
+    }
+  }, [rejectedDonation]);
+
   const closeRejectModal = () => {
     const newParams = new URLSearchParams(searchParams);
     newParams.delete('rejectedDonationId');
     setSearchParams(newParams, { replace: true });
+    setTimeout(() => {
+      setActiveRejectedDonation(null);
+    }, 300);
   };
 
   // Subscribe to real-time update events via WebSocket
@@ -377,37 +391,50 @@ export default function CampaignDetailPage() {
         )}
       </div>
 
-      <Dialog
-        isOpen={!!rejectedDonation}
-        onClose={closeRejectModal}
-        title="Donation Rejected"
-        className="max-w-md"
-      >
-        <div className="space-y-4 text-center">
-          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
-            <XCircle className="h-6 w-6 text-red-600" />
-          </div>
-          <h3 className="text-lg font-medium text-gray-900">Your donation was rejected</h3>
-          <p className="text-sm text-gray-500">
-            We're sorry, but the campaign administrator has rejected your recent manual donation
-            transfer for <span className="font-semibold text-gray-700">{campaign.title}</span>.
-          </p>
-          {rejectedDonation?.rejectReason && (
-            <div className="mt-4 p-4 bg-red-50 rounded-lg text-left border border-red-100">
-              <p className="text-sm font-semibold text-red-800 mb-1">Reason from Admin:</p>
-              <p className="text-sm text-red-700">{rejectedDonation.rejectReason}</p>
+      {(() => {
+        const displayDonation = rejectedDonation || activeRejectedDonation;
+        return (
+          <Dialog
+            isOpen={!!rejectedDonationId}
+            onClose={closeRejectModal}
+            title="Donation Rejected"
+            className="max-w-md"
+          >
+            <div className="space-y-4 text-center">
+              <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
+                <XCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <h3 className="text-lg font-medium text-gray-900">Your donation was rejected</h3>
+              <p className="text-sm text-gray-500">
+                We're sorry, but the campaign administrator has rejected your recent manual donation
+                transfer for <span className="font-semibold text-gray-700">{campaign.title}</span>.
+              </p>
+              {displayDonation?.rejectReason && (
+                <div className="mt-4 p-4 bg-red-50 rounded-lg text-left border border-red-100 space-y-2">
+                  <div>
+                    <p className="text-sm font-semibold text-red-800 mb-1">Reason from Admin:</p>
+                    <p className="text-sm text-red-705">{displayDonation.rejectReason}</p>
+                  </div>
+                  {displayDonation.confirmedAt && (
+                    <div className="pt-2 border-t border-red-200/50 flex justify-between items-center text-[11px] text-red-650 font-medium">
+                      <span>Rejected At:</span>
+                      <span>{formatDateTime(displayDonation.confirmedAt)}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="mt-6 flex justify-end">
+                <Button
+                  onClick={closeRejectModal}
+                  className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white cursor-pointer px-8 py-2 rounded-xl"
+                >
+                  Close
+                </Button>
+              </div>
             </div>
-          )}
-          <div className="mt-6 flex justify-end">
-            <Button
-              onClick={closeRejectModal}
-              className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white cursor-pointer px-8 py-2 rounded-xl"
-            >
-              Close
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }

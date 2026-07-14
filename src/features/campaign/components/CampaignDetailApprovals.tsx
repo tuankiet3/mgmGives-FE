@@ -2,25 +2,58 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Clipboard,
-  Coins,
+  Eye,
   EyeOff,
   Loader2,
   Search,
   ShieldAlert,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import {
   confirmCampaignDonation,
-  getCampaignDonations,
+  getCampaignDonationsForAdmin,
   rejectCampaignDonation,
 } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import type { DonationResponseData } from '@/features/donations/types/types';
+import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
+import { Input } from '@/shared/components/ui/Input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/Select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/components/ui/Table';
+
+const STATUS_BADGES: Record<string, { label: string; className: string }> = {
+  SUCCESSFUL: {
+    label: 'Successful',
+    className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
+  },
+  FAILED: {
+    label: 'Failed',
+    className: 'bg-red-100 text-red-800 hover:bg-red-100 font-semibold border-0',
+  },
+  PENDING: {
+    label: 'Pending',
+    className: 'bg-amber-100 text-amber-800 hover:bg-amber-100 font-semibold border-0',
+  },
+};
 
 interface CampaignDetailApprovalsProps {
   campaignId: number;
@@ -30,11 +63,15 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [selectedDonation, setSelectedDonation] = useState<DonationResponseData | null>(null);
-  const [rejectDonationItem, setRejectDonationItem] = useState<DonationResponseData | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'ALL'>(
+    'ALL',
+  );
+  const [detailDonation, setDetailDonation] = useState<DonationResponseData | null>(null);
+  const [showRejectForm, setShowRejectForm] = useState(false);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
-  // Fetch campaign donations (contains PENDING and SUCCESSFUL)
+  // Fetch campaign donations (contains PENDING, SUCCESSFUL, and FAILED)
   const {
     data: donations = [],
     isLoading,
@@ -43,7 +80,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
   } = useQuery({
     queryKey: ['campaignPendingDonations', campaignId],
     queryFn: async () => {
-      const res = await getCampaignDonations(campaignId);
+      const res = await getCampaignDonationsForAdmin(campaignId);
       if (!res.success) {
         throw new Error(res.message || 'Failed to load donations.');
       }
@@ -52,18 +89,25 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
     enabled: !!campaignId,
   });
 
-  // Filter for PENDING donations only
-  const pendingDonations = donations.filter((d) => d.status === 'PENDING' && d.type === 'MONEY');
+  // Filter based on status filter
+  const filteredDonations = donations.filter((d) => {
+    const statusMatch = statusFilter === 'ALL' || d.status === statusFilter;
+    const typeMatch = d.type === 'MONEY';
+    return statusMatch && typeMatch;
+  });
 
   const confirmMutation = useMutation({
     mutationFn: (id: number) => confirmCampaignDonation(id),
-    onSuccess: () => {
+    onSuccess: (data) => {
       toast.success('Donation approved successfully!');
       // Invalidate queries to refresh campaign details, supporters lists, etc.
       queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignId] });
       queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
       queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      if (data.success && data.result) {
+        setDetailDonation(data.result);
+      }
     },
     onError: (err: unknown) => {
       const error = err as { message?: string };
@@ -74,12 +118,17 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
   const rejectMutation = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
       rejectCampaignDonation(id, reason),
-    onSuccess: () => {
+    onSuccess: (data) => {
       toast.success('Donation rejected successfully!');
       queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignId] });
       queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
       queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      if (data.success && data.result) {
+        setDetailDonation(data.result);
+      }
+      setShowRejectForm(false);
+      setRejectReason('');
     },
     onError: (err: unknown) => {
       const error = err as { message?: string; result?: Record<string, string> };
@@ -91,15 +140,22 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
   const handleCopy = (id: number, text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    toast.success('Transaction ID copied to clipboard');
+    toast.success('Copied to clipboard');
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const filteredPending = pendingDonations.filter((donation) => {
+  const handleOpenDetail = (donation: DonationResponseData) => {
+    setDetailDonation(donation);
+    setShowRejectForm(false);
+    setRejectReason('');
+  };
+
+  const searchedDonations = filteredDonations.filter((donation) => {
     const term = searchTerm.toLowerCase();
     const donorName = (donation.donorName || 'Anonymous').toLowerCase();
+    const desc = (donation.transactionDescription || '').toLowerCase();
     const txId = (donation.transactionId || '').toLowerCase();
-    return donorName.includes(term) || txId.includes(term);
+    return donorName.includes(term) || desc.includes(term) || txId.includes(term);
   });
 
   const formatVND = (value: number | string) => {
@@ -153,15 +209,15 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
     );
   }
 
-  if (pendingDonations.length === 0) {
+  if (donations.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center bg-gradient-to-br from-emerald-50/20 to-teal-50/10 rounded-2xl border border-emerald-100/50 p-8 shadow-2xs">
         <div className="h-12 w-12 rounded-full bg-emerald-100/70 flex items-center justify-center mb-4">
-          <Sparkles className="h-6 w-6 text-emerald-600 animate-bounce" />
+          <Sparkles className="h-6 w-6 text-emerald-600" />
         </div>
-        <h3 className="font-bold text-gray-900 text-lg">All Caught Up!</h3>
+        <h3 className="font-bold text-gray-900 text-lg">No manual donations yet</h3>
         <p className="text-sm text-gray-500 mt-1 max-w-sm">
-          No pending manual QR transfers require verification. Everything looks clear!
+          No manual QR transfers have been submitted for this campaign.
         </p>
       </div>
     );
@@ -169,80 +225,122 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
 
   return (
     <div className="space-y-5 animate-tab-fade">
-      {/* Search toolbar */}
-      <div className="flex items-center gap-2 bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl">
-        <Search className="h-4.5 w-4.5 text-gray-400 shrink-0" />
-        <input
-          type="text"
-          placeholder="Search by donor name or transaction ID..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="bg-transparent border-0 text-sm focus:outline-none w-full text-gray-800 placeholder-gray-400"
-        />
+      {/* Toolbar / Filters */}
+      <div className="bg-gray-50 border border-gray-200 p-4 rounded-xl shadow-sm flex flex-col md:flex-row gap-4">
+        {/* Search Input with Clear Button */}
+        <div className="relative flex-1">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <Search className="h-4 w-4 text-gray-400" />
+          </div>
+          <Input
+            placeholder="Search by donor, description, or ID..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-10 pr-10 w-full bg-white border-gray-200 h-11"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Status Filter */}
+        <div className="w-full md:w-48 shrink-0">
+          <Select
+            value={statusFilter}
+            onValueChange={(val) =>
+              setStatusFilter(val as 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'ALL')
+            }
+            modal={false}
+          >
+            <SelectTrigger className="h-11 bg-white border-gray-200 text-sm text-gray-900">
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PENDING">Pending</SelectItem>
+              <SelectItem value="SUCCESSFUL">Successful</SelectItem>
+              <SelectItem value="FAILED">Failed</SelectItem>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
-      <div className="border border-slate-100 rounded-2xl overflow-hidden bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100">
-            <thead className="bg-slate-50/75">
-              <tr>
-                <th className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Donor
-                </th>
-                <th className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Contribution
-                </th>
-                <th className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Transaction ID
-                </th>
-                <th className="px-3 py-2.5 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Submitted At
-                </th>
-                <th className="px-3 py-2.5 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {filteredPending.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-sm text-gray-400">
-                    No results match your search query.
-                  </td>
-                </tr>
-              ) : (
-                filteredPending.map((donation) => (
-                  <tr
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <Table>
+          <TableHeader className="bg-gray-50/75">
+            <TableRow>
+              <TableHead className="font-semibold text-gray-700 py-3.5 pl-4">Donor</TableHead>
+              <TableHead className="font-semibold text-gray-700">Amount</TableHead>
+              <TableHead className="font-semibold text-gray-700">Description</TableHead>
+              <TableHead className="font-semibold text-gray-700">Submitted At</TableHead>
+              <TableHead className="font-semibold text-gray-700">Status</TableHead>
+              <TableHead className="font-semibold text-gray-700 text-right pr-6">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {searchedDonations.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="h-64 text-center text-gray-500">
+                  No results match your search query.
+                </TableCell>
+              </TableRow>
+            ) : (
+              searchedDonations.map((donation) => {
+                const badge = STATUS_BADGES[donation.status] || {
+                  label: donation.status,
+                  className: '',
+                };
+                const displayDesc =
+                  donation.transactionDescription || donation.transactionId || '—';
+                return (
+                  <TableRow
                     key={donation.id}
-                    className="hover:bg-slate-50/40 transition-colors duration-150"
+                    onClick={() => handleOpenDetail(donation)}
+                    className="hover:bg-slate-50/40 transition-colors duration-150 cursor-pointer"
                   >
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm font-medium text-gray-900">
-                      <div className="flex flex-col">
-                        <span>{donation.isAnonymous ? 'Anonymous' : donation.donorName}</span>
+                    <TableCell className="py-4 pl-4 font-medium text-gray-900">
+                      <div className="flex flex-col min-w-0">
+                        <span className="truncate">
+                          {donation.isAnonymous ? 'Anonymous' : donation.donorName}
+                        </span>
+                        {!donation.isAnonymous && donation.donorEmail && (
+                          <span className="text-xs text-gray-500 font-normal truncate">
+                            {donation.donorEmail}
+                          </span>
+                        )}
                         {donation.isAnonymous && (
                           <span className="text-[10px] text-gray-400 font-normal flex items-center gap-1 mt-0.5">
                             <EyeOff className="h-3 w-3" /> Hidden from public lists
                           </span>
                         )}
                       </div>
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm font-bold text-emerald-600">
-                      <span className="flex items-center gap-1.5">
-                        <Coins className="h-4 w-4 text-emerald-500 shrink-0" />
-                        {donation.amount != null ? formatVND(donation.amount) : '—'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-gray-600 font-mono">
-                      {donation.transactionId ? (
+                    </TableCell>
+                    <TableCell className="font-bold text-emerald-600">
+                      {donation.amount != null ? formatVND(donation.amount) : '—'}
+                    </TableCell>
+                    <TableCell className="text-gray-650 font-mono text-sm">
+                      {displayDesc !== '—' ? (
                         <div className="flex items-center gap-2">
-                          <span className="bg-slate-100/70 border border-slate-200/50 px-2 py-0.5 rounded text-xs select-all">
-                            {donation.transactionId}
+                          <span
+                            className="bg-slate-100/70 border border-slate-200/50 px-2 py-0.5 rounded text-xs select-all max-w-[150px] truncate"
+                            title={displayDesc}
+                          >
+                            {displayDesc}
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleCopy(donation.id, donation.transactionId || '')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopy(donation.id, displayDesc);
+                            }}
                             className="text-gray-400 hover:text-primary transition-colors cursor-pointer"
-                            title="Copy Transaction ID"
+                            title="Copy Description"
                           >
                             {copiedId === donation.id ? (
                               <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -254,188 +352,261 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
                       ) : (
                         '—'
                       )}
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-xs text-gray-400">
+                    </TableCell>
+                    <TableCell className="text-xs text-gray-500 font-normal">
                       {formatDate(donation.createdAt)}
-                    </td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex justify-end gap-2">
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <Badge className={badge.className}>{badge.label}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right pr-6">
+                      <div className="flex justify-end gap-1">
                         <Button
-                          size="sm"
-                          disabled={confirmMutation.isPending || rejectMutation.isPending}
-                          onClick={() => setSelectedDonation(donation)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-1.5 px-3 rounded-xl cursor-pointer"
+                          variant="ghost"
+                          size="icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenDetail(donation);
+                          }}
+                          className="h-8 w-8 hover:bg-gray-100 cursor-pointer"
+                          title="View Details"
                         >
-                          Approve
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={confirmMutation.isPending || rejectMutation.isPending}
-                          onClick={() => setRejectDonationItem(donation)}
-                          className="border border-red-200 text-red-650 hover:bg-red-50 hover:text-red-700 font-semibold text-xs py-1.5 px-3 rounded-xl cursor-pointer"
-                        >
-                          Reject
+                          <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600 transition-colors" />
                         </Button>
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
       </div>
 
-      {/* Confirmation Modal */}
-      {selectedDonation && (
+      {/* Donation Details Modal */}
+      {detailDonation && (
         <Dialog
-          isOpen={!!selectedDonation}
-          onClose={() => setSelectedDonation(null)}
-          title="Approve Donation"
-          className="max-w-md"
+          isOpen={!!detailDonation}
+          onClose={() => setDetailDonation(null)}
+          title="Donation Details"
+          className="max-w-lg rounded-3xl"
         >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-500 leading-relaxed">
-              Are you sure you want to approve this donation? Please verify that the payment has
-              arrived in your bank account before confirming.
-            </p>
+          <div className="space-y-5">
+            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-3.5 text-sm">
+              <div className="flex justify-between items-center pb-2 border-b border-slate-200/50">
+                <span className="text-gray-500 font-medium">Status:</span>
+                <Badge
+                  className={
+                    STATUS_BADGES[detailDonation.status]?.className || 'bg-slate-100 text-slate-800'
+                  }
+                >
+                  {STATUS_BADGES[detailDonation.status]?.label || detailDonation.status}
+                </Badge>
+              </div>
 
-            <div className="bg-slate-50/50 rounded-2xl p-4 space-y-3 border border-slate-100 text-sm">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Donor Name:</span>
-                <span className="text-gray-900 font-semibold">
-                  {selectedDonation.isAnonymous ? 'Anonymous' : selectedDonation.donorName}
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-gray-500 font-medium shrink-0">Donor:</span>
+                <span className="text-gray-900 font-semibold text-right">
+                  {detailDonation.isAnonymous ? 'Anonymous' : detailDonation.donorName}
+                  {detailDonation.isAnonymous && (
+                    <span className="block text-[10px] text-gray-400 font-normal mt-0.5">
+                      Hidden from public lists
+                    </span>
+                  )}
                 </span>
               </div>
+
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Donation Amount:</span>
-                <span className="text-emerald-600 font-extrabold text-base">
-                  {formatVND(selectedDonation.amount || 0)}
+                <span className="text-gray-500 font-medium">Amount:</span>
+                <span className="text-emerald-600 font-extrabold text-lg">
+                  {detailDonation.amount != null ? formatVND(detailDonation.amount) : '—'}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Transaction ID:</span>
-                <span className="text-gray-900 font-mono font-semibold bg-white border border-slate-200/60 px-2 py-0.5 rounded-lg text-xs">
-                  {selectedDonation.transactionId || '—'}
+
+              <div className="flex justify-between items-start gap-4">
+                <span className="text-gray-500 font-medium shrink-0">Description:</span>
+                <span className="text-gray-900 font-mono text-xs text-right bg-white border border-slate-200/60 px-2 py-1 rounded-lg select-all max-w-[240px] break-all">
+                  {detailDonation.transactionDescription || '—'}
                 </span>
               </div>
+
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 font-medium">Submitted At:</span>
+                <span className="text-gray-900 text-xs font-semibold">
+                  {formatDate(detailDonation.createdAt)}
+                </span>
+              </div>
+
+              {detailDonation.status === 'SUCCESSFUL' && detailDonation.confirmedAt && (
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500 font-medium">Approved At:</span>
+                  <span className="text-emerald-700 text-xs font-semibold">
+                    {formatDate(detailDonation.confirmedAt)}
+                  </span>
+                </div>
+              )}
+
+              {detailDonation.status === 'FAILED' && detailDonation.confirmedAt && (
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500 font-medium">Rejected At:</span>
+                  <span className="text-red-700 text-xs font-semibold">
+                    {formatDate(detailDonation.confirmedAt)}
+                  </span>
+                </div>
+              )}
+
+              {detailDonation.message && (
+                <div className="flex flex-col gap-1 pt-2 border-t border-slate-200/50">
+                  <span className="text-gray-500 font-medium">Donor Message:</span>
+                  <p className="text-gray-700 italic bg-white border border-slate-200/50 rounded-xl p-3 text-xs leading-relaxed">
+                    "{detailDonation.message}"
+                  </p>
+                </div>
+              )}
+
+              {detailDonation.status === 'FAILED' && detailDonation.rejectReason && (
+                <div className="flex flex-col gap-1 pt-2 border-t border-red-200/50">
+                  <span className="text-red-650 font-semibold">Rejection Reason:</span>
+                  <p className="text-red-705 bg-red-50/50 border border-red-105 rounded-xl p-3 text-xs leading-relaxed">
+                    {detailDonation.rejectReason}
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setSelectedDonation(null)}
-                className="cursor-pointer font-semibold text-gray-700 text-xs px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={confirmMutation.isPending}
-                onClick={async () => {
-                  await confirmMutation.mutateAsync(selectedDonation.id);
-                  setSelectedDonation(null);
-                }}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
-              >
-                {confirmMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                ) : null}
-                Yes, Approve
-              </Button>
-            </div>
+            {/* Receipt Proof Image */}
+            {detailDonation.transactionProofUrl && (
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
+                  Transaction Receipt Proof
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewImageUrl(
+                      `${
+                        import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
+                      }/media/${detailDonation.transactionProofUrl}`,
+                    )
+                  }
+                  className="w-full relative border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center p-2 group shadow-xs cursor-zoom-in transition-colors"
+                >
+                  <img
+                    src={`${
+                      import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
+                    }/media/${detailDonation.transactionProofUrl}`}
+                    alt="Receipt Proof"
+                    className="max-w-full max-h-[220px] object-contain rounded-xl"
+                  />
+                </button>
+              </div>
+            )}
+
+            {/* Rejection Form (Inline) */}
+            {showRejectForm && (
+              <div className="space-y-2.5 pt-2 border-t border-slate-100 animate-fade-in">
+                <label
+                  htmlFor="modal-reject-reason"
+                  className="block text-xs font-semibold text-gray-650 uppercase tracking-wide"
+                >
+                  Reason for Rejection
+                </label>
+                <textarea
+                  id="modal-reject-reason"
+                  rows={3}
+                  placeholder="Enter rejection reason (e.g. transaction ID not found, mismatch)..."
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-gray-400"
+                />
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setShowRejectForm(false);
+                      setRejectReason('');
+                    }}
+                    className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={rejectMutation.isPending}
+                    onClick={async () => {
+                      await rejectMutation.mutateAsync({
+                        id: detailDonation.id,
+                        reason: rejectReason,
+                      });
+                    }}
+                    className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
+                  >
+                    {rejectMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Confirm Reject
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {!showRejectForm && (
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button
+                  variant="outline"
+                  onClick={() => setDetailDonation(null)}
+                  className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
+                >
+                  Close
+                </Button>
+                {detailDonation.status === 'PENDING' && (
+                  <>
+                    <Button
+                      disabled={confirmMutation.isPending}
+                      onClick={async () => {
+                        await confirmMutation.mutateAsync(detailDonation.id);
+                      }}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
+                    >
+                      {confirmMutation.isPending && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Approve
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={confirmMutation.isPending || rejectMutation.isPending}
+                      onClick={() => setShowRejectForm(true)}
+                      className="border border-red-200 text-red-650 hover:bg-red-50 hover:text-red-700 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                    >
+                      Reject
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         </Dialog>
       )}
 
-      {/* Rejection Modal */}
-      {rejectDonationItem && (
+      {/* Receipt Proof Preview Dialog */}
+      {previewImageUrl && (
         <Dialog
-          isOpen={!!rejectDonationItem}
-          onClose={() => {
-            setRejectDonationItem(null);
-            setRejectReason('');
-          }}
-          title="Reject Donation"
-          className="max-w-md"
+          isOpen={!!previewImageUrl}
+          onClose={() => setPreviewImageUrl(null)}
+          title="Receipt Proof Preview"
+          className="max-w-3xl rounded-3xl"
         >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-500 leading-relaxed">
-              Are you sure you want to reject this donation from{' '}
-              <span className="font-semibold text-gray-900">
-                {rejectDonationItem.isAnonymous ? 'Anonymous' : rejectDonationItem.donorName}
-              </span>{' '}
-              of{' '}
-              <span className="font-extrabold text-gray-900">
-                {formatVND(rejectDonationItem.amount || 0)}
-              </span>
-              ?
-            </p>
-
-            <div className="bg-slate-50/50 rounded-2xl p-4 space-y-3 border border-slate-100 text-sm">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Donor Name:</span>
-                <span className="text-gray-900 font-semibold font-mono">
-                  {rejectDonationItem.isAnonymous ? 'Anonymous' : rejectDonationItem.donorName}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Donation Amount:</span>
-                <span className="text-red-650 font-extrabold text-base">
-                  {formatVND(rejectDonationItem.amount || 0)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Transaction ID:</span>
-                <span className="text-gray-900 font-mono font-semibold bg-white border border-slate-200/60 px-2 py-0.5 rounded-lg text-xs">
-                  {rejectDonationItem.transactionId || '—'}
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="reject-reason" className="block text-xs font-semibold text-gray-600">
-                Reason for Rejection
-              </label>
-              <textarea
-                id="reject-reason"
-                rows={3}
-                placeholder="Enter a reason (e.g. Transaction ID not found, incorrect amount, etc.)..."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary placeholder-gray-400"
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setRejectDonationItem(null);
-                  setRejectReason('');
-                }}
-                className="cursor-pointer font-semibold text-gray-700 text-xs px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
-              >
-                Cancel
-              </Button>
-              <Button
-                disabled={rejectMutation.isPending}
-                onClick={async () => {
-                  await rejectMutation.mutateAsync({
-                    id: rejectDonationItem.id,
-                    reason: rejectReason,
-                  });
-                  setRejectDonationItem(null);
-                  setRejectReason('');
-                }}
-                className="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
-              >
-                {rejectMutation.isPending ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                ) : null}
-                Yes, Reject
-              </Button>
-            </div>
+          <div className="flex flex-col items-center justify-center p-2 space-y-4">
+            <img
+              src={previewImageUrl}
+              alt="Receipt Proof Full"
+              className="max-w-full max-h-[70vh] object-contain rounded-2xl shadow-md"
+            />
+            <Button
+              variant="outline"
+              onClick={() => setPreviewImageUrl(null)}
+              className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
+            >
+              Close Preview
+            </Button>
           </div>
         </Dialog>
       )}

@@ -254,12 +254,13 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
         'acceptsMoney',
         'acceptsGoods',
         'target',
+        'bankCode',
         'bankName',
         'bankAccountNumber',
         'bankAccountHolderName',
       ]);
       if (values.acceptsMoney) {
-        const method = values.donationMethod || 'PAYOS';
+        const method = values.donationMethod || 'MANUAL_QR';
         if ((method === 'PAYOS' || method === 'HYBRID') && !payOSConnected) {
           toast.error('You must connect your PayOS account before submitting.');
         } else {

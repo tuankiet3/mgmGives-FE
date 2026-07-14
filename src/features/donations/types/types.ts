@@ -47,10 +47,13 @@ export interface DonationResponseData {
   transactionDescription?: string | null;
   transactionProofUrl?: string | null;
   rejectReason?: string;
+  donorEmail?: string;
   message?: string;
   isMessageHidden?: boolean;
   goodsCategory?: string;
   deliveryMethod?: string;
+  confirmedAt?: string;
+  updatedAt?: string;
   createdAt: string;
 }
 

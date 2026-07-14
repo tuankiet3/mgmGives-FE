@@ -91,7 +91,7 @@ export const campaignSchema = z
       return true;
     },
     {
-      message: 'Ngân hàng là bắt buộc',
+      message: 'Bank is required',
       path: ['bankCode'],
     },
   )
@@ -106,7 +106,7 @@ export const campaignSchema = z
       return true;
     },
     {
-      message: 'Số tài khoản là bắt buộc',
+      message: 'Account number is required',
       path: ['bankAccountNumber'],
     },
   )
@@ -121,7 +121,7 @@ export const campaignSchema = z
       return true;
     },
     {
-      message: 'Tên người nhận là bắt buộc',
+      message: 'Account holder name is required',
       path: ['bankAccountHolderName'],
     },
   );
@@ -139,7 +139,7 @@ export const getFormValuesFromResponse = (campaign: CampaignResponse): CampaignF
     startDate: campaign.startDate ? campaign.startDate.slice(0, 10) : '',
     endDate: campaign.endDate ? campaign.endDate.slice(0, 10) : '',
     priority: campaign.priority ?? 'NORMAL',
-    donationMethod: campaign.donationMethod ?? 'PAYOS',
+    donationMethod: campaign.donationMethod ?? 'MANUAL_QR',
     qrImageUrl: campaign.qrImageUrl || null,
     qrBankInfo: campaign.qrBankInfo || '',
     bankName: campaign.bankName || '',
@@ -172,7 +172,7 @@ export const buildCampaignPayload = (
     endDate: values.endDate ? `${values.endDate}T23:59:59` : null,
     priority: values.priority ?? 'NORMAL',
     status,
-    donationMethod: values.donationMethod ?? 'PAYOS',
+    donationMethod: values.donationMethod ?? 'MANUAL_QR',
     qrImageUrl: values.qrImageUrl || null,
     qrBankInfo: values.qrBankInfo || null,
     bankName: values.bankName || null,
@@ -228,7 +228,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       startDate: '',
       endDate: '',
       priority: 'NORMAL',
-      donationMethod: 'PAYOS',
+      donationMethod: 'MANUAL_QR',
       qrImageUrl: null,
       qrBankInfo: '',
       bankName: '',
@@ -281,7 +281,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
           startDate: '',
           endDate: '',
           priority: 'NORMAL',
-          donationMethod: 'PAYOS',
+          donationMethod: 'MANUAL_QR',
           qrImageUrl: null,
           qrBankInfo: '',
           bankName: '',

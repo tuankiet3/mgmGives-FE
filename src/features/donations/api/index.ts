@@ -36,6 +36,15 @@ export async function getCampaignDonations(
   return response.data;
 }
 
+export async function getCampaignDonationsForAdmin(
+  campaignId: number,
+): Promise<StandardApiResponse<DonationResponseData[]>> {
+  const response = await apiClient.get<StandardApiResponse<DonationResponseData[]>>(
+    `/donations/campaign/${campaignId}`,
+  );
+  return response.data;
+}
+
 // Admin Actions
 
 export async function getAdminDonations(
