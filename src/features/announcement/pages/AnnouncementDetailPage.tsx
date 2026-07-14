@@ -1,7 +1,7 @@
+import { formatDistanceToNow } from 'date-fns';
 import {
   CalendarClock,
   ChevronLeft,
-  Heart,
   Loader2,
   MessageCircle,
   MoreHorizontal,
@@ -9,7 +9,7 @@ import {
   Send,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
@@ -19,49 +19,19 @@ import { Dialog } from '@/shared/components/ui/Dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
+import { formatDateTime } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
+import { getAvatarUrl } from '@/shared/utils/media';
 import { AnnouncementEditorDialog } from '../components/AnnouncementEditorDialog';
+import { AnnouncementLikeButton } from '../components/AnnouncementLikeButton';
 import { AnnouncementMediaGrid } from '../components/AnnouncementMediaGrid';
+import { AnnouncementReplySection } from '../components/AnnouncementReplySection';
 import { AnnouncementShareDialog } from '../components/AnnouncementShareDialog';
 import {
   useAnnouncementQuery,
   useDeleteAnnouncementMutation,
   useUpdateAnnouncementMutation,
 } from '../hooks';
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return 'Unknown time';
-  return new Date(value).toLocaleString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const formatRelativeTime = (value?: string | null) => {
-  if (!value) return '';
-
-  const diffInSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  const ranges: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ['year', 60 * 60 * 24 * 365],
-    ['month', 60 * 60 * 24 * 30],
-    ['week', 60 * 60 * 24 * 7],
-    ['day', 60 * 60 * 24],
-    ['hour', 60 * 60],
-    ['minute', 60],
-  ];
-  const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-  for (const [unit, secondsInUnit] of ranges) {
-    if (Math.abs(diffInSeconds) >= secondsInUnit) {
-      return formatter.format(Math.round(diffInSeconds / secondsInUnit), unit);
-    }
-  }
-
-  return 'just now';
-};
 
 const getInitials = (name?: string | null, fallback = 'MG') =>
   (name || fallback)
@@ -74,6 +44,7 @@ const getInitials = (name?: string | null, fallback = 'MG') =>
 export default function AnnouncementDetailPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const repliesRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isEditing = searchParams.get('edit') === 'true';
@@ -84,7 +55,7 @@ export default function AnnouncementDetailPage() {
   const campaignIdNumber = Number(campaignId);
   const announcementIdNumber = Number(announcementId);
   const campaignPath = ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaignIdNumber));
-  const campaignAnnouncementPath = `${campaignPath}?tab=updates`;
+  const campaignAnnouncementPath = `${campaignPath}?tab=announcements`;
   const { data: user } = useAuthUser();
   const announcementQuery = useAnnouncementQuery(campaignIdNumber, announcementIdNumber);
   const campaignQuery = useCampaignQuery(campaignIdNumber, { enabled: !!campaignIdNumber });
@@ -96,6 +67,10 @@ export default function AnnouncementDetailPage() {
     campaign?.creatorId === user?.id ||
     campaign?.roleInCampaign === 'CAMPAIGN_ADMIN' ||
     (!!campaign?.campaignAdmin && user?.role !== 'ADMIN');
+
+  const scrollToReplies = () => {
+    repliesRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const handleDelete = async () => {
     if (!announcement) return;
@@ -166,9 +141,17 @@ export default function AnnouncementDetailPage() {
         <article className="rounded-2xl border border-gray-100 bg-white shadow-sm">
           <div className="grid grid-cols-[56px_1fr] gap-3 px-5 py-5">
             <div className="relative flex flex-col items-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-bold text-white shadow-sm ring-4 ring-white">
-                {getInitials(announcement.createdBy?.name, campaign?.title)}
-              </div>
+              {announcement.createdBy?.avatarUrl ? (
+                <img
+                  src={getAvatarUrl(announcement.createdBy.avatarUrl) || undefined}
+                  alt={announcement.createdBy.name || 'Avatar'}
+                  className="h-12 w-12 rounded-full object-cover shadow-sm ring-4 ring-white"
+                />
+              ) : (
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-bold text-white shadow-sm ring-4 ring-white">
+                  {getInitials(announcement.createdBy?.name, campaign?.title)}
+                </div>
+              )}
               <div className="mt-3 h-full min-h-16 w-px flex-1 bg-gray-200" />
             </div>
 
@@ -191,7 +174,7 @@ export default function AnnouncementDetailPage() {
                   className="text-left text-sm text-gray-500 sm:pt-1 sm:text-right"
                   title={formatDateTime(announcement.createdAt)}
                 >
-                  {formatRelativeTime(announcement.createdAt)}
+                  {formatDistanceToNow(new Date(announcement.createdAt), { addSuffix: true })}
                 </time>
 
                 {canManage && (
@@ -249,28 +232,30 @@ export default function AnnouncementDetailPage() {
 
               <AnnouncementMediaGrid media={announcement.media || []} />
 
-              <div className="mt-5 flex items-center gap-8 border-t border-gray-100 pt-4 text-gray-500">
+              <div className="mt-5 flex items-center gap-6 border-t border-gray-100 pt-4 text-gray-500">
+                <AnnouncementLikeButton
+                  campaignId={campaignIdNumber}
+                  announcementId={announcement.id}
+                  isLiked={announcement.isLiked}
+                  likesCount={announcement.likesCount}
+                />
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 text-sm transition-colors hover:text-rose-500"
-                >
-                  <Heart className="h-5 w-5" />
-                  Like
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900"
+                  onClick={scrollToReplies}
+                  className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900 focus-visible:outline-none"
                 >
                   <MessageCircle className="h-5 w-5" />
-                  Reply
+                  {announcement.repliesCount > 0 && (
+                    <span className="text-xs">{announcement.repliesCount}</span>
+                  )}
                 </button>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900"
+                  className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900 focus-visible:outline-none"
                   onClick={() => setIsShareOpen(true)}
                 >
                   <Send className="h-5 w-5" />
-                  Share
+                  <span>Share</span>
                 </button>
               </div>
 
@@ -281,6 +266,15 @@ export default function AnnouncementDetailPage() {
             </div>
           </div>
         </article>
+
+        <div ref={repliesRef}>
+          <AnnouncementReplySection
+            campaignId={campaignIdNumber}
+            announcementId={announcementIdNumber}
+            variant="detail"
+            canManageCampaign={canManage}
+          />
+        </div>
 
         <AnnouncementShareDialog
           isOpen={isShareOpen}

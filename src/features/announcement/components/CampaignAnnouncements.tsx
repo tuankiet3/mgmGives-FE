@@ -1,7 +1,7 @@
+import { formatDistanceToNow } from 'date-fns';
 import {
   ChevronLeft,
   ChevronRight,
-  Heart,
   Loader2,
   Megaphone,
   MessageCircle,
@@ -18,7 +18,9 @@ import { Dialog } from '@/shared/components/ui/Dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
+import { formatDateTime } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
+import { getAvatarUrl } from '@/shared/utils/media';
 import {
   useAnnouncementsQuery,
   useCreateAnnouncementMutation,
@@ -26,47 +28,15 @@ import {
 } from '../hooks';
 import type { Announcement, AudienceFilter } from '../types';
 import { AnnouncementEditorDialog } from './AnnouncementEditorDialog';
+import { AnnouncementLikeButton } from './AnnouncementLikeButton';
 import { AnnouncementMediaGrid } from './AnnouncementMediaGrid';
+import { AnnouncementReplySection } from './AnnouncementReplySection';
 import { AnnouncementShareDialog } from './AnnouncementShareDialog';
 
 const PAGE_SIZE = 5;
 const ANNOUNCEMENT_PREVIEW_TEXT_LIMIT = 180;
 const ANNOUNCEMENT_PREVIEW_HTML_LIMIT = 600;
 const ANNOUNCEMENT_PREVIEW_BLOCK_LIMIT = 3;
-
-const formatDateTime = (value?: string | null) => {
-  if (!value) return 'Unknown time';
-  return new Date(value).toLocaleString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
-const formatRelativeTime = (value?: string | null) => {
-  if (!value) return '';
-
-  const diffInSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  const ranges: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ['year', 60 * 60 * 24 * 365],
-    ['month', 60 * 60 * 24 * 30],
-    ['week', 60 * 60 * 24 * 7],
-    ['day', 60 * 60 * 24],
-    ['hour', 60 * 60],
-    ['minute', 60],
-  ];
-  const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-  for (const [unit, secondsInUnit] of ranges) {
-    if (Math.abs(diffInSeconds) >= secondsInUnit) {
-      return formatter.format(Math.round(diffInSeconds / secondsInUnit), unit);
-    }
-  }
-
-  return 'just now';
-};
 
 const getMediaCount = (html: string) =>
   sanitizeAnnouncementContent(html).match(/<(img|video)\b/gi)?.length ?? 0;
@@ -108,6 +78,7 @@ export function CampaignAnnouncements({
 }) {
   const [page, setPage] = useState(0);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [expandedAnnouncementId, setExpandedAnnouncementId] = useState<number | null>(null);
   const [announcementToDelete, setAnnouncementToDelete] = useState<Announcement | null>(null);
   const [announcementToShare, setAnnouncementToShare] = useState<Announcement | null>(null);
 
@@ -120,6 +91,10 @@ export function CampaignAnnouncements({
   const deleteAnnouncement = useDeleteAnnouncementMutation(campaignId);
   const announcements = announcementsQuery.data?.content ?? [];
   const totalPages = announcementsQuery.data?.totalPages ?? 0;
+
+  const toggleReplies = (id: number) => {
+    setExpandedAnnouncementId((current) => (current === id ? null : id));
+  };
 
   const openCreateDialog = () => {
     setIsEditorOpen(true);
@@ -178,7 +153,7 @@ export function CampaignAnnouncements({
         </div>
       ) : (
         <div className="divide-y divide-gray-100 bg-white">
-          {announcements.map((announcement, index) => {
+          {announcements.map((announcement) => {
             const announcementPath = getCampaignAnnouncementPath(
               announcement.campaignId,
               announcement.id,
@@ -191,12 +166,18 @@ export function CampaignAnnouncements({
                 className="grid grid-cols-[48px_1fr] gap-3 py-5 sm:grid-cols-[56px_1fr]"
               >
                 <div className="relative flex flex-col items-center">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-bold text-white shadow-sm ring-4 ring-white">
-                    {getInitials(announcement.createdBy?.name, campaignName)}
-                  </div>
-                  {index < announcements.length - 1 && (
-                    <div className="mt-3 h-full w-px flex-1 bg-gray-200" />
+                  {announcement.createdBy?.avatarUrl ? (
+                    <img
+                      src={getAvatarUrl(announcement.createdBy.avatarUrl) || undefined}
+                      alt={announcement.createdBy.name || 'Avatar'}
+                      className="h-11 w-11 rounded-full object-cover shadow-sm border border-primary/20 ring-4 ring-background z-10 bg-background"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary shadow-sm border border-primary/20 ring-4 ring-background z-10 bg-background">
+                      {getInitials(announcement.createdBy?.name, campaignName)}
+                    </div>
                   )}
+                  <div className="mt-3 h-full w-0.5 bg-border flex-1" />
                 </div>
 
                 <div className="min-w-0">
@@ -222,7 +203,7 @@ export function CampaignAnnouncements({
                       className="text-left text-sm text-gray-500 sm:pt-1 sm:text-right"
                       title={formatDateTime(announcement.createdAt)}
                     >
-                      {formatRelativeTime(announcement.createdAt)}
+                      {formatDistanceToNow(new Date(announcement.createdAt), { addSuffix: true })}
                     </time>
 
                     {canManage && (
@@ -301,30 +282,42 @@ export function CampaignAnnouncements({
                     </div>
                   )}
 
-                  <div className="mt-4 flex items-center gap-7 text-gray-500">
+                  <div className="mt-4 flex items-center gap-6 text-muted-foreground">
+                    <AnnouncementLikeButton
+                      campaignId={campaignId}
+                      announcementId={announcement.id}
+                      isLiked={announcement.isLiked}
+                      likesCount={announcement.likesCount}
+                    />
                     <button
                       type="button"
-                      className="inline-flex items-center gap-2 text-sm transition-colors hover:text-rose-500"
-                      title="Reaction"
-                    >
-                      <Heart className="h-5 w-5" />
-                    </button>
-                    <Link
-                      to={announcementPath}
-                      className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900"
-                      title="View thread"
+                      onClick={() => toggleReplies(announcement.id)}
+                      className="inline-flex items-center gap-1 bg-transparent p-0 text-sm font-medium transition-colors hover:text-primary focus-visible:outline-none"
+                      title="Replies"
                     >
                       <MessageCircle className="h-5 w-5" />
-                    </Link>
+                      {announcement.repliesCount > 0 && (
+                        <span className="text-xs">{announcement.repliesCount}</span>
+                      )}
+                    </button>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900"
+                      className="inline-flex items-center bg-transparent p-0 text-sm font-medium transition-colors hover:text-primary focus-visible:outline-none"
                       title="Share"
                       onClick={() => setAnnouncementToShare(announcement)}
                     >
                       <Send className="h-5 w-5" />
                     </button>
                   </div>
+
+                  {expandedAnnouncementId === announcement.id && (
+                    <AnnouncementReplySection
+                      campaignId={campaignId}
+                      announcementId={announcement.id}
+                      variant="list"
+                      canManageCampaign={canManage}
+                    />
+                  )}
                 </div>
               </article>
             );

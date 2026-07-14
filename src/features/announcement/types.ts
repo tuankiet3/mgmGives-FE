@@ -4,6 +4,7 @@ export interface AnnouncementUserSummary {
   id: number;
   name: string | null;
   email: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface Announcement {
@@ -15,6 +16,9 @@ export interface Announcement {
   createdAt: string;
   updatedAt: string;
   media?: CampaignMedia[];
+  likesCount: number;
+  repliesCount: number;
+  isLiked: boolean;
 }
 
 export interface AudienceFilter {
@@ -43,4 +47,29 @@ export interface AnnouncementPage<T> {
   size: number;
   number: number;
   empty: boolean;
+}
+
+export interface AnnouncementReplyResponse {
+  id: number;
+  announcementId: number;
+  content: string;
+  createdBy: AnnouncementUserSummary | null;
+  isEdited: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReplyPageResponse<T> {
+  content: T[];
+  nextCursor: number | null;
+}
+
+export type ReplySort = 'asc' | 'desc';
+
+export interface CreateReplyPayload {
+  content: string;
+}
+
+export interface UpdateReplyPayload {
+  content: string;
 }

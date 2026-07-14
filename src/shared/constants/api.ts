@@ -41,6 +41,12 @@ export const API_ENDPOINTS = {
     BASE: (campaignId: number) => `campaigns/${campaignId}/announcements`,
     DETAIL: (campaignId: number, announcementId: number) =>
       `campaigns/${campaignId}/announcements/${announcementId}`,
+    LIKE: (campaignId: number, announcementId: number) =>
+      `campaigns/${campaignId}/announcements/${announcementId}/like`,
+    REPLIES: (campaignId: number, announcementId: number) =>
+      `campaigns/${campaignId}/announcements/${announcementId}/replies`,
+    REPLY_DETAIL: (campaignId: number, announcementId: number, replyId: number) =>
+      `campaigns/${campaignId}/announcements/${announcementId}/replies/${replyId}`,
   },
   NOTIFICATIONS: {
     BASE: 'notifications',

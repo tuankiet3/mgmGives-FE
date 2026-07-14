@@ -17,10 +17,11 @@ import type {
 
 export const announcementQueryKeys = {
   all: ['announcements'] as const,
+  lists: (campaignId: number) => ['announcements', campaignId, 'list'] as const,
   list: (campaignId: number, params?: GetAnnouncementsParams) =>
-    ['announcements', campaignId, params] as const,
+    ['announcements', campaignId, 'list', params] as const,
   detail: (campaignId: number, announcementId: number) =>
-    ['announcements', campaignId, announcementId] as const,
+    ['announcements', campaignId, 'detail', announcementId] as const,
 };
 
 const getErrorMessage = (error: unknown, fallback: string) => {
