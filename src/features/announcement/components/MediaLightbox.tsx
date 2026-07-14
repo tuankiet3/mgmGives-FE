@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import type { CampaignMedia } from '@/features/campaign/types';
 import { getMediaUrl } from '@/shared/utils/media';
 
@@ -50,7 +51,7 @@ export function MediaLightbox({ media, activeIndex, onClose, onNavigate }: Media
     onNavigate((activeIndex + 1) % total);
   };
 
-  return (
+  return createPortal(
     // biome-ignore lint/a11y/useSemanticElements: Backdrop wrapper holds navigational subcomponents
     <div
       className="fixed inset-0 z-[100] flex flex-col items-center justify-between bg-black/95 py-6 px-4 select-none focus:outline-none"
@@ -184,6 +185,7 @@ export function MediaLightbox({ media, activeIndex, onClose, onNavigate }: Media
           </p>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
