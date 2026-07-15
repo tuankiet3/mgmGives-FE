@@ -64,13 +64,13 @@ export function CampaignTags({ tags }: { tags: string[] }) {
         {visibleTags.map((category) => (
           <span
             key={category}
-            className="shrink-0 rounded-md bg-primary-soft px-2.5 py-1 text-[11px] font-medium text-primary"
+            className="shrink-0 rounded-full bg-[#eeeeee] px-3 py-1 text-[11px] font-semibold text-[#102820]"
           >
             {category}
           </span>
         ))}
         {hiddenCount > 0 && (
-          <span className="shrink-0 rounded-md bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-secondary/80 cursor-default">
+          <span className="shrink-0 rounded-full bg-[#eeeeee] px-3 py-1 text-[11px] font-semibold text-[#102820]/70 transition-colors hover:bg-[#e4e4e4] cursor-default">
             +{hiddenCount}
           </span>
         )}
@@ -81,7 +81,7 @@ export function CampaignTags({ tags }: { tags: string[] }) {
           {tags.map((category) => (
             <span
               key={category}
-              className="rounded-md bg-primary-soft px-2.5 py-1 text-[11px] font-medium text-primary"
+              className="rounded-full bg-[#eeeeee] px-3 py-1 text-[11px] font-semibold text-[#102820]"
             >
               {category}
             </span>

@@ -296,7 +296,7 @@ export default function CampaignDetailPage() {
   return (
     <main
       ref={topRef}
-      className="min-h-screen bg-background px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-6 overflow-x-hidden"
+      className="min-h-screen -m-5 overflow-x-hidden bg-[#eef5ff] p-5 text-[#102820] sm:-m-6 sm:p-6 lg:-m-8 lg:p-8"
     >
       <div className="mx-auto max-w-7xl">
         <nav
@@ -311,7 +311,7 @@ export default function CampaignDetailPage() {
             {isCampaignCreator ? 'Back to My Campaigns' : 'Back to Campaigns'}
           </Link>
           <span className="text-gray-300">/</span>
-          <span className="truncate font-semibold text-gray-800">{campaign.title}</span>
+          <span className="truncate font-semibold text-[#102820]">{campaign.title}</span>
         </nav>
 
         {campaign.status === 'REJECTED' && (
@@ -396,7 +396,7 @@ export default function CampaignDetailPage() {
         </div>
 
         <div className="mt-14">
-          <section className="min-w-0">
+          <section className="min-w-0 rounded-3xl border border-blue-100/80 bg-[#eef5ff] p-4 shadow-[0_24px_70px_rgba(37,99,235,0.05)] sm:p-5">
             <div className="py-2">
               <div
                 className="flex gap-1 overflow-x-auto scrollbar-none"
@@ -420,7 +420,7 @@ export default function CampaignDetailPage() {
                       className={`flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isActive
                           ? 'bg-primary text-primary-foreground font-semibold'
-                          : 'bg-secondary/80 text-muted-foreground font-medium hover:bg-secondary hover:text-foreground'
+                          : 'bg-white/75 text-[#102820] font-medium hover:bg-primary-soft hover:text-primary'
                       }`}
                     >
                       <TabIcon className="h-4 w-4" />
@@ -434,7 +434,7 @@ export default function CampaignDetailPage() {
                     state={state}
                     role="tab"
                     aria-selected="false"
-                    className="flex shrink-0 items-center gap-2 rounded-full bg-secondary/80 px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex shrink-0 items-center gap-2 rounded-full bg-white/75 px-5 py-2.5 text-sm font-medium text-[#102820] transition-colors duration-200 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <ClipboardList className="h-4 w-4" />
                     Task Board
@@ -474,7 +474,7 @@ export default function CampaignDetailPage() {
           </section>
         </div>
 
-        <section className="mt-2 border-t border-border/60 pt-14 lg:mt-4 lg:pt-4">
+        <section className="mt-14 rounded-3xl border border-blue-100/80 bg-[#eef5ff] p-4 shadow-[0_24px_70px_rgba(37,99,235,0.05)] sm:p-5">
           <CampaignDetailSupporters
             {...donationsProps}
             isCampaignAdmin={isCampaignAdmin}
@@ -487,7 +487,7 @@ export default function CampaignDetailPage() {
           <section className="relative -mx-4 mt-16 py-16 sm:-mx-6 lg:-mx-8 lg:mt-20 lg:py-20">
             <div
               aria-hidden="true"
-              className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 bg-surface"
+              className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 bg-[#eef5ff]"
             />
             <div className="@container relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="mb-9 text-center">

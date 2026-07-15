@@ -31,6 +31,8 @@ export const mapCampaignResponseToCampaign = (res: CampaignResponse): Campaign =
     creatorName: res.creatorName,
     creatorAvatarUrl: res.creatorAvatarUrl,
     isFollowed: res.isFollowed,
+    isJoined: res.isJoined,
+    roleInCampaign: res.roleInCampaign,
   };
 };
 

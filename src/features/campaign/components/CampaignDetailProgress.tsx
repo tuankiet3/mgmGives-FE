@@ -77,16 +77,16 @@ export function CampaignHeroProgress({ campaign, donations }: CampaignDetailProg
         isGoalReached={isGoalReached}
         heightClass="h-2.5"
       />
-      <div className="mt-3 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+      <div className="mt-3 flex items-center justify-between gap-3 text-sm text-[#102820]">
         <span className="truncate">
           Raised{' '}
-          <strong className="font-semibold text-foreground">
+          <strong className="font-semibold text-[#102820]">
             {formatCurrency(confirmedRaisedAmount)}
           </strong>
         </span>
         <span className="truncate text-right">
           Goal{' '}
-          <strong className="font-semibold text-foreground">{formatCurrency(goalAmount)}</strong>
+          <strong className="font-semibold text-[#102820]">{formatCurrency(goalAmount)}</strong>
         </span>
       </div>
     </div>
@@ -128,8 +128,8 @@ function ProgressBar({
         <div
           className={`whitespace-nowrap px-2 py-0.5 text-xs font-semibold shadow-sm transition-transform duration-700 ease-out ${
             isGoalReached
-              ? 'rounded-full bg-amber-400 text-amber-950'
-              : 'rounded-[4px] bg-primary text-primary-foreground'
+              ? 'rounded-full bg-primary text-primary-foreground'
+              : 'rounded-full bg-primary text-primary-foreground'
           }`}
         >
           {isGoalReached ? 'Goal reached' : `${progressPercent}%`}

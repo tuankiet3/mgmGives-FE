@@ -1,13 +1,15 @@
 import * as React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Header } from '@/shared/components/ui';
-import Sidebar from './Sidebar';
 
 export default function AppLayout() {
   const { data: user } = useAuthUser();
+  const { pathname } = useLocation();
   const isInactive = user?.status === 'INACTIVE';
+  const [isHeaderScrolled, setIsHeaderScrolled] = React.useState(false);
+  const isCampaignDetailRoute = /^\/campaigns\/[^/]+/.test(pathname);
 
   React.useEffect(() => {
     // Dynamically lock document root to prevent double outer scrollbars in the app dashboard
@@ -20,18 +22,30 @@ export default function AppLayout() {
     };
   }, []);
 
-  return (
-    <div className="flex h-screen bg-gray-50/50 overflow-hidden">
-      {/* Fixed Sidebar */}
-      {!isInactive && <Sidebar />}
+  React.useEffect(() => {
+    void pathname;
+    setIsHeaderScrolled(false);
+  }, [pathname]);
 
-      {/* Main Content Wrapper */}
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#eef5ff] text-slate-950">
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Fixed Top Header */}
-        <Header isAdmin={false} />
+        <Header isAdmin={false} isScrolled={isHeaderScrolled} />
 
         {/* Scrollable Content Area */}
-        <main className="flex-1 overflow-auto p-6 lg:p-8">
+        <main
+          onScroll={(event) => {
+            setIsHeaderScrolled(event.currentTarget.scrollTop > 8);
+          }}
+          className={
+            isCampaignDetailRoute
+              ? 'flex-1 overflow-auto bg-[#eef5ff] px-5 pb-5 pt-28 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8'
+              : isInactive
+                ? 'flex-1 overflow-auto bg-[#eef5ff] px-6 pb-6 pt-28 lg:px-8 lg:pb-8'
+                : 'flex-1 overflow-auto bg-[#eef5ff] px-5 pb-5 pt-28 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8'
+          }
+        >
           <Outlet />
         </main>
       </div>

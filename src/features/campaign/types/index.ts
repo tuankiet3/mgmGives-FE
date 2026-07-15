@@ -28,6 +28,8 @@ export interface Campaign {
   creatorName?: string;
   creatorAvatarUrl?: string | null;
   isFollowed?: boolean;
+  isJoined?: boolean;
+  roleInCampaign?: 'CAMPAIGN_ADMIN' | 'VOLUNTEER' | string | null;
 }
 
 export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';

@@ -147,7 +147,7 @@ export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
       }}
     >
       <section>
-        <div className="group relative aspect-square w-full overflow-hidden rounded-xl bg-secondary">
+        <div className="group relative aspect-square w-full overflow-hidden rounded-3xl border border-blue-100/80 bg-[#eef5ff] shadow-[0_24px_70px_rgba(37,99,235,0.05)]">
           {campaign.status && (
             <div className="absolute left-4 top-4 z-10 pointer-events-none">{getStatusBadge()}</div>
           )}
@@ -186,8 +186,10 @@ export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
               )}
             </a>
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-              <ImageIcon className="h-8 w-8" />
+            <div className="flex h-full w-full items-center justify-center text-slate-500">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/70 shadow-sm">
+                <ImageIcon className="h-8 w-8" />
+              </div>
             </div>
           )}
 
@@ -234,7 +236,7 @@ export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
                         void openVideoPreview(srcUrl);
                       }
                     }}
-                    className="group relative block aspect-square cursor-zoom-in overflow-hidden rounded-lg bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="group relative block aspect-square cursor-zoom-in overflow-hidden rounded-xl border border-blue-100/80 bg-[#eef5ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`Open campaign media ${safeStartIndex + index + 2}`}
                   >
                     {isVideo ? (

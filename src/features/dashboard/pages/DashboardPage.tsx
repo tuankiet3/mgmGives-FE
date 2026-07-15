@@ -17,6 +17,9 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import heroImg2 from '@/assets/image/587060747_1431972062266474_4260127970844541890_n.jpg';
+import heroImg3 from '@/assets/image/587917354_1431971958933151_4503624089503503278_n.jpg';
+import heroImg1 from '@/assets/image/588562958_1431972428933104_8072517601409147699_n.jpg';
 import { useAuthUser } from '@/features/auth/hooks';
 import { TempDashboard } from '@/features/auth/pages';
 import { useJoinedCampaigns } from '@/features/campaign_member/hooks/hooks';
@@ -51,6 +54,8 @@ const itemVariants = {
     },
   },
 };
+
+const campaignHeroImages = [heroImg1, heroImg2, heroImg3];
 
 const getActivityIconAndStyle = (act: {
   type: 'NOTIFICATION' | 'ANNOUNCEMENT' | 'DONATION';
@@ -236,7 +241,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#F8FAFC] -m-6 p-6 lg:-m-8 lg:p-8 overflow-hidden">
+    <div className="relative min-h-screen -m-6 overflow-hidden bg-transparent p-6 lg:-m-8 lg:p-8">
       {/* Subtle non-slop background glow effects */}
       <div className="absolute top-10 left-1/4 w-[450px] h-[450px] bg-blue-50/20 rounded-full blur-[110px] pointer-events-none" />
       <div className="absolute bottom-10 right-1/4 w-[500px] h-[500px] bg-indigo-50/30 rounded-full blur-[130px] pointer-events-none" />
@@ -247,46 +252,69 @@ export default function DashboardPage() {
         animate="show"
         className="relative z-10 space-y-8 pb-8"
       >
-        {/* 1. Welcome Banner Redesign - Premium SaaS Minimalist layout */}
+        {/* 1. Welcome Banner */}
         <motion.div
           variants={itemVariants}
-          className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1E3B8A] via-[#2E2A72] to-[#0F172A] text-white p-8 md:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6 shadow-[0_12px_40px_rgba(30,59,138,0.12)] border border-white/5 group"
+          className="group relative h-[380px] overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-[#1E3B8A] via-[#2E2A72] to-[#0F172A] p-6 text-white shadow-[0_18px_55px_rgba(30,59,138,0.18)] md:h-[440px] md:p-8"
         >
-          {/* Internal restrained glowing mesh */}
-          <div className="absolute -right-12 -top-12 w-96 h-96 bg-blue-500/10 rounded-full blur-[80px] pointer-events-none group-hover:scale-105 transition-transform duration-1000" />
-          <div className="absolute left-1/4 -bottom-16 w-80 h-80 bg-indigo-500/15 rounded-full blur-[80px] pointer-events-none" />
-
-          <div className="space-y-3.5 relative z-10">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 text-white/90 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md border border-white/5 shadow-sm">
-              ✨ Welcome back
-            </span>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight bg-clip-text bg-gradient-to-r from-white via-white to-slate-200">
-              Welcome back, {user?.fullName ? user.fullName.split(' ').pop() : 'Tan'} 👋
-            </h1>
-            <p className="text-xs md:text-sm text-slate-300 max-w-xl leading-relaxed font-medium">
-              Explore active campaigns, support your colleagues, and make a positive impact today.
-            </p>
+          <div className="absolute inset-0 bg-slate-950">
+            <motion.div
+              className="flex h-full w-max"
+              animate={{ x: ['0%', '-50%'] }}
+              transition={{
+                duration: Math.max(30, campaignHeroImages.length * 7),
+                ease: 'linear',
+                repeat: Number.POSITIVE_INFINITY,
+              }}
+            >
+              {[0, 1].flatMap((round) =>
+                campaignHeroImages.map((image) => (
+                  <div
+                    key={`${round}-${image}`}
+                    className="h-full w-[680px] shrink-0 overflow-hidden border-r border-white/10 bg-slate-900 md:w-[780px]"
+                  >
+                    <img src={image} alt="" className="h-full w-full object-cover object-center" />
+                  </div>
+                )),
+              )}
+            </motion.div>
           </div>
-          <div className="flex items-center gap-3 shrink-0 relative z-10">
-            <motion.button
-              whileHover={{ scale: 1.02, y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              type="button"
-              onClick={() => navigate(ROUTES.CAMPAIGNS)}
-              className="px-6 py-3 bg-white text-[#1E3B8A] hover:bg-slate-50 font-bold rounded-xl text-xs md:text-sm transition-all duration-200 shadow-sm flex items-center gap-1.5 cursor-pointer"
-            >
-              Browse campaigns
-              <ArrowUpRight className="h-4 w-4" />
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.02, y: -1 }}
-              whileTap={{ scale: 0.98 }}
-              type="button"
-              onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
-              className="px-6 py-3 bg-white/10 hover:bg-white/15 border border-white/10 hover:border-white/20 text-white font-bold rounded-xl text-xs md:text-sm transition-all duration-200 backdrop-blur-md cursor-pointer"
-            >
-              Start a campaign
-            </motion.button>
+
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(15,23,42,0.76)_0%,rgba(15,23,42,0.34)_45%,rgba(15,23,42,0.58)_100%),linear-gradient(180deg,rgba(15,23,42,0.08)_0%,rgba(15,23,42,0.46)_100%)]" />
+
+          <div className="relative z-10 flex h-full flex-col justify-center gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-2xl space-y-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white shadow-sm backdrop-blur-md">
+                ✨ Welcome back
+              </span>
+              <h1 className="text-3xl font-black leading-tight tracking-normal text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] md:text-4xl">
+                Welcome back, {user?.fullName ? user.fullName.split(' ').pop() : 'Tan'} 👋
+              </h1>
+              <p className="max-w-xl text-sm font-semibold leading-6 text-white/86 drop-shadow-[0_1px_10px_rgba(0,0,0,0.45)] md:text-base">
+                Explore active campaigns, support your colleagues, and make a positive impact today.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
+              <motion.button
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                onClick={() => navigate(ROUTES.CAMPAIGNS)}
+                className="flex h-12 items-center gap-1.5 rounded-xl border border-white/28 bg-white/90 px-5 text-sm font-extrabold text-primary shadow-lg shadow-slate-950/12 backdrop-blur-md transition-all hover:bg-white cursor-pointer"
+              >
+                Browse campaigns
+                <ArrowUpRight className="h-4 w-4" />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+                className="h-12 rounded-xl border border-white/28 bg-white/14 px-5 text-sm font-extrabold text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/22 cursor-pointer"
+              >
+                Start a campaign
+              </motion.button>
+            </div>
           </div>
         </motion.div>
 

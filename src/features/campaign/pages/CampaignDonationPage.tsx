@@ -380,6 +380,11 @@ export default function CampaignDonationPage() {
       return;
     }
 
+    if (!transactionProofUrl) {
+      toast.error('Please upload your transaction receipt proof image to complete the donation.');
+      return;
+    }
+
     try {
       setIsSubmittingManualQR(true);
 
@@ -1125,8 +1130,7 @@ export default function CampaignDonationPage() {
                   <div className="max-w-2xl mx-auto space-y-4 pt-6 border-t border-gray-100 text-left w-full">
                     <div className="space-y-2">
                       <Label htmlFor="proofImage">
-                        Transaction Receipt Image
-                        <span className="ml-1 text-xs font-normal text-gray-400">(optional)</span>
+                        Transaction Receipt Image <span className="text-red-500">*</span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         {transactionProofUrl ? (
