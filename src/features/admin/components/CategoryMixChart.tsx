@@ -1,8 +1,10 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants/routes';
 import type { CategoryMix } from '../types';
+
+const VISIBLE_CATEGORY_LIMIT = 7;
 
 export function CategoryMixChart({
   data,
@@ -18,6 +20,8 @@ export function CategoryMixChart({
 
   const sumOfCounts = data.reduce((sum, d) => sum + d.count, 0);
   const displayTotal = totalCampaigns ?? sumOfCounts;
+  const visibleCategories = data.slice(0, VISIBLE_CATEGORY_LIMIT);
+  const hiddenCategories = data.slice(VISIBLE_CATEGORY_LIMIT);
 
   if (sumOfCounts === 0) {
     return (
@@ -53,8 +57,12 @@ export function CategoryMixChart({
         <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
       </button>
       <div className="flex-1 flex flex-col items-center justify-center gap-5">
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: tooltip wrapper */}
-        <div className="relative w-44 h-44 mx-auto" onMouseLeave={() => setHoverInfo(null)}>
+        <Link
+          to={ROUTES.ADMIN_CATEGORIES}
+          className="relative mx-auto h-44 w-44 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-4"
+          onMouseLeave={() => setHoverInfo(null)}
+          aria-label="View categories"
+        >
           <svg
             viewBox="0 0 160 160"
             className="w-full h-full -rotate-90 animate-donut"
@@ -136,18 +144,64 @@ export function CategoryMixChart({
               </p>
             </div>
           )}
-        </div>
+        </Link>
 
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
-          {data.map((item) => (
-            <div key={item.name} className="flex items-center gap-1.5">
+        <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] items-start gap-x-4 gap-y-2 text-left">
+          {visibleCategories.map((item) => (
+            <button
+              key={item.name}
+              type="button"
+              onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
+              className="group flex min-w-0 items-start gap-2 rounded-md text-left outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              aria-label={`View ${item.name} in categories`}
+            >
               <span
-                className="h-2.5 w-2.5 rounded-full shrink-0"
+                className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{ backgroundColor: item.color }}
               />
-              <span className="text-[11px] font-semibold text-gray-500">{item.name}</span>
-            </div>
+              <span className="min-w-0 text-[11px] font-semibold leading-4 text-gray-500 transition-colors group-hover:text-blue-600">
+                {item.name}
+              </span>
+            </button>
           ))}
+
+          {hiddenCategories.length > 0 && (
+            <div className="group relative min-w-0">
+              <button
+                type="button"
+                className="rounded-md text-left text-[11px] font-bold leading-4 text-blue-600 outline-none transition-colors hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                aria-label={`Show ${hiddenCategories.length} more categories`}
+              >
+                +{hiddenCategories.length} more
+              </button>
+
+              <div
+                role="tooltip"
+                className="invisible absolute bottom-full right-0 z-30 mb-2 max-h-52 w-64 overflow-y-auto rounded-xl border border-gray-100 bg-white p-3 opacity-0 shadow-[0_10px_30px_rgba(15,23,42,0.14)] transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+              >
+                <p className="mb-2 text-xs font-bold text-gray-900">More categories</p>
+                <div className="space-y-2">
+                  {hiddenCategories.map((item) => (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
+                      className="flex w-full min-w-0 items-start gap-2 rounded-md text-left outline-none transition-colors hover:text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500"
+                      aria-label={`View ${item.name} in categories`}
+                    >
+                      <span
+                        className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="min-w-0 text-[11px] font-semibold leading-4 text-gray-600">
+                        {item.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

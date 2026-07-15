@@ -116,8 +116,14 @@ function ProgressBar({
   return (
     <div className="relative mt-6">
       <div
-        className="absolute bottom-full mb-1 flex flex-col items-center transition-[left] duration-700 ease-out motion-reduce:transition-none"
-        style={{ left: `${displayedProgress}%`, transform: 'translateX(-50%)' }}
+        className={`absolute bottom-full mb-1 flex flex-col items-center duration-700 ease-out motion-reduce:transition-none ${
+          isGoalReached ? 'right-0 transition-[right]' : 'transition-[left]'
+        }`}
+        style={
+          isGoalReached
+            ? undefined
+            : { left: `${displayedProgress}%`, transform: 'translateX(-50%)' }
+        }
       >
         <div
           className={`whitespace-nowrap px-2 py-0.5 text-xs font-semibold shadow-sm transition-transform duration-700 ease-out ${

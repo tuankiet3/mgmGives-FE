@@ -14,18 +14,11 @@ import type {
 } from '../types';
 import type { GetCampaignsParams } from './adminCampaignApi';
 
-const CATEGORY_COLORS = [
-  '#3B82F6', // blue
-  '#10B981', // emerald
-  '#F59E0B', // amber
-  '#8B5CF6', // violet
-  '#EF4444', // red
-  '#06B6D4', // cyan
-  '#EC4899', // pink
-  '#14B8A6', // teal
-  '#F97316', // orange
-  '#6366F1', // indigo
-];
+const getCategoryColor = (index: number) => {
+  // Golden-angle spacing keeps every category hue unique, even when the list is long.
+  const hue = Math.round((index * 137.508) % 360);
+  return `hsl(${hue} 68% 52%)`;
+};
 
 export async function getAdminDashboardData() {
   const overviewPromise = apiClient.get<ApiResponse<AdminDashboardOverview>>(
@@ -95,7 +88,7 @@ export async function getAdminDashboardData() {
     .map((cat, index) => ({
       name: cat.name,
       count: cat.campaignsCount ?? 0,
-      color: CATEGORY_COLORS[index % CATEGORY_COLORS.length] ?? '#3B82F6',
+      color: getCategoryColor(index),
     }));
 
   // Build monthly activity (from donations creation dates)

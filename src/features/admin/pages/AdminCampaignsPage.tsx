@@ -23,7 +23,9 @@ import {
 import { getCampaignsList } from '../api/adminCampaignApi';
 import RejectCampaignDialog from '../components/RejectCampaignDialog';
 import { useAdminCampaignMutations } from '../hooks/useAdminCampaignMutations';
-import type { AdminCampaignResponse, CampaignStatus } from '../types';
+import type { AdminCampaignResponse, CampaignStatus, CategoryResponse } from '../types';
+
+const VISIBLE_CATEGORY_LIMIT = 2;
 
 const STATUS_LABELS: Record<CampaignStatus, string> = {
   PENDING: 'Pending',
@@ -68,6 +70,61 @@ const formatCurrency = (amount: number) => {
 
 const sortCategoriesByName = <T extends { name: string }>(categories: T[]) =>
   [...categories].sort((a, b) => a.name.localeCompare(b.name));
+
+function CampaignCategoryBadges({ categories }: { categories: CategoryResponse[] }) {
+  const sortedCategories = sortCategoriesByName(categories);
+  const visibleCategories = sortedCategories.slice(0, VISIBLE_CATEGORY_LIMIT);
+  const hiddenCategories = sortedCategories.slice(VISIBLE_CATEGORY_LIMIT);
+
+  return (
+    <div className="flex flex-wrap gap-1">
+      {visibleCategories.map((category) => (
+        <Badge
+          key={category.id}
+          variant="outline"
+          className="border-gray-200 bg-gray-50/50 text-xs font-medium text-gray-600"
+        >
+          {category.name}
+        </Badge>
+      ))}
+
+      {hiddenCategories.length > 0 && (
+        <div className="group relative">
+          <button
+            type="button"
+            className="inline-flex rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            aria-label={`Show ${hiddenCategories.length} more categories`}
+          >
+            <Badge
+              variant="outline"
+              className="cursor-default border-blue-200 bg-blue-50 text-xs font-semibold text-blue-600 transition-colors group-hover:bg-blue-100"
+            >
+              +{hiddenCategories.length} more
+            </Badge>
+          </button>
+
+          <div
+            role="tooltip"
+            className="invisible absolute bottom-full left-0 z-30 mb-2 w-64 rounded-xl border border-gray-100 bg-white p-3 opacity-0 shadow-[0_10px_30px_rgba(15,23,42,0.14)] transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+          >
+            <p className="mb-2 text-xs font-bold text-gray-900">More categories</p>
+            <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+              {hiddenCategories.map((category) => (
+                <Badge
+                  key={category.id}
+                  variant="outline"
+                  className="border-gray-200 bg-gray-50/50 text-xs font-medium text-gray-600"
+                >
+                  {category.name}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminCampaignsPage() {
   const navigate = useNavigate();
@@ -321,7 +378,7 @@ export default function AdminCampaignsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-gray-50/50">
-              <TableHead className="font-semibold text-gray-600">Campaign</TableHead>
+              <TableHead className="w-[28%] font-semibold text-gray-600">Campaign</TableHead>
               <TableHead className="font-semibold text-gray-600">Category</TableHead>
               <TableHead className="font-semibold text-gray-600">Organizer</TableHead>
               <TableHead className="font-semibold text-gray-600">Progress</TableHead>
@@ -340,9 +397,11 @@ export default function AdminCampaignsPage() {
               campaigns.map((campaign) => (
                 <TableRow key={campaign.id} className="hover:bg-slate-50/50 transition-colors">
                   {/* Campaign Column */}
-                  <TableCell className="py-4">
-                    <div>
-                      <div className="font-semibold text-gray-900 text-sm">{campaign.title}</div>
+                  <TableCell className="w-[28%] max-w-0 py-4 align-top">
+                    <div className="min-w-0">
+                      <div className="break-words text-sm font-semibold leading-5 text-gray-900 [overflow-wrap:anywhere]">
+                        {campaign.title}
+                      </div>
                       <div className="text-xs text-gray-400 mt-0.5">
                         Submitted {formatDate(campaign.createdAt)}
                       </div>
@@ -351,17 +410,7 @@ export default function AdminCampaignsPage() {
 
                   {/* Category Column */}
                   <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {sortCategoriesByName(campaign.categories).map((cat) => (
-                        <Badge
-                          key={cat.id}
-                          variant="outline"
-                          className="text-xs bg-gray-50/50 border-gray-200 text-gray-600 font-medium"
-                        >
-                          {cat.name}
-                        </Badge>
-                      ))}
-                    </div>
+                    <CampaignCategoryBadges categories={campaign.categories} />
                   </TableCell>
 
                   {/* Organizer Column */}

@@ -1,4 +1,6 @@
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/shared/constants/routes';
 import {
   CategoryMixChart,
   DashboardHeader,
@@ -10,6 +12,7 @@ import {
 import { useAdminDashboard } from '../hooks/useAdminDashboard';
 
 export default function AdminDashboardPage() {
+  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useAdminDashboard();
 
   if (isLoading) {
@@ -72,7 +75,14 @@ export default function AdminDashboardPage() {
         <div className="lg:col-span-3 rounded-2xl bg-white border border-gray-100 p-6 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
           <PlatformActivityChart data={monthlyActivity} />
         </div>
-        <div className="lg:col-span-2 rounded-2xl bg-white border border-gray-100 p-6 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the full dashboard card is a navigation target */}
+        <div
+          className="cursor-pointer rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_8px_24px_rgba(15,23,42,0.08)] lg:col-span-2"
+          onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') navigate(ROUTES.ADMIN_CATEGORIES);
+          }}
+        >
           <CategoryMixChart data={categoryMix} totalCampaigns={overview.totalCampaigns} />
         </div>
       </div>
