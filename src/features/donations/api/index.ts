@@ -130,7 +130,7 @@ export async function hideDonationMessage(
 
 export async function submitManualProof(
   id: number,
-  proofUrl: string,
+  proofUrl?: string,
 ): Promise<StandardApiResponse<DonationResponseData>> {
   const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
     `/donations/${id}/proof`,

@@ -17,11 +17,11 @@ import { useCampaignQuery } from '@/features/campaign/hooks/useCampaigns';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
+import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { formatDateTime } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
-import { getAvatarUrl } from '@/shared/utils/media';
 import { AnnouncementEditorDialog } from '../components/AnnouncementEditorDialog';
 import { AnnouncementLikeButton } from '../components/AnnouncementLikeButton';
 import { AnnouncementMediaGrid } from '../components/AnnouncementMediaGrid';
@@ -32,14 +32,6 @@ import {
   useDeleteAnnouncementMutation,
   useUpdateAnnouncementMutation,
 } from '../hooks';
-
-const getInitials = (name?: string | null, fallback = 'MG') =>
-  (name || fallback)
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
 
 export default function AnnouncementDetailPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -143,17 +135,12 @@ export default function AnnouncementDetailPage() {
         <article className="rounded-2xl border border-gray-100 bg-white shadow-sm">
           <div className="grid grid-cols-[56px_1fr] gap-3 px-5 py-5">
             <div className="relative flex flex-col items-center">
-              {announcement.createdBy?.avatarUrl ? (
-                <img
-                  src={getAvatarUrl(announcement.createdBy.avatarUrl) || undefined}
-                  alt={announcement.createdBy.name || 'Avatar'}
-                  className="h-12 w-12 rounded-full object-cover shadow-sm ring-4 ring-white"
-                />
-              ) : (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-sm font-bold text-white shadow-sm ring-4 ring-white">
-                  {getInitials(announcement.createdBy?.name, campaign?.title)}
-                </div>
-              )}
+              <UserAvatar
+                name={announcement.createdBy?.name || campaign?.title}
+                avatarUrl={announcement.createdBy?.avatarUrl}
+                size="lg"
+                className="shadow-sm ring-4 ring-white"
+              />
               <div className="mt-3 h-full min-h-16 w-px flex-1 bg-gray-200" />
             </div>
 

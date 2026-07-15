@@ -35,7 +35,9 @@ export function AnnouncementReplyComposer({
     }
 
     try {
-      const newReply = await createReplyMutation.mutateAsync({ content: trimmed });
+      const newReply = await createReplyMutation.mutateAsync({
+        content: trimmed,
+      });
       setContent('');
       toast.success('Comment posted.');
       onSuccess?.(newReply);
@@ -78,7 +80,7 @@ export function AnnouncementReplyComposer({
           disabled={isPending}
           maxLength={1000}
           rows={1}
-          className="block w-full resize-none rounded-2xl border border-border bg-muted/30 px-4 py-2.5 pr-12 text-sm leading-relaxed transition-all placeholder:text-muted-foreground focus:border-primary focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50"
+          className="block w-full resize-none overflow-hidden rounded-2xl border border-border bg-muted/30 px-4 py-2.5 pr-12 text-sm leading-relaxed transition-all placeholder:text-muted-foreground focus:border-primary focus:bg-background focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
@@ -87,7 +89,7 @@ export function AnnouncementReplyComposer({
           }}
         />
 
-        <div className="absolute inset-y-0 right-2 flex items-center gap-1.5">
+        <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
           {content.length > 800 && (
             <span className="text-[10px] font-medium text-muted-foreground tabular-nums">
               {1000 - content.length}
@@ -97,7 +99,7 @@ export function AnnouncementReplyComposer({
             type="submit"
             size="sm"
             disabled={!content.trim() || isPending}
-            className="h-7 w-7 rounded-full p-0 flex items-center justify-center bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40"
+            className="h-7 w-7 rounded-full bg-transparent p-0 text-primary shadow-none transition-colors hover:bg-transparent hover:text-primary/80 disabled:opacity-40"
           >
             {isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

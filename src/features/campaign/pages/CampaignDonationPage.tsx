@@ -380,18 +380,13 @@ export default function CampaignDonationPage() {
       return;
     }
 
-    if (!transactionProofUrl) {
-      toast.error('Please upload your transaction receipt proof image to complete the donation.');
-      return;
-    }
-
     try {
       setIsSubmittingManualQR(true);
 
-      const res = await submitManualProof(createdDonationId, transactionProofUrl);
+      const res = await submitManualProof(createdDonationId, transactionProofUrl || undefined);
 
       if (res.success) {
-        toast.success('Your donation receipt has been submitted for verification! Thank you!');
+        toast.success('Your donation has been submitted for verification! Thank you!');
         refreshAfterConfirmedDonation();
         navigate(`/campaigns/${campaignId}`);
         return;
@@ -1006,7 +1001,7 @@ export default function CampaignDonationPage() {
                   </div>
                   <p className="text-sm text-gray-550 max-w-md mx-auto mb-6">
                     Please scan the QR code below or transfer manually using the details provided,
-                    then upload your transaction receipt.
+                    then submit your donation for verification. Receipt upload is optional.
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
@@ -1130,7 +1125,8 @@ export default function CampaignDonationPage() {
                   <div className="max-w-2xl mx-auto space-y-4 pt-6 border-t border-gray-100 text-left w-full">
                     <div className="space-y-2">
                       <Label htmlFor="proofImage">
-                        Transaction Receipt Image <span className="text-red-500">*</span>
+                        Transaction Receipt Image
+                        <span className="ml-1 text-xs font-normal text-gray-400">(optional)</span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         {transactionProofUrl ? (

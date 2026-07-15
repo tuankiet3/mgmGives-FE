@@ -16,11 +16,11 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
+import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { formatDateTime } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
-import { getAvatarUrl } from '@/shared/utils/media';
 import {
   useAnnouncementsQuery,
   useCreateAnnouncementMutation,
@@ -52,14 +52,6 @@ const shouldCollapseAnnouncement = (html: string) =>
   sanitizeAnnouncementContent(html).length > ANNOUNCEMENT_PREVIEW_HTML_LIMIT ||
   getBlockCount(html) > ANNOUNCEMENT_PREVIEW_BLOCK_LIMIT ||
   getMediaCount(html) > 0;
-
-const getInitials = (name?: string | null, fallback = 'MG') =>
-  (name || fallback)
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join('');
 
 const getCampaignAnnouncementPath = (campaignId: number, announcementId: number) =>
   ROUTES.CAMPAIGN_ANNOUNCEMENT_DETAIL.replace(':campaignId', String(campaignId)).replace(
@@ -166,17 +158,12 @@ export function CampaignAnnouncements({
                 className="grid grid-cols-[48px_1fr] gap-3 py-5 sm:grid-cols-[56px_1fr]"
               >
                 <div className="relative flex flex-col items-center">
-                  {announcement.createdBy?.avatarUrl ? (
-                    <img
-                      src={getAvatarUrl(announcement.createdBy.avatarUrl) || undefined}
-                      alt={announcement.createdBy.name || 'Avatar'}
-                      className="h-11 w-11 rounded-full object-cover shadow-sm border border-primary/20 ring-4 ring-background z-10 bg-background"
-                    />
-                  ) : (
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary shadow-sm border border-primary/20 ring-4 ring-background z-10 bg-background">
-                      {getInitials(announcement.createdBy?.name, campaignName)}
-                    </div>
-                  )}
+                  <UserAvatar
+                    name={announcement.createdBy?.name || campaignName}
+                    avatarUrl={announcement.createdBy?.avatarUrl}
+                    size="lg"
+                    className="z-10 h-11 w-11 border border-primary/20 bg-background shadow-sm ring-4 ring-background"
+                  />
                   <div className="mt-3 h-full w-0.5 bg-border flex-1" />
                 </div>
 

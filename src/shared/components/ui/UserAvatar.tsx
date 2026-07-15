@@ -39,7 +39,7 @@ export function UserAvatar({ name, avatarUrl, size = 'sm', className = '' }: Use
 
   return (
     <div
-      className={`${container} flex items-center justify-center rounded-full bg-primary/10 ${text} font-bold text-primary flex-shrink-0 ${className}`}
+      className={`${container} flex items-center justify-center rounded-full bg-blue-600 ${text} font-bold text-white flex-shrink-0 ${className}`}
     >
       {initials}
     </div>

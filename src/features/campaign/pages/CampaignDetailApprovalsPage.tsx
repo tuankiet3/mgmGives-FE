@@ -44,6 +44,12 @@ import NotFoundPage from '@/shared/layouts/NotFoundPage';
 
 const PAGE_SIZE = 10;
 
+const REJECT_REASON_TEMPLATES = [
+  'Transaction details do not match the submitted donation.',
+  'Transaction proof is unclear or incomplete.',
+  'Duplicate donation transaction detected.',
+];
+
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
     label: 'Successful',
@@ -748,6 +754,24 @@ export default function CampaignDetailApprovalsPage() {
                       : 'border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-gray-500">Quick templates</p>
+                  <div className="flex flex-wrap gap-2">
+                    {REJECT_REASON_TEMPLATES.map((template) => (
+                      <button
+                        key={template}
+                        type="button"
+                        onClick={() => {
+                          setRejectReason(template);
+                          setRejectReasonError(false);
+                        }}
+                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                      >
+                        {template}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="flex justify-end gap-2">
                   <Button
                     variant="outline"
