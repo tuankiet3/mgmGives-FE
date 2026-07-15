@@ -13,7 +13,6 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { followCampaign, unfollowCampaign } from '@/features/campaign/api';
 import { campaignQueryKeys } from '@/features/campaign/constants/queryKeys';
-import { followedCampaignsQueryKey } from '@/features/campaign/hooks/useFollowedCampaigns';
 import { Button } from '@/shared/components/ui/Button';
 import { formatCurrency } from '@/shared/utils/currency';
 import { getMediaUrl } from '@/shared/utils/media';
@@ -90,7 +89,7 @@ export function CampaignCard({
       });
 
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: followedCampaignsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.detail(String(campaign.id)) }),
       ]);
     } catch (_error) {

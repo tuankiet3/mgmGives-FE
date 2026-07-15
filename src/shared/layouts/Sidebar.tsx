@@ -1,4 +1,4 @@
-import { Compass, Heart, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
+import { Compass, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
@@ -10,7 +10,6 @@ const navItems = [
   { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard },
   { label: 'Browse Campaigns', to: ROUTES.CAMPAIGNS, icon: Compass },
   { label: 'My Campaigns', to: ROUTES.MY_CAMPAIGNS, icon: Star },
-  { label: 'Followed Campaigns', to: ROUTES.FOLLOWED_CAMPAIGNS, icon: Heart },
   { label: 'Joined Campaigns', to: ROUTES.JOINED_CAMPAIGNS, icon: Users },
 ];
 
@@ -23,9 +22,8 @@ export default function Sidebar() {
   const campaignMatch = pathname.match(/^\/campaigns\/(\d+)/);
   const campaignId = campaignMatch ? campaignMatch[1] : null;
 
-  // Detect if we navigated here from the Followed / Joined / My / Browse Campaigns page
+  // Detect if we navigated here from the Joined / My / Browse Campaigns page
   const navigationFrom = (state as { from?: string } | null)?.from;
-  const fromFollowed = navigationFrom === 'followed';
   const fromJoined = navigationFrom === 'joined';
   const fromMyCampaigns = navigationFrom === 'my-campaigns';
   const fromBrowse = navigationFrom === 'browse';
@@ -44,14 +42,12 @@ export default function Sidebar() {
     // the page we navigated from over incidental facts like campaign ownership.
     if (campaignId) {
       if (fromJoined) return to === ROUTES.JOINED_CAMPAIGNS;
-      if (fromFollowed) return to === ROUTES.FOLLOWED_CAMPAIGNS;
       if (fromMyCampaigns) return to === ROUTES.MY_CAMPAIGNS;
       if (fromBrowse) return to === ROUTES.CAMPAIGNS;
 
       // Fallbacks when no history state is available (e.g. direct load, refresh)
       if (isOwnCampaignDetail) return to === ROUTES.MY_CAMPAIGNS;
       if (campaignData?.isJoined) return to === ROUTES.JOINED_CAMPAIGNS;
-      if (campaignData?.isFollowed) return to === ROUTES.FOLLOWED_CAMPAIGNS;
       return to === ROUTES.CAMPAIGNS;
     }
 

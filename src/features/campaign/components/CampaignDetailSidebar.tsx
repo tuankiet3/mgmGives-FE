@@ -30,7 +30,6 @@ import {
   useDeleteCampaignMutation,
   useEndCampaignMutation,
 } from '@/features/campaign/hooks/useCampaigns';
-import { followedCampaignsQueryKey } from '@/features/campaign/hooks/useFollowedCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
 import { getCampaignDonations } from '@/features/donations/api';
 import type { DonationResponseData } from '@/features/donations/types/types';
@@ -173,7 +172,7 @@ export function CampaignDetailSidebar({
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
-        queryClient.invalidateQueries({ queryKey: followedCampaignsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
       toast.success('Followed campaign');
     } catch (_error) {
@@ -197,7 +196,7 @@ export function CampaignDetailSidebar({
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
-        queryClient.invalidateQueries({ queryKey: followedCampaignsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
       toast.success('Unfollowed campaign');
       setShowUnfollowConfirm(false);
@@ -238,7 +237,7 @@ export function CampaignDetailSidebar({
       );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
-        queryClient.invalidateQueries({ queryKey: followedCampaignsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
       toast.success('Joined campaign as volunteer');
     } catch (_error) {

@@ -15,5 +15,4 @@ export * from './CampaignFormWizard';
 export * from './CampaignMeetings';
 export * from './CampaignSearch';
 export * from './FinalPostEditorDialog';
-export * from './FollowedCampaignCard';
 export * from './tasks/TaskBoard';

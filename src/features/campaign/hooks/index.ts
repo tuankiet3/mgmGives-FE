@@ -4,4 +4,3 @@ export * from './useCampaignDonations';
 export * from './useCampaignMeetings';
 export * from './useCampaignQuery';
 export * from './useFinalPost';
-export * from './useFollowedCampaigns';

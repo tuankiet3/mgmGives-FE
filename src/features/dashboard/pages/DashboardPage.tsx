@@ -291,7 +291,7 @@ export default function DashboardPage() {
         </motion.div>
 
         {/* 2. Overview Stat Cards Redesign - Premium White Glass Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {/* Card: Total Donated */}
           <motion.div
             variants={itemVariants}
@@ -354,30 +354,6 @@ export default function DashboardPage() {
             </div>
             <div className="h-12 w-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100/30 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
               <Users className="h-5 w-5" />
-            </div>
-          </motion.div>
-
-          {/* Card: Followed Campaigns */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ y: -4, scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => navigate(ROUTES.FOLLOWED_CAMPAIGNS)}
-            className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] transition-all duration-300 group flex items-center justify-between gap-4 cursor-pointer"
-          >
-            <div className="space-y-1 relative z-10 min-w-0 flex-1">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
-                Followed Campaigns
-              </p>
-              <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
-                {data?.followedCampaignsCount || 0}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-medium truncate">
-                Campaigns you are following
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100/30 group-hover:bg-amber-500 group-hover:text-white transition-all duration-300">
-              <Bell className="h-5 w-5" />
             </div>
           </motion.div>
 
