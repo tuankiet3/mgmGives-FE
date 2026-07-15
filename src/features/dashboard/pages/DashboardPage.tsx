@@ -307,22 +307,41 @@ export default function DashboardPage() {
               <Tooltip
                 content={`Exact amount: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
               >
-                <h3
-                  className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex items-baseline gap-1 focus:outline-hidden cursor-help relative inline-flex"
-                  aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
-                >
-                  {/* Compact display shown when text container is narrow (< 200px) */}
-                  <span className="@[200px]:hidden">
-                    {formatCompactNumber(data?.totalDonatedAmount || 0)}
-                  </span>
-                  {/* Full display shown when text container is wide (>= 200px) */}
-                  <span className="hidden @[200px]:inline">
-                    {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
-                  </span>
-                  <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0 ml-0.5">
-                    VND
-                  </span>
-                </h3>
+                {(data?.totalDonatedAmount || 0) >= 1_000_000_000 ? (
+                  <h3
+                    className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[280px]:flex-row @[280px]:items-baseline gap-y-0.5 @[280px]:gap-x-1 focus:outline-hidden cursor-default relative"
+                    aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
+                  >
+                    {/* Compact display shown when text container is narrow (< 280px) */}
+                    <span className="@[280px]:hidden">
+                      {formatCompactNumber(data?.totalDonatedAmount || 0)}
+                    </span>
+                    {/* Full display shown when text container is wide (>= 280px) */}
+                    <span className="hidden @[280px]:inline">
+                      {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
+                    </span>
+                    <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
+                      VND
+                    </span>
+                  </h3>
+                ) : (
+                  <h3
+                    className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[160px]:flex-row @[160px]:items-baseline gap-y-0.5 @[160px]:gap-x-1 focus:outline-hidden cursor-default relative"
+                    aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
+                  >
+                    {/* Compact display shown when text container is narrow (< 160px) */}
+                    <span className="@[160px]:hidden">
+                      {formatCompactNumber(data?.totalDonatedAmount || 0)}
+                    </span>
+                    {/* Full display shown when text container is wide (>= 160px) */}
+                    <span className="hidden @[160px]:inline">
+                      {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
+                    </span>
+                    <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
+                      VND
+                    </span>
+                  </h3>
+                )}
               </Tooltip>
               <p className="text-[10px] text-slate-400 font-medium truncate">
                 Total amount contributed

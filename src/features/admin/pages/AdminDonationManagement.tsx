@@ -1,5 +1,19 @@
-import { useQuery } from '@tanstack/react-query';
-import { Coins, EyeOff, Filter, Gift, RefreshCw, ShieldAlert } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coins,
+  EyeOff,
+  Gift,
+  HandCoins,
+  Search,
+  ShieldAlert,
+  TrendingUp,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
@@ -7,8 +21,17 @@ import {
   type DonationType,
   getAdminDonations,
 } from '@/features/donations/api';
+import DonationRejectReason from '@/features/donations/components/DonationRejectReason';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
+import { Input } from '@/shared/components/ui/Input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/Select';
 import {
   Table,
   TableBody,
@@ -17,7 +40,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { useDebounce } from '@/shared/hooks';
+import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
+import { useAdminDashboard } from '../hooks/useAdminDashboard';
+
+const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
+  { value: '', label: 'All Types' },
+  { value: 'MONEY', label: 'Money' },
+  { value: 'GOODS', label: 'Goods' },
+];
+
+const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
+  { value: '', label: 'All Statuses' },
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SUCCESSFUL', label: 'Successful' },
+  { value: 'FAILED', label: 'Cancelled' },
+  { value: 'REJECTED', label: 'Rejected' },
+];
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
@@ -66,9 +106,42 @@ export default function AdminDonationManagement() {
     staleTime: 5000,
   });
 
+  const queryClient = useQueryClient();
+
+  // Fetch admin dashboard data (for total money donated)
+  const { data: dashboardData } = useAdminDashboard();
+
+  // Fetch pending donations count
+  const { data: pendingRes } = useQuery({
+    queryKey: ['adminDonationsCount', 'PENDING'],
+    queryFn: () => getAdminDonations({ status: 'PENDING', page: 0, size: 1 }),
+    staleTime: 5000,
+  });
+
+  // Fetch successful donations count
+  const { data: successfulRes } = useQuery({
+    queryKey: ['adminDonationsCount', 'SUCCESSFUL'],
+    queryFn: () => getAdminDonations({ status: 'SUCCESSFUL', page: 0, size: 1 }),
+    staleTime: 5000,
+  });
+
+  // Fetch total donations count
+  const { data: totalRes } = useQuery({
+    queryKey: ['adminDonationsCount', 'ALL'],
+    queryFn: () => getAdminDonations({ page: 0, size: 1 }),
+    staleTime: 5000,
+  });
+
+  const pendingCount = pendingRes?.result?.totalElements ?? 0;
+  const successfulCount = successfulRes?.result?.totalElements ?? 0;
+  const totalDonationsCount = totalRes?.result?.totalElements ?? 0;
+  const totalMoneyDonated = dashboardData?.overview?.totalDonation ?? 0;
+
   // Subscribe to real-time update events via WebSocket
   useDashboardSocket(() => {
-    refetch();
+    queryClient.invalidateQueries({ queryKey: ['adminDonations'] });
+    queryClient.invalidateQueries({ queryKey: ['adminDonationsCount'] });
+    queryClient.invalidateQueries({ queryKey: ['adminDashboard'] });
   });
 
   const donations = response?.result?.content || [];
@@ -90,13 +163,26 @@ export default function AdminDonationManagement() {
     }
   };
 
-  const formatVND = (value: number) => {
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-    })
-      .format(value)
-      .replace(/\s₫/, ' VND');
+  const renderMoneyAmount = (val: unknown): React.ReactNode => {
+    if (val === undefined || val === null) return '—';
+    const num = Number(val);
+    if (Number.isNaN(num)) return String(val);
+
+    return (
+      <Tooltip content={`Exact amount: ${formatFullCurrency(num)}`}>
+        <span className="inline-flex flex-wrap items-baseline gap-x-0.5 cursor-default leading-none">
+          {/* Compact version shown on tablet/mobile */}
+          <span className="lg:hidden text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+            {formatCompactNumber(num)}
+          </span>
+          {/* Full version shown on desktop (lg and up) */}
+          <span className="hidden lg:inline text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+            {new Intl.NumberFormat('vi-VN').format(num)}
+          </span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase">VND</span>
+        </span>
+      </Tooltip>
+    );
   };
 
   return (
@@ -109,82 +195,246 @@ export default function AdminDonationManagement() {
             Manage and monitor all donations across the system.
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => refetch()}
-          className="cursor-pointer flex items-center gap-2"
+      </div>
+
+      {/* ── STAT CARDS ─────────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total money donated */}
+        <div
+          className="relative rounded-2xl border border-slate-200/60 p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 @container"
+          style={{
+            background:
+              'linear-gradient(to bottom, transparent 4px, #ffffff 4px), linear-gradient(to right, #a7f3d0, #99f6e4)',
+          }}
         >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </Button>
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                Total Contributed
+              </p>
+              <div className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
+                {totalMoneyDonated >= 1_000_000_000 ? (
+                  <Tooltip
+                    content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VND')}`}
+                  >
+                    <span className="flex flex-col @[280px]:flex-row @[280px]:items-baseline gap-y-0.5 @[280px]:gap-x-1 focus:outline-hidden cursor-default relative">
+                      <span className="@[280px]:hidden">
+                        {formatCompactNumber(totalMoneyDonated)}
+                      </span>
+                      <span className="hidden @[280px]:inline">
+                        {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <Tooltip
+                    content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VND')}`}
+                  >
+                    <span className="flex flex-col @[160px]:flex-row @[160px]:items-baseline gap-y-0.5 @[160px]:gap-x-1 focus:outline-hidden cursor-default relative">
+                      <span className="@[160px]:hidden">
+                        {formatCompactNumber(totalMoneyDonated)}
+                      </span>
+                      <span className="hidden @[160px]:inline">
+                        {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                    </span>
+                  </Tooltip>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
+                Total system-wide funds
+              </p>
+            </div>
+            <div
+              className="shrink-0 rounded-xl p-2.5 bg-slate-50 border border-slate-100/60 text-emerald-600"
+              aria-hidden="true"
+            >
+              <TrendingUp className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Total donations count */}
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+          <div className="absolute top-0 left-0 right-0 h-[4px] rounded-t-2xl bg-gradient-to-r from-blue-300 to-indigo-300" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                Total Donations
+              </p>
+              <p className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
+                {totalDonationsCount}
+              </p>
+              <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
+                All-time submitted logs
+              </p>
+            </div>
+            <div
+              className="shrink-0 rounded-xl p-2.5 bg-slate-50 border border-slate-100/60 text-blue-600"
+              aria-hidden="true"
+            >
+              <HandCoins className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Pending Approval */}
+        <div
+          className={[
+            'relative overflow-hidden rounded-2xl border p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-300',
+            pendingCount > 0 ? 'border-amber-250 bg-amber-50/20' : 'border-slate-200/60 bg-white',
+          ].join(' ')}
+        >
+          <div className="absolute top-0 left-0 right-0 h-[4px] rounded-t-2xl bg-gradient-to-r from-amber-300 to-orange-300" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                Pending Approval
+              </p>
+              <p
+                className={`text-xl sm:text-2xl font-extrabold tracking-tight mt-2 ${
+                  pendingCount > 0 ? 'text-amber-700' : 'text-slate-900'
+                }`}
+              >
+                {pendingCount}
+              </p>
+              <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
+                {pendingCount > 0 ? 'Requires admin review' : 'No pending actions'}
+              </p>
+            </div>
+            <div
+              className={`shrink-0 rounded-xl p-2.5 border ${
+                pendingCount > 0
+                  ? 'bg-amber-100/60 border-amber-200/40 text-amber-700'
+                  : 'bg-slate-50 border-slate-100/60 text-amber-600'
+              }`}
+              aria-hidden="true"
+            >
+              <Clock className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
+
+        {/* Card 4: Successful */}
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/60 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.02)] hover:shadow-md hover:-translate-y-0.5 transition-all duration-300">
+          <div className="absolute top-0 left-0 right-0 h-[4px] rounded-t-2xl bg-gradient-to-r from-green-300 to-emerald-300" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
+                Successful
+              </p>
+              <p className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
+                {successfulCount}
+              </p>
+              <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
+                Verified contributions
+              </p>
+            </div>
+            <div
+              className="shrink-0 rounded-xl p-2.5 bg-slate-50 border border-slate-100/60 text-emerald-600"
+              aria-hidden="true"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center gap-4 bg-white p-4 rounded-xl border shadow-sm">
-        <div className="flex items-center gap-2 text-sm text-gray-500 font-medium">
-          <Filter className="h-4 w-4 text-gray-400" />
-          Filters:
-        </div>
-
-        {/* Status Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value as DonationStatus | '');
-            setPage(0);
-          }}
-          className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
-        >
-          <option value="">All Statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="SUCCESSFUL">Successful</option>
-          <option value="FAILED">Cancelled</option>
-          <option value="REJECTED">Rejected</option>
-        </select>
-
-        {/* Type Filter */}
-        <select
-          value={typeFilter}
-          onChange={(e) => {
-            setTypeFilter(e.target.value as DonationType | '');
-            setPage(0);
-          }}
-          className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
-        >
-          <option value="">All Types</option>
-          <option value="MONEY">Money</option>
-          <option value="GOODS">Goods</option>
-        </select>
-
-        {/* Search Filter */}
-        <input
-          type="text"
-          placeholder="Search donor, campaign, or ref ID..."
-          value={searchFilter}
-          onChange={(e) => {
-            setSearchFilter(e.target.value);
-            setPage(0);
-          }}
-          className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 w-full sm:w-80"
-        />
-
-        {/* Clear Filters */}
-        {statusFilter || typeFilter || searchFilter ? (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setStatusFilter('');
-              setTypeFilter('');
-              setSearchFilter('');
+      <div className="flex flex-col lg:flex-row gap-4 items-center bg-white p-5 rounded-2xl border border-slate-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.015)] hover:border-slate-300/80 transition-all duration-300">
+        {/* Search input */}
+        <div className="flex-1 w-full">
+          <Input
+            id="donation-search"
+            type="search"
+            placeholder="Search donor, campaign, or ref ID..."
+            value={searchFilter}
+            onChange={(e) => {
+              setSearchFilter(e.target.value);
               setPage(0);
             }}
-            className="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 cursor-pointer h-9 px-3"
-          >
-            Clear Filters
-          </Button>
-        ) : null}
+            startAdornment={<Search className="h-4 w-4 text-slate-400" aria-hidden="true" />}
+            className="rounded-xl"
+          />
+        </div>
 
-        <span className="text-xs text-gray-400 ml-auto">Found {totalElements} contributions</span>
+        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:shrink-0">
+          {/* Type Select */}
+          <Select
+            value={typeFilter}
+            onValueChange={(val) => {
+              setTypeFilter(val === '__all__' ? '' : (val as DonationType));
+              setPage(0);
+            }}
+          >
+            <SelectTrigger
+              id="filter-type"
+              aria-label="Filter by donation type"
+              className="w-full sm:w-[140px] cursor-pointer rounded-xl"
+            >
+              <SelectValue placeholder="All Types" />
+            </SelectTrigger>
+            <SelectContent>
+              {ALL_TYPES.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value === '' ? '__all__' : opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Status Select */}
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => {
+              setStatusFilter(val === '__all__' ? '' : (val as DonationStatus));
+              setPage(0);
+            }}
+          >
+            <SelectTrigger
+              id="filter-status"
+              aria-label="Filter by donation status"
+              className="w-full sm:w-[140px] cursor-pointer rounded-xl"
+            >
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              {ALL_STATUSES.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value === '' ? '__all__' : opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Clear Filters */}
+          {(statusFilter !== '' || typeFilter !== '' || searchFilter !== '') && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setStatusFilter('');
+                setTypeFilter('');
+                setSearchFilter('');
+                setPage(0);
+              }}
+              aria-label="Clear all filters"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 rounded-lg cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Result count */}
+      <div className="flex items-center gap-2 mt-1 px-1">
+        <span className="text-xs text-slate-400">
+          Found <span className="font-semibold text-slate-600">{totalElements}</span> contributions
+        </span>
       </div>
 
       {/* Main Table */}
@@ -214,19 +464,31 @@ export default function AdminDonationManagement() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="border rounded-xl overflow-hidden bg-white shadow-sm">
-            <Table>
+          <div className="rounded-2xl border border-slate-200/60 overflow-x-auto bg-white shadow-[0_2px_8px_rgba(0,0,0,0.015)] w-full max-w-full">
+            <Table className="min-w-[950px] md:min-w-full table-fixed">
               <TableHeader>
-                <TableRow className="bg-gray-50/75">
-                  <TableHead className="font-semibold text-gray-700">Donor</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Campaign</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Type</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Contribution</TableHead>
-                  <TableHead className="font-semibold text-gray-700">
-                    Ref / Transaction ID
+                <TableRow className="bg-slate-50/75 border-b border-slate-200/60 hover:bg-slate-50/75">
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[150px]">
+                    Donor
                   </TableHead>
-                  <TableHead className="font-semibold text-gray-700">Submitted At</TableHead>
-                  <TableHead className="font-semibold text-gray-700">Status</TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[21%] min-w-[170px]">
+                    Campaign
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[10%] min-w-[90px]">
+                    Type
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[150px]">
+                    Contribution
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[15%] min-w-[130px]">
+                    Transaction Ref
+                  </TableHead>
+                  <TableHead className="text-center text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[110px]">
+                    Status
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[170px]">
+                    Donated At
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -236,11 +498,19 @@ export default function AdminDonationManagement() {
                     className: '',
                   };
                   return (
-                    <TableRow key={donation.id} className="hover:bg-gray-50/50">
-                      <TableCell className="font-medium text-gray-900">
-                        <div className="flex flex-col">
-                          <span>{donation.isAnonymous ? 'Anonymous' : donation.userName}</span>
-                          <span className="text-xs text-gray-400 font-normal truncate max-w-[150px]">
+                    <TableRow
+                      key={donation.id}
+                      className="group border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors duration-150"
+                    >
+                      <TableCell className="font-semibold text-slate-800 text-sm leading-snug py-3.5 px-4">
+                        <div className="flex flex-col min-w-0">
+                          <span
+                            className="truncate text-slate-800 text-sm font-semibold group-hover:text-slate-900 transition-colors"
+                            title={donation.isAnonymous ? 'Anonymous' : donation.userName}
+                          >
+                            {donation.isAnonymous ? 'Anonymous' : donation.userName}
+                          </span>
+                          <span className="text-xs text-slate-400 font-normal truncate max-w-[150px] mt-0.5">
                             {donation.isAnonymous ? (
                               <span className="flex items-center gap-1 text-[10px]">
                                 <EyeOff className="h-3 w-3" /> Anonymous
@@ -251,52 +521,75 @@ export default function AdminDonationManagement() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-900 font-medium">
-                        {donation.campaignName}
+                      <TableCell className="py-3.5 px-4">
+                        <div
+                          className="line-clamp-2 break-words text-sm font-semibold text-slate-800 leading-snug group-hover:text-slate-900 transition-colors"
+                          title={donation.campaignName}
+                        >
+                          {donation.campaignName}
+                        </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5 text-sm text-gray-600">
+                      <TableCell className="py-3.5 px-4">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
                           {donation.type === 'MONEY' ? (
                             <>
-                              <Coins className="h-4 w-4 text-emerald-500" />
+                              <Coins className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                               Money
                             </>
                           ) : (
                             <>
-                              <Gift className="h-4 w-4 text-indigo-500" />
+                              <Gift className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
                               Goods
                             </>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="py-3.5 px-4">
                         {donation.type === 'MONEY' ? (
-                          <span className="font-semibold text-gray-950">
-                            {donation.amount != null ? formatVND(Number(donation.amount)) : '—'}
-                          </span>
+                          renderMoneyAmount(donation.amount)
                         ) : (
                           <span
-                            className="text-gray-600 text-sm line-clamp-1 max-w-[150px]"
+                            className="text-slate-600 text-xs line-clamp-1 max-w-[130px] font-medium"
                             title={donation.detail ?? undefined}
                           >
                             {donation.detail}
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="text-sm font-mono text-gray-500">
-                        {donation.transactionId || '—'}
+                      <TableCell className="text-xs font-mono text-slate-500 py-3.5 px-4">
+                        <div
+                          className="truncate max-w-[130px]"
+                          title={
+                            donation.transactionDescription || donation.transactionId || undefined
+                          }
+                        >
+                          {donation.transactionDescription || donation.transactionId || '—'}
+                        </div>
                       </TableCell>
-                      <TableCell className="text-xs text-gray-500">
-                        {formatDate(donation.createdAt)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5 items-start">
-                          <Badge className={badge.className}>{badge.label}</Badge>
+                      <TableCell className="py-3.5 px-4 text-center">
+                        <div className="flex flex-col gap-0.5 items-center justify-center">
+                          {donation.status === 'REJECTED' ? (
+                            <DonationRejectReason
+                              rejectReason={donation.rejectReason}
+                              confirmedAt={donation.confirmedAt}
+                            />
+                          ) : (
+                            <Badge className={badge.className}>{badge.label}</Badge>
+                          )}
                           {donation.status === 'SUCCESSFUL' && donation.confirmedByName && (
-                            <span className="text-[10px] text-gray-400">
+                            <span className="text-[10px] text-slate-400 mt-0.5">
                               By: {donation.confirmedByName}
                             </span>
                           )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5 px-4">
+                        <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
+                          <Calendar
+                            className="h-3.5 w-3.5 text-slate-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{formatDate(donation.createdAt)}</span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -306,32 +599,86 @@ export default function AdminDonationManagement() {
             </Table>
           </div>
 
-          {/* Simple Pagination controls */}
-          {totalPages > 1 && (
-            <div className="flex justify-between items-center px-2 py-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(p - 1, 0))}
-                disabled={page === 0}
-                className="cursor-pointer"
+          {/* ── PAGINATION ──────────────────────────────────────────────────── */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 px-1">
+            {/* Record count info */}
+            <p className="text-xs text-slate-400 order-2 sm:order-1">
+              Showing{' '}
+              <span className="font-medium text-slate-600">
+                {page * size + 1}–{Math.min((page + 1) * size, totalElements)}
+              </span>{' '}
+              of <span className="font-medium text-slate-600">{totalElements}</span> contribution
+              {totalElements !== 1 ? 's' : ''}
+            </p>
+
+            {/* Page controls */}
+            {totalPages > 1 && (
+              <nav
+                aria-label="Pagination"
+                className="inline-flex items-center gap-1 order-1 sm:order-2"
               >
-                Previous
-              </Button>
-              <span className="text-xs text-gray-500">
-                Page {page + 1} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
-                disabled={page === totalPages - 1}
-                className="cursor-pointer"
-              >
-                Next
-              </Button>
-            </div>
-          )}
+                {/* Prev */}
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(p - 1, 0))}
+                  disabled={page === 0}
+                  aria-label="Previous page"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+
+                {/* Page number pills */}
+                {Array.from({ length: totalPages }, (_, i) => i).map((pIndex) => {
+                  const displayPage = pIndex + 1;
+                  // Show: first, last, current ±1, and ellipsis
+                  const isFirst = pIndex === 0;
+                  const isLast = pIndex === totalPages - 1;
+                  const isNearCurrent = Math.abs(pIndex - page) <= 1;
+
+                  if (!isFirst && !isLast && !isNearCurrent) {
+                    if (pIndex === 1 || pIndex === totalPages - 2) {
+                      return (
+                        <span key={pIndex} className="px-1 text-xs text-slate-400 select-none">
+                          …
+                        </span>
+                      );
+                    }
+                    return null;
+                  }
+
+                  return (
+                    <button
+                      key={pIndex}
+                      type="button"
+                      onClick={() => setPage(pIndex)}
+                      aria-label={`Page ${displayPage}`}
+                      aria-current={pIndex === page ? 'page' : undefined}
+                      className={[
+                        'inline-flex items-center justify-center h-8 min-w-8 px-2.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+                        pIndex === page
+                          ? 'bg-blue-600 text-white border border-blue-600 shadow-sm shadow-blue-500/20'
+                          : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                      ].join(' ')}
+                    >
+                      {displayPage}
+                    </button>
+                  );
+                })}
+
+                {/* Next */}
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
+                  disabled={page === totalPages - 1}
+                  aria-label="Next page"
+                  className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </nav>
+            )}
+          </div>
         </div>
       )}
     </div>
