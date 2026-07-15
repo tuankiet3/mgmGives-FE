@@ -1,4 +1,4 @@
-import type { BoardLabel } from './mockData';
+import type { BoardLabel } from '../../types/campaignTask';
 
 interface TaskLabelProps {
   label: BoardLabel;

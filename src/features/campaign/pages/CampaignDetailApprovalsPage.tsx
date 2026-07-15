@@ -74,7 +74,7 @@ export default function CampaignDetailApprovalsPage() {
   const { state } = useLocation();
   const campaignId = Number(id);
   const queryClient = useQueryClient();
-  const { isLoading: isLoadingUser } = useAuthUser();
+  const { data: user, isLoading: isLoadingUser } = useAuthUser();
 
   useDashboardSocket(() => {
     if (campaignId) {
@@ -90,8 +90,9 @@ export default function CampaignDetailApprovalsPage() {
   const { data: response, isLoading: isLoadingCampaign } = useCampaignDetails(id || '');
   const campaign = response?.result;
 
+  const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);

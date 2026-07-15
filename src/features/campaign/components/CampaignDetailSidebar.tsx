@@ -61,8 +61,9 @@ export function CampaignDetailSidebar({
   const [isShareOpen, setIsShareOpen] = useState(false);
 
   const isOwnCampaign = user?.id === campaign.creatorId;
+  const isCampaignCreator = campaign.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign.campaignAdmin;
+  const isCampaignAdmin = !!isCampaignCreator || isCampaignMemberAdmin || !!campaign.campaignAdmin;
 
   const { data: pendingDonations = [] } = useQuery({
     queryKey: ['campaignPendingDonations', campaign.id],

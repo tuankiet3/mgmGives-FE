@@ -37,6 +37,7 @@ export interface RichTextEditorProps {
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  readOnly?: boolean;
   error?: boolean;
 }
 
@@ -110,8 +111,11 @@ export function RichTextEditor({
   onChange,
   placeholder = 'Write campaign description...',
   disabled = false,
+  readOnly = false,
   error = false,
 }: RichTextEditorProps) {
+  const isReadOnly = disabled || readOnly;
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -137,7 +141,7 @@ export function RichTextEditor({
       }),
     ],
     content: value,
-    editable: !disabled,
+    editable: !isReadOnly,
     onUpdate: ({ editor }) => {
       const html = editor.getHTML();
       const sanitized = DOMPurify.sanitize(html, {
@@ -158,8 +162,8 @@ export function RichTextEditor({
   }, [value, editor]);
 
   React.useEffect(() => {
-    editor?.setEditable(!disabled);
-  }, [disabled, editor]);
+    editor?.setEditable(!isReadOnly);
+  }, [editor, isReadOnly]);
 
   if (!editor) {
     return null;
@@ -255,117 +259,119 @@ export function RichTextEditor({
       `}</style>
 
       {/* Toolbar — onMouseDown preventDefault keeps editor focus so commands always apply */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/50 p-1.5 rounded-t-md">
-        <Button
-          type="button"
-          variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 w-8 p-0"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          title="Bold"
-          disabled={disabled}
-        >
-          <Bold className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant={editor.isActive('italic') ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 w-8 p-0"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          title="Italic"
-          disabled={disabled}
-        >
-          <Italic className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant={editor.isActive('underline') ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 w-8 p-0"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleUnderline().run()}
-          title="Underline"
-          disabled={disabled}
-        >
-          <UnderlineIcon className="h-4 w-4" />
-        </Button>
-        <ToolbarDropdown
-          label="Heading"
-          icon={activeHeadingIcon}
-          active={editor.isActive('heading')}
-          disabled={disabled}
-          items={[
-            {
-              label: 'Normal Text',
-              icon: Type,
-              isActive: editor.isActive('paragraph'),
-              onSelect: () => editor.chain().focus().setParagraph().run(),
-            },
-            {
-              label: 'Heading 2',
-              icon: Heading2,
-              isActive: editor.isActive('heading', { level: 2 }),
-              onSelect: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
-            },
-            {
-              label: 'Heading 3',
-              icon: Heading3,
-              isActive: editor.isActive('heading', { level: 3 }),
-              onSelect: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
-            },
-          ]}
-        />
-        <ToolbarDropdown
-          label="List"
-          icon={activeListIcon}
-          active={editor.isActive('bulletList') || editor.isActive('orderedList')}
-          disabled={disabled}
-          items={[
-            {
-              label: 'Ordered list',
-              icon: ListOrdered,
-              isActive: editor.isActive('orderedList'),
-              onSelect: () => editor.chain().focus().toggleOrderedList().run(),
-            },
-            {
-              label: 'Unordered list',
-              icon: List,
-              isActive: editor.isActive('bulletList'),
-              onSelect: () => editor.chain().focus().toggleBulletList().run(),
-            },
-          ]}
-        />
-        <div className="w-[1px] h-6 bg-border mx-1" />
-        <Button
-          type="button"
-          variant={editor.isActive('link') ? 'secondary' : 'ghost'}
-          size="sm"
-          className="h-8 w-8 p-0"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={setLink}
-          title="Link"
-          disabled={disabled}
-        >
-          <LinkIcon className="h-4 w-4" />
-        </Button>
-        {editor.isActive('link') && (
+      {!readOnly && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-input bg-muted/50 p-1.5 rounded-t-md">
           <Button
             type="button"
-            variant="ghost"
+            variant={editor.isActive('bold') ? 'secondary' : 'ghost'}
             size="sm"
-            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+            className="h-8 w-8 p-0"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor.chain().focus().unsetLink().run()}
-            title="Remove Link"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            title="Bold"
             disabled={disabled}
           >
-            <UnlinkIcon className="h-4 w-4" />
+            <Bold className="h-4 w-4" />
           </Button>
-        )}
-      </div>
+          <Button
+            type="button"
+            variant={editor.isActive('italic') ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-8 w-8 p-0"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            title="Italic"
+            disabled={disabled}
+          >
+            <Italic className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant={editor.isActive('underline') ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-8 w-8 p-0"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => editor.chain().focus().toggleUnderline().run()}
+            title="Underline"
+            disabled={disabled}
+          >
+            <UnderlineIcon className="h-4 w-4" />
+          </Button>
+          <ToolbarDropdown
+            label="Heading"
+            icon={activeHeadingIcon}
+            active={editor.isActive('heading')}
+            disabled={disabled}
+            items={[
+              {
+                label: 'Normal Text',
+                icon: Type,
+                isActive: editor.isActive('paragraph'),
+                onSelect: () => editor.chain().focus().setParagraph().run(),
+              },
+              {
+                label: 'Heading 2',
+                icon: Heading2,
+                isActive: editor.isActive('heading', { level: 2 }),
+                onSelect: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+              },
+              {
+                label: 'Heading 3',
+                icon: Heading3,
+                isActive: editor.isActive('heading', { level: 3 }),
+                onSelect: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+              },
+            ]}
+          />
+          <ToolbarDropdown
+            label="List"
+            icon={activeListIcon}
+            active={editor.isActive('bulletList') || editor.isActive('orderedList')}
+            disabled={disabled}
+            items={[
+              {
+                label: 'Ordered list',
+                icon: ListOrdered,
+                isActive: editor.isActive('orderedList'),
+                onSelect: () => editor.chain().focus().toggleOrderedList().run(),
+              },
+              {
+                label: 'Unordered list',
+                icon: List,
+                isActive: editor.isActive('bulletList'),
+                onSelect: () => editor.chain().focus().toggleBulletList().run(),
+              },
+            ]}
+          />
+          <div className="w-[1px] h-6 bg-border mx-1" />
+          <Button
+            type="button"
+            variant={editor.isActive('link') ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-8 w-8 p-0"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={setLink}
+            title="Link"
+            disabled={disabled}
+          >
+            <LinkIcon className="h-4 w-4" />
+          </Button>
+          {editor.isActive('link') && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => editor.chain().focus().unsetLink().run()}
+              title="Remove Link"
+              disabled={disabled}
+            >
+              <UnlinkIcon className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Editor Content Area */}
       <div className="min-h-[150px] px-3 py-2 text-sm leading-relaxed prose prose-sm max-w-none">

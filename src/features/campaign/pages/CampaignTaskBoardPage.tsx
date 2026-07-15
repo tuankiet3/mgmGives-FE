@@ -5,8 +5,8 @@ import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
-import type { TaskUser } from '../components/tasks/mockData';
 import { TaskBoard } from '../components/tasks/TaskBoard';
+import type { TaskUser } from '../types/campaignTask';
 
 export default function CampaignTaskBoardPage() {
   const { campaignId } = useParams<{ campaignId: string }>();
@@ -18,12 +18,10 @@ export default function CampaignTaskBoardPage() {
 
   const { data: user } = useAuthUser();
 
-  // Campaign-admin access is scoped to the current campaign, never the global ADMIN role.
+  // Determine admin access using the same logic as the rest of the application
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
-  const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
 
-  // True when the current user has any form of campaign admin privilege
-  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = !!isCampaignCreator || !!campaign?.campaignAdmin;
 
   if (isLoading) {
     return (
@@ -48,10 +46,10 @@ export default function CampaignTaskBoardPage() {
   const currentUserMapped: TaskUser | null = user
     ? {
         id: user.id,
-        name: user.fullName || user.email || 'Member',
+        fullName: user.fullName || user.email || 'Member',
         email: user.email || '',
         avatarUrl: user.avatarUrl || undefined,
-        role: isCampaignAdmin ? 'ADMIN' : 'VOLUNTEER',
+        role: isCampaignAdmin ? 'CAMPAIGN_ADMIN' : 'VOLUNTEER',
       }
     : null;
 
@@ -82,6 +80,8 @@ export default function CampaignTaskBoardPage() {
         <TaskBoard
           campaignId={campaign.id}
           campaignTitle={campaign.title}
+          campaignStartDate={campaign.startDate}
+          campaignEndDate={campaign.endDate}
           isCampaignAdmin={isCampaignAdmin}
           currentUser={currentUserMapped}
         />

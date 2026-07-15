@@ -1,8 +1,8 @@
 import { useDraggable } from '@dnd-kit/core';
-import { Calendar, Lock, Pencil, Trash2, User } from 'lucide-react';
+import { Archive, Calendar, Lock, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { BoardLabel, Task, TaskUser, TaskView } from '../../types/campaignTask';
 import { AssigneeAvatarGroup } from './AssigneeAvatarGroup';
-import type { BoardLabel, Task, TaskUser } from './mockData';
 import { TaskLabel } from './TaskLabel';
 
 interface TaskCardProps {
@@ -14,13 +14,18 @@ interface TaskCardProps {
   /** When true the card renders as a static DragOverlay clone (no drag hooks). */
   isOverlay?: boolean;
   onEdit?: (task: Task) => void;
-  onDelete?: (taskId: string) => void;
+  onDelete?: (taskId: number) => void;
+  onArchive?: (taskId: number) => void;
+  onUnarchive?: (taskId: number) => void;
+  view?: TaskView;
+  dragDisabled?: boolean;
   onClick?: () => void;
 }
 
 // ─── Due-date badge helper ─────────────────────────────────────────────────────
 
 function getDueDateStatus(dateStr: string) {
+  if (!dateStr) return { text: 'No due date', bg: 'bg-slate-50 text-slate-400 border-slate-100' };
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = new Date(dateStr);
@@ -61,9 +66,8 @@ function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmPr
         <div className="space-y-1.5">
           <h3 className="text-sm font-bold text-slate-800">Delete Task</h3>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Are you sure you want to delete{' '}
-            <span className="font-semibold text-slate-700">"{taskTitle}"</span>? This action cannot
-            be undone.
+            Permanently delete <span className="font-semibold text-slate-700">"{taskTitle}"</span>?
+            This action cannot be undone.
           </p>
         </div>
         <div className="flex justify-end gap-2 pt-1">
@@ -98,13 +102,17 @@ export function TaskCard({
   isOverlay = false,
   onEdit,
   onDelete,
+  onArchive,
+  onUnarchive,
+  view = 'active',
   onClick,
+  dragDisabled = false,
 }: TaskCardProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   // Only campaign admins or task assignees may drag cards
   const isAssignee = currentUser ? task.assignees.some((u) => u.id === currentUser.id) : false;
-  const canDrag = isCampaignAdmin || isAssignee;
+  const canDrag = !dragDisabled && (isCampaignAdmin || isAssignee);
 
   // Always call useDraggable unconditionally (Rules of Hooks)
   // When rendering as a DragOverlay clone, the hook result is ignored in favour of the static fallback below
@@ -128,9 +136,9 @@ export function TaskCard({
   const dateStatus = getDueDateStatus(task.dueDate);
 
   const cardClassName = isOverlay
-    ? 'bg-white rounded-2xl p-4 border border-slate-200 shadow-[0_16px_36px_rgba(0,0,0,0.08)] cursor-grabbing'
+    ? 'relative bg-white rounded-xl p-3 border border-slate-200 shadow-[0_16px_36px_rgba(0,0,0,0.08)] cursor-grabbing'
     : [
-        'group bg-white rounded-2xl p-4 border border-slate-100',
+        'group relative bg-white rounded-xl p-3 border border-slate-100',
         'shadow-[0_1px_3px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)]',
         'transition-all duration-300',
         'hover:shadow-[0_10px_28px_rgba(149,157,165,0.08)] hover:border-slate-200/90',
@@ -143,7 +151,7 @@ export function TaskCard({
       {/* Delete confirmation dialog (portal-style, rendered above everything) */}
       {showDeleteConfirm && (
         <DeleteConfirmDialog
-          taskTitle={task.summary}
+          taskTitle={task.title}
           onConfirm={() => {
             setShowDeleteConfirm(false);
             onDelete?.(task.id);
@@ -169,94 +177,104 @@ export function TaskCard({
         }}
         className={cardClassName}
       >
-        {/* ── Header: Labels + action buttons ── */}
-        <div className="flex justify-between items-start gap-2 mb-2.5">
-          <div className="flex flex-wrap gap-1 max-w-[75%]">
+        {/* Hover actions are positioned independently so they do not increase card height. */}
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+          {!isOverlay &&
+            isCampaignAdmin &&
+            (view === 'archived' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUnarchive?.(task.id);
+                }}
+                className="text-slate-350 hover:text-emerald-600 hover:bg-slate-100 p-0.5 rounded cursor-pointer"
+                title="Unarchive task"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onArchive?.(task.id);
+                }}
+                className="text-slate-350 hover:text-amber-600 hover:bg-slate-100 p-0.5 rounded cursor-pointer"
+                title="Archive task"
+              >
+                <Archive className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          {!isOverlay && isCampaignAdmin && view === 'active' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit?.(task);
+              }}
+              className="text-slate-350 hover:text-primary hover:bg-slate-100 p-0.5 rounded transition-all duration-150 cursor-pointer"
+              title="Edit task"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
+          {!isOverlay && isCampaignAdmin && view === 'archived' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowDeleteConfirm(true);
+              }}
+              className="text-slate-350 hover:text-rose-600 hover:bg-slate-100 p-0.5 rounded transition-all duration-150 cursor-pointer"
+              title="Permanently delete task"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Lock icon — shown when the current user has no drag permission. */}
+        {!isOverlay && !isCampaignAdmin && !canDrag && (
+          <div
+            className="absolute right-3 top-3 text-slate-300 p-0.5"
+            title="Only admins or assignees can drag this card"
+          >
+            <Lock className="h-3.5 w-3.5" />
+          </div>
+        )}
+
+        {task.labels.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1 pr-14">
             {task.labels.map((labelId) => {
               const label = boardLabels.find((l) => l.id === labelId);
               if (!label) return null;
               return <TaskLabel key={labelId} label={label} isColorblindMode={isColorblindMode} />;
             })}
           </div>
+        )}
 
-          {/* Edit & Delete — visible only on hover, admin only */}
-          <div className="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
-            {!isOverlay && isCampaignAdmin && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit?.(task);
-                }}
-                className="text-slate-350 hover:text-primary hover:bg-slate-100 p-0.5 rounded transition-all duration-150 cursor-pointer"
-                title="Edit task"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {!isOverlay && isCampaignAdmin && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowDeleteConfirm(true);
-                }}
-                className="text-slate-350 hover:text-rose-600 hover:bg-slate-100 p-0.5 rounded transition-all duration-150 cursor-pointer"
-                title="Delete task"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Lock icon — shown when the current user has no drag permission */}
-          {!isOverlay && !isCampaignAdmin && !canDrag && (
-            <div
-              className="text-slate-300 p-0.5 shrink-0"
-              title="Only admins or assignees can drag this card"
-            >
-              <Lock className="h-3.5 w-3.5" />
-            </div>
-          )}
-        </div>
-
-        {/* ── Task title ── */}
-        <h4 className="font-bold text-slate-800 text-sm mb-3.5 leading-snug line-clamp-2">
-          {task.summary}
+        <h4 className="pr-14 font-bold text-slate-800 text-sm leading-snug line-clamp-2">
+          {task.title}
         </h4>
 
-        {/* Description is intentionally hidden on the board card to keep the layout compact. */}
-
-        {/* ── Footer: Due date + Reporter + Assignees ── */}
-        <div className="flex flex-col gap-2.5 pt-3 border-t border-slate-100/70">
-          <div className="flex items-center justify-between gap-2">
-            {/* Due-date badge */}
-            <div
-              className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[10px] font-semibold tracking-wide ${dateStatus.bg}`}
-            >
-              <Calendar className="h-3 w-3 shrink-0" />
-              <span>{dateStatus.text}</span>
-            </div>
-
-            {/* Reporter */}
-            <div className="flex items-center gap-1 text-[10px] text-slate-400 font-medium">
-              <User className="h-3 w-3 shrink-0" />
-              <span>Reporter:&nbsp;</span>
-              <span className="font-semibold text-slate-550">
-                {task.reporter.name.split(' ').pop()}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] text-slate-400 font-medium">Assignees:</span>
-            {task.assignees.length > 0 ? (
-              <AssigneeAvatarGroup assignees={task.assignees} />
-            ) : (
-              <span className="text-[10px] text-slate-400 italic">Unassigned</span>
+        {(task.dueDate || task.assignees.length > 0) && (
+          <div className="mt-3 flex items-center gap-2">
+            {task.dueDate && (
+              <div
+                className={`flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${dateStatus.bg}`}
+              >
+                <Calendar className="h-3 w-3 shrink-0" />
+                <span>{dateStatus.text}</span>
+              </div>
+            )}
+            {task.assignees.length > 0 && (
+              <div className="ml-auto">
+                <AssigneeAvatarGroup assignees={task.assignees} />
+              </div>
             )}
           </div>
-        </div>
+        )}
       </article>
     </>
   );

@@ -54,7 +54,7 @@ export default function CampaignDetailPage() {
   const { data: user } = useAuthUser();
   const isCampaignCreator = campaign?.creatorId && user?.id === campaign.creatorId;
   const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = !!isCampaignCreator || isCampaignMemberAdmin || !!campaign?.campaignAdmin;
   const canManageAnnouncements = isCampaignAdmin;
 
   const donationsProps = useCampaignDonations(id);

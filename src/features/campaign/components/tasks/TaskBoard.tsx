@@ -3,27 +3,64 @@ import {
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
+  type DropAnimation,
+  defaultDropAnimationSideEffects,
   PointerSensor,
   TouchSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { ArrowLeft, Calendar, Check, Filter, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Accessibility,
+  ArrowLeft,
+  Calendar,
+  Check,
+  Download,
+  FileText,
+  Filter,
+  ImageIcon,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import apiClient from '@/lib/apiClient';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
+import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { ROUTES } from '@/shared/constants/routes';
+import { getAvatarUrl, getMediaUrl } from '@/shared/utils/media';
 import {
-  type BoardLabel,
-  initialBoardLabels,
-  initialMockTasks,
-  mockCampaignUsers,
-  type Task,
-  type TaskStatus,
-  type TaskUser,
-} from './mockData';
+  addTaskAssignee,
+  addTaskLabel,
+  archiveCampaignTask,
+  createCampaignTaskLabel,
+  deleteCampaignTaskLabel,
+  deleteTaskAttachment,
+  permanentlyDeleteCampaignTask,
+  removeTaskAssignee,
+  removeTaskLabel,
+  unarchiveCampaignTask,
+  updateCampaignTask,
+  updateCampaignTaskLabel,
+  uploadTaskAttachment,
+} from '../../api/campaignTaskApi';
+import { campaignTaskQueryKeys } from '../../constants/taskQueryKeys';
+import {
+  useCampaignTaskLabels,
+  useCampaignTasks,
+  useCreateCampaignTask,
+  useTaskAssignableMembers,
+  useTaskStatusMutation,
+} from '../../hooks/useCampaignTasks';
+import type { BoardLabel, Task, TaskStatus, TaskUser, TaskView } from '../../types/campaignTask';
+import { toBackendDueDate } from '../../types/campaignTask';
 import { TaskCard } from './TaskCard';
 import { TaskColumn } from './TaskColumn';
 import { getColorblindPattern, TaskLabel } from './TaskLabel';
@@ -42,35 +79,75 @@ const TRELLO_COLORS = [
   '#5C6F8E', // dark
 ];
 
+const getColorblindStorageKey = (userId?: number) =>
+  `campaign-task-colorblind-mode:${userId ?? 'anonymous'}`;
+
+const taskDropAnimation: DropAnimation = {
+  duration: 180,
+  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+  // Hide the destination card until the overlay has landed, preventing a duplicate card flash.
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: { active: { opacity: '0' } },
+  }),
+};
+
+const getApiErrorMessage = (error: unknown, fallback: string): string => {
+  if (!error || typeof error !== 'object') return fallback;
+  const payload = error as {
+    message?: unknown;
+    result?: unknown;
+    response?: { data?: unknown };
+  };
+  const body =
+    payload.response?.data && typeof payload.response.data === 'object'
+      ? (payload.response.data as { message?: unknown; result?: unknown })
+      : payload;
+
+  if (typeof body.result === 'object' && body.result !== null) {
+    const firstFieldError = Object.values(body.result as Record<string, unknown>).find(
+      (message): message is string => typeof message === 'string' && message.trim().length > 0,
+    );
+    if (firstFieldError) return firstFieldError;
+  }
+
+  return typeof body.message === 'string' && body.message.trim() ? body.message : fallback;
+};
+
 // ─── LabelSelector ────────────────────────────────────────────────────────────
 
 interface LabelSelectorProps {
-  selectedIds: string[];
-  onChange: (ids: string[]) => void;
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
   boardLabels: BoardLabel[];
   isColorblindMode: boolean;
-  onToggleColorblindMode: () => void;
   onUpdateBoardLabel: (label: BoardLabel) => void;
-  onDeleteBoardLabel: (id: string) => void;
-  onCreateBoardLabel: (label: BoardLabel) => void;
+  onDeleteBoardLabel: (id: number) => Promise<void>;
+  onCreateBoardLabel: (label: Omit<BoardLabel, 'id'>) => Promise<BoardLabel>;
 }
 
 export function LabelSelector({
   selectedIds,
   onChange,
+  isOpen: controlledIsOpen,
+  onOpenChange,
   boardLabels,
   isColorblindMode,
-  onToggleColorblindMode,
   onUpdateBoardLabel,
   onDeleteBoardLabel,
   onCreateBoardLabel,
 }: LabelSelectorProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [editingLabel, setEditingLabel] = useState<BoardLabel | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [tempTitle, setTempTitle] = useState('');
   const [tempColor, setTempColor] = useState('');
+  const [labelPendingDeletion, setLabelPendingDeletion] = useState<BoardLabel | null>(null);
+  const [isDeletingLabel, setIsDeletingLabel] = useState(false);
+  const isOpen = controlledIsOpen ?? uncontrolledIsOpen;
+  const setIsOpen = onOpenChange ?? setUncontrolledIsOpen;
 
   const startEdit = (label: BoardLabel) => {
     setEditingLabel(label);
@@ -90,21 +167,38 @@ export function LabelSelector({
     setEditingLabel(null);
   };
 
-  const saveCreate = () => {
-    const newLabel: BoardLabel = {
-      id: `label-${Date.now()}`,
-      title: tempTitle.trim(),
-      color: tempColor,
-    };
-    onCreateBoardLabel(newLabel);
-    onChange([...selectedIds, newLabel.id]);
-    setIsCreating(false);
+  const saveCreate = async () => {
+    if (!tempTitle.trim()) {
+      toast.error('Label title is required.');
+      return;
+    }
+
+    try {
+      const newLabel = await onCreateBoardLabel({
+        title: tempTitle.trim(),
+        color: tempColor,
+      });
+      onChange([...selectedIds, newLabel.id]);
+      setIsCreating(false);
+    } catch {
+      toast.error('Unable to create this label.');
+    }
   };
 
-  const deleteLabel = (id: string) => {
-    onDeleteBoardLabel(id);
-    onChange(selectedIds.filter((sid) => sid !== id));
-    setEditingLabel(null);
+  const confirmDeleteLabel = async () => {
+    if (!labelPendingDeletion) return;
+    setIsDeletingLabel(true);
+    try {
+      await onDeleteBoardLabel(labelPendingDeletion.id);
+      onChange(selectedIds.filter((sid) => sid !== labelPendingDeletion.id));
+      setEditingLabel(null);
+      setLabelPendingDeletion(null);
+      toast.success('Label deleted.');
+    } catch {
+      // The API mutation reports the failure; keep the confirmation dialog open for retry.
+    } finally {
+      setIsDeletingLabel(false);
+    }
   };
 
   const back = () => {
@@ -213,19 +307,6 @@ export function LabelSelector({
               >
                 Create a new label
               </button>
-
-              {/* Colorblind mode toggle */}
-              <button
-                type="button"
-                onClick={onToggleColorblindMode}
-                className={`w-full text-[11px] font-extrabold py-2.5 border rounded-xl transition-all duration-200 cursor-pointer text-center shadow-xs active:scale-[0.98] ${
-                  isColorblindMode
-                    ? 'bg-amber-500 border-amber-600 text-white hover:bg-amber-600 shadow-md shadow-amber-100'
-                    : 'bg-indigo-50/70 border-indigo-200/80 text-indigo-700 hover:bg-indigo-100/70 hover:text-indigo-800 hover:border-indigo-300/80'
-                }`}
-              >
-                {isColorblindMode ? 'Disable colorblind mode' : 'Enable colorblind mode'}
-              </button>
             </div>
           )}
 
@@ -333,7 +414,7 @@ export function LabelSelector({
                   {!isCreating && (
                     <button
                       type="button"
-                      onClick={() => editingLabel && deleteLabel(editingLabel.id)}
+                      onClick={() => editingLabel && setLabelPendingDeletion(editingLabel)}
                       className="text-xs px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold cursor-pointer transition-colors"
                     >
                       Delete
@@ -352,6 +433,37 @@ export function LabelSelector({
           )}
         </div>
       )}
+      <Dialog
+        isOpen={!!labelPendingDeletion}
+        onClose={() => !isDeletingLabel && setLabelPendingDeletion(null)}
+        title="Delete label"
+        className="max-w-sm"
+      >
+        <div className="space-y-5 pt-1">
+          <p className="text-sm leading-relaxed text-slate-600">
+            This will remove <strong>{labelPendingDeletion?.title}</strong> from all tasks. This
+            action cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeletingLabel}
+              onClick={() => setLabelPendingDeletion(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={isDeletingLabel}
+              onClick={() => void confirmDeleteLabel()}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+            >
+              {isDeletingLabel ? 'Deleting...' : 'Delete'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
@@ -362,33 +474,43 @@ interface MemberSelectorProps {
   selectedIds: number[];
   onChange: (ids: number[]) => void;
   members: TaskUser[];
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
-export function MemberSelector({ selectedIds, onChange, members }: MemberSelectorProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function MemberSelector({
+  selectedIds,
+  onChange,
+  members,
+  isOpen: controlledIsOpen,
+  onOpenChange,
+}: MemberSelectorProps) {
+  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const isOpen = controlledIsOpen ?? uncontrolledIsOpen;
+  const setIsOpen = onOpenChange ?? setUncontrolledIsOpen;
 
   const addMember = (id: number) => onChange([...selectedIds, id]);
   const removeMember = (id: number) => onChange(selectedIds.filter((mid) => mid !== id));
 
   const selectedMembers = members.filter((m) => selectedIds.includes(m.id));
   const unselectedMembers = members.filter(
-    (m) => !selectedIds.includes(m.id) && m.name.toLowerCase().includes(search.toLowerCase()),
+    (m) => !selectedIds.includes(m.id) && m.fullName.toLowerCase().includes(search.toLowerCase()),
   );
 
   const Avatar = ({ user, size = 'sm' }: { user: TaskUser; size?: 'sm' | 'md' }) => {
     const cls = size === 'sm' ? 'h-5.5 w-5.5 text-[9px]' : 'h-6 w-6 text-[9px]';
     return user.avatarUrl ? (
       <img
-        src={user.avatarUrl}
-        alt={user.name}
+        src={getAvatarUrl(user.avatarUrl) ?? undefined}
+        alt={user.fullName}
         className={`${cls} rounded-full object-cover shadow-2xs border border-white`}
       />
     ) : (
       <div
         className={`${cls} rounded-full bg-slate-200 border border-white flex items-center justify-center font-bold text-slate-600`}
       >
-        {user.name.charAt(0).toUpperCase()}
+        {user.fullName.charAt(0).toUpperCase()}
       </div>
     );
   };
@@ -403,7 +525,7 @@ export function MemberSelector({ selectedIds, onChange, members }: MemberSelecto
             type="button"
             className="relative cursor-pointer group shrink-0 transition-transform duration-150 active:scale-90 rounded-full focus:outline-hidden focus:ring-2 focus:ring-primary/20"
             onClick={() => removeMember(user.id)}
-            title={`Remove ${user.name}`}
+            title={`Remove ${user.fullName}`}
           >
             <Avatar user={user} size="md" />
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 rounded-full flex items-center justify-center transition-opacity duration-150">
@@ -468,7 +590,9 @@ export function MemberSelector({ selectedIds, onChange, members }: MemberSelecto
                     >
                       <div className="flex items-center gap-2">
                         <Avatar user={user} />
-                        <span className="text-xs font-semibold text-slate-700">{user.name}</span>
+                        <span className="text-xs font-semibold text-slate-700">
+                          {user.fullName}
+                        </span>
                       </div>
                       <X className="h-3.5 w-3.5 text-slate-400 hover:text-rose-500 opacity-60 group-hover/member:opacity-100 shrink-0 transition-opacity" />
                     </div>
@@ -502,9 +626,11 @@ export function MemberSelector({ selectedIds, onChange, members }: MemberSelecto
                     >
                       <Avatar user={user} />
                       <div className="flex flex-col">
-                        <span className="text-xs font-semibold text-slate-700">{user.name}</span>
+                        <span className="text-xs font-semibold text-slate-700">
+                          {user.fullName}
+                        </span>
                         <span className="text-[9px] text-slate-400">
-                          {user.role === 'ADMIN' ? 'Admin' : 'Volunteer'}
+                          {user.role === 'CAMPAIGN_ADMIN' ? 'Admin' : 'Volunteer'}
                         </span>
                       </div>
                     </div>
@@ -528,6 +654,8 @@ export function MemberSelector({ selectedIds, onChange, members }: MemberSelecto
 interface TaskBoardProps {
   campaignId: number;
   campaignTitle: string;
+  campaignStartDate?: string | null;
+  campaignEndDate?: string | null;
   isCampaignAdmin: boolean;
   currentUser: TaskUser | null;
 }
@@ -535,20 +663,36 @@ interface TaskBoardProps {
 export function TaskBoard({
   campaignId,
   campaignTitle,
+  campaignStartDate,
+  campaignEndDate,
   isCampaignAdmin,
   currentUser,
 }: TaskBoardProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // ── State ──────────────────────────────────────────────────────────────────
+  const [view, setView] = useState<TaskView>('active');
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [boardLabels, setBoardLabels] = useState<BoardLabel[]>(initialBoardLabels);
+  const [boardLabels, setBoardLabels] = useState<BoardLabel[]>([]);
   const [isColorblindMode, setIsColorblindMode] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'my-tasks'>('all');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(null);
   const [createTaskStatus, setCreateTaskStatus] = useState<TaskStatus>('TODO');
   const [activeMenuColumnId, setActiveMenuColumnId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [isMovingAll, setIsMovingAll] = useState(false);
+  const [attachmentMenuId, setAttachmentMenuId] = useState<number | null>(null);
+  const colorblindStorageKey = getColorblindStorageKey(currentUser?.id);
+
+  useEffect(() => {
+    try {
+      setIsColorblindMode(window.localStorage.getItem(colorblindStorageKey) === 'true');
+    } catch {
+      setIsColorblindMode(false);
+    }
+  }, [colorblindStorageKey]);
 
   // Viewing task (read-only detail dialog)
   const [viewingTask, setViewingTask] = useState<Task | null>(null);
@@ -565,20 +709,40 @@ export function TaskBoard({
   const [editSummary, setEditSummary] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [editDueDate, setEditDueDate] = useState('');
-  const [editLabelIds, setEditLabelIds] = useState<string[]>([]);
+  const [editLabelIds, setEditLabelIds] = useState<number[]>([]);
   const [editAssigneeIds, setEditAssigneeIds] = useState<number[]>([]);
 
   // Create task form
   const [newSummary, setNewSummary] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newDueDate, setNewDueDate] = useState('');
-  const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
+  const [selectedLabelIds, setSelectedLabelIds] = useState<number[]>([]);
   const [selectedAssigneeIds, setSelectedAssigneeIds] = useState<number[]>([]);
+  const [activePicker, setActivePicker] = useState<
+    'create-labels' | 'create-members' | 'edit-labels' | 'edit-members' | null
+  >(null);
 
-  // ── Bootstrap tasks for current campaign ──────────────────────────────────
+  const tasksQuery = useCampaignTasks(campaignId, view);
+  const labelsQuery = useCampaignTaskLabels(campaignId);
+  const membersQuery = useTaskAssignableMembers(campaignId, isCampaignAdmin);
+  const createTaskMutation = useCreateCampaignTask(campaignId);
+  const statusMutation = useTaskStatusMutation(campaignId, view);
+
+  const refreshTasks = async () => {
+    await queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.campaign(campaignId) });
+  };
+
   useEffect(() => {
-    setTasks(initialMockTasks.map((t) => ({ ...t, campaignId })));
-  }, [campaignId]);
+    const nextTasks = tasksQuery.data ?? [];
+    setTasks(nextTasks);
+    setViewingTask((current) =>
+      current ? (nextTasks.find((task) => task.id === current.id) ?? null) : null,
+    );
+  }, [tasksQuery.data]);
+
+  useEffect(() => {
+    setBoardLabels(labelsQuery.data ?? []);
+  }, [labelsQuery.data]);
 
   // ── DnD sensors ───────────────────────────────────────────────────────────
   const sensors = useSensors(
@@ -587,61 +751,111 @@ export function TaskBoard({
   );
 
   // ── Label management ──────────────────────────────────────────────────────
-  const handleUpdateBoardLabel = (updated: BoardLabel) =>
-    setBoardLabels((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
-
-  const handleDeleteBoardLabel = (labelId: string) => {
-    setBoardLabels((prev) => prev.filter((l) => l.id !== labelId));
-    setTasks((prev) =>
-      prev.map((t) => ({ ...t, labels: t.labels.filter((id) => id !== labelId) })),
-    );
+  const handleUpdateBoardLabel = async (updated: BoardLabel) => {
+    try {
+      await updateCampaignTaskLabel(updated);
+      await queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.labels(campaignId) });
+    } catch {
+      toast.error('Unable to update this label.');
+    }
   };
 
-  const handleCreateBoardLabel = (newLabel: BoardLabel) =>
-    setBoardLabels((prev) => [...prev, newLabel]);
+  const handleDeleteBoardLabel = async (labelId: number) => {
+    try {
+      await deleteCampaignTaskLabel(labelId);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.labels(campaignId) }),
+        refreshTasks(),
+      ]);
+    } catch {
+      toast.error('Unable to delete this label.');
+      throw new Error('Unable to delete this label.');
+    }
+  };
+
+  const handleCreateBoardLabel = async (newLabel: Omit<BoardLabel, 'id'>) => {
+    const created = await createCampaignTaskLabel(campaignId, newLabel);
+    await queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.labels(campaignId) });
+    return created;
+  };
+
+  const handleToggleColorblindMode = () => {
+    const nextEnabled = !isColorblindMode;
+    try {
+      window.localStorage.setItem(colorblindStorageKey, String(nextEnabled));
+      setIsColorblindMode(nextEnabled);
+    } catch {
+      toast.error('Unable to save colour-blind mode preference.');
+    }
+  };
 
   // ── DnD handlers ──────────────────────────────────────────────────────────
   const handleDragStart = (event: DragStartEvent) => {
     setActiveMenuColumnId(null);
-    setActiveId(event.active.id as string);
+    setActiveId(Number(event.active.id));
   };
   const handleDragCancel = () => setActiveId(null);
 
   const handleDragEnd = (event: DragEndEvent) => {
-    setActiveId(null);
+    if (view !== 'active' || statusMutation.isPending) {
+      setActiveId(null);
+      return;
+    }
     const { active, over } = event;
-    if (!over) return;
+    if (!over) {
+      setActiveId(null);
+      return;
+    }
 
-    const activeTaskId = active.id as string;
+    const activeTaskId = Number(active.id);
     const overId = over.id as string;
 
     const destination: TaskStatus | null = ['TODO', 'IN_PROGRESS', 'DONE'].includes(overId)
       ? (overId as TaskStatus)
-      : (tasks.find((t) => t.id === overId)?.status ?? null);
+      : (tasks.find((t) => t.id === Number(overId))?.status ?? null);
 
-    if (!destination) return;
+    if (!destination) {
+      setActiveId(null);
+      return;
+    }
 
     const activeTask = tasks.find((t) => t.id === activeTaskId);
-    if (!activeTask || activeTask.status === destination) return;
+    if (!activeTask || activeTask.status === destination) {
+      setActiveId(null);
+      return;
+    }
 
     const isAssignee = currentUser
       ? activeTask.assignees.some((u) => u.id === currentUser.id)
       : false;
     if (!isCampaignAdmin && !isAssignee) {
+      setActiveId(null);
       toast.error('You do not have permission to move this task.');
       return;
     }
 
-    setTasks((prev) =>
-      prev.map((t) => (t.id === activeTaskId ? { ...t, status: destination } : t)),
+    // Move the card in local board state before removing the overlay. This gives
+    // dnd-kit a destination card in the same paint and avoids a source-column flash.
+    setTasks((currentTasks) => {
+      const movedTask = currentTasks.find((task) => task.id === activeTaskId);
+      if (!movedTask) return currentTasks;
+      return [
+        ...currentTasks.filter((task) => task.id !== activeTaskId),
+        { ...movedTask, status: destination },
+      ];
+    });
+    statusMutation.mutate(
+      { taskId: activeTaskId, status: destination },
+      { onError: () => toast.error('Unable to move the task. Its previous status was restored.') },
     );
+    setActiveId(null);
   };
 
   // ── Edit handler ──────────────────────────────────────────────────────────
   const handleEditClick = (task: Task) => {
     setActiveMenuColumnId(null);
     setEditingTask(task);
-    setEditSummary(task.summary);
+    setEditSummary(task.title);
     setEditDescription(task.description);
     setEditDueDate(task.dueDate);
     setEditLabelIds(task.labels);
@@ -653,7 +867,7 @@ export function TaskBoard({
     setViewingTask(task);
   };
 
-  const handleUpdateTask = (e: React.FormEvent) => {
+  const handleUpdateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTask) return;
     if (!editSummary.trim()) {
@@ -661,87 +875,189 @@ export function TaskBoard({
       return;
     }
 
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === editingTask.id
-          ? {
-              ...t,
-              summary: editSummary.trim(),
-              description: editDescription.trim(),
-              dueDate:
-                editDueDate || new Date(Date.now() + 86400000 * 7).toISOString().substring(0, 10),
-              labels: editLabelIds,
-              assignees: mockCampaignUsers.filter((u) => editAssigneeIds.includes(u.id)),
-            }
-          : t,
-      ),
-    );
+    const dueDateError = getDueDateError(editDueDate);
+    if (dueDateError) {
+      toast.error(dueDateError);
+      return;
+    }
+
+    try {
+      await updateCampaignTask(editingTask.id, {
+        title: editSummary.trim(),
+        description: editDescription.trim(),
+        dueDate: toBackendDueDate(editDueDate),
+        clearDueDate: !editDueDate,
+      });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Unable to update the task.'));
+      return;
+    }
+
+    if (isCampaignAdmin) {
+      const previousAssignees = new Set(editingTask.assignees.map((user) => user.id));
+      const nextAssignees = new Set(editAssigneeIds);
+      const previousLabels = new Set(editingTask.labels);
+      const nextLabels = new Set(editLabelIds);
+      try {
+        await Promise.all([
+          ...editAssigneeIds
+            .filter((id) => !previousAssignees.has(id))
+            .map((id) => addTaskAssignee(editingTask.id, id)),
+          ...editingTask.assignees
+            .filter((user) => !nextAssignees.has(user.id))
+            .map((user) => removeTaskAssignee(editingTask.id, user.id)),
+          ...editLabelIds
+            .filter((id) => !previousLabels.has(id))
+            .map((id) => addTaskLabel(editingTask.id, id)),
+          ...editingTask.labels
+            .filter((id) => !nextLabels.has(id))
+            .map((id) => removeTaskLabel(editingTask.id, id)),
+        ]);
+      } catch (error) {
+        await refreshTasks();
+        toast.error(
+          getApiErrorMessage(
+            error,
+            'Some labels or assignees could not be updated. The latest server state has been reloaded.',
+          ),
+        );
+        return;
+      }
+    }
+
+    await refreshTasks();
     setEditingTask(null);
+    setActivePicker(null);
+    toast.success('Task updated successfully.');
   };
 
   // ── Delete handler ────────────────────────────────────────────────────────
-  const handleDeleteTask = (taskId: string) => {
-    setTasks((prev) => prev.filter((t) => t.id !== taskId));
-    if (viewingTask?.id === taskId) setViewingTask(null);
+  const handleHardDeleteArchivedTask = async (taskId: number) => {
+    try {
+      await permanentlyDeleteCampaignTask(taskId);
+      if (viewingTask?.id === taskId) setViewingTask(null);
+      await refreshTasks();
+      toast.success('Task permanently deleted.');
+    } catch {
+      toast.error('Unable to permanently delete this task.');
+    }
   };
 
-  // ── Create handler (with full validation) ─────────────────────────────────
-  const handleCreateTask = (e: React.FormEvent) => {
+  const handleArchiveTask = async (taskId: number) => {
+    try {
+      await archiveCampaignTask(taskId);
+      await refreshTasks();
+      toast.success('Task archived.');
+    } catch {
+      toast.error('Unable to archive this task.');
+    }
+  };
+
+  const handleUnarchiveTask = async (taskId: number) => {
+    try {
+      await unarchiveCampaignTask(taskId);
+      await refreshTasks();
+      toast.success('Task returned to the active board.');
+    } catch {
+      toast.error('Unable to unarchive this task.');
+    }
+  };
+
+  const handleAttachmentUpload = async (task: Task, file?: File) => {
+    if (!file) return;
+    try {
+      setUploadProgress(0);
+      await uploadTaskAttachment(task.id, file, (event) => {
+        if (event.total) setUploadProgress(Math.round((event.loaded * 100) / event.total));
+      });
+      await refreshTasks();
+      toast.success('Attachment uploaded.');
+    } catch {
+      toast.error('Attachment upload failed. Check its type and size.');
+    } finally {
+      setUploadProgress(null);
+    }
+  };
+
+  const handleAttachmentDelete = async (taskId: number, attachmentId: number) => {
+    try {
+      await deleteTaskAttachment(taskId, attachmentId);
+      await refreshTasks();
+      toast.success('Attachment removed.');
+    } catch {
+      toast.error('Unable to remove this attachment.');
+    }
+  };
+
+  const handleAttachmentDownload = async (attachment: Task['attachments'][number]) => {
+    try {
+      const response = await apiClient.get<Blob>(getMediaUrl(attachment.url), {
+        responseType: 'blob',
+      });
+      const blobUrl = URL.createObjectURL(response.data);
+      const downloadLink = document.createElement('a');
+      downloadLink.href = blobUrl;
+      downloadLink.download = attachment.originalFilename;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      toast.error('Unable to download this attachment.');
+    }
+  };
+
+  // ── Create handlers ───────────────────────────────────────────────────────
+  const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (
-      !newSummary.trim() ||
-      !newDescription.trim() ||
-      selectedLabelIds.length === 0 ||
-      selectedAssigneeIds.length === 0 ||
-      !newDueDate
-    ) {
-      toast.error('Please fill in all required fields.');
+    if (!newSummary.trim()) {
+      toast.error('Task title is required.');
+      return;
+    }
+    const dueDateError = getDueDateError(newDueDate);
+    if (dueDateError) {
+      toast.error(dueDateError);
       return;
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const due = new Date(newDueDate);
-    due.setHours(0, 0, 0, 0);
-    if (due.getTime() < today.getTime()) {
-      toast.error('Due date cannot be in the past.');
-      return;
+    try {
+      await createTaskMutation.mutateAsync({
+        title: newSummary.trim(),
+        description: newDescription.trim() || undefined,
+        dueDate: toBackendDueDate(newDueDate),
+        labelIds: selectedLabelIds,
+        assigneeIds: selectedAssigneeIds,
+        status: createTaskStatus,
+      });
+      setNewSummary('');
+      setNewDescription('');
+      setNewDueDate('');
+      setSelectedLabelIds([]);
+      setSelectedAssigneeIds([]);
+      setIsCreateDialogOpen(false);
+      setView('active');
+      toast.success('Task created successfully.');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Unable to create the task.'));
     }
+  };
 
-    const newTask: Task = {
-      id: `task-${Date.now()}`,
-      campaignId,
-      summary: newSummary.trim(),
-      description: newDescription.trim(),
-      dueDate: newDueDate,
-      labels: selectedLabelIds,
-      status: createTaskStatus,
-      assignees: mockCampaignUsers.filter((u) => selectedAssigneeIds.includes(u.id)),
-      reporter: currentUser || (mockCampaignUsers[0] as TaskUser),
-      createdAt: new Date().toISOString(),
-    };
-
-    setTasks((prev) => [newTask, ...prev]);
-    setNewSummary('');
-    setNewDescription('');
-    setNewDueDate('');
-    setSelectedLabelIds([]);
-    setSelectedAssigneeIds([]);
-    setIsCreateDialogOpen(false);
+  const handleQuickAddTask = async (status: TaskStatus, title: string): Promise<boolean> => {
+    try {
+      await createTaskMutation.mutateAsync({ title, status });
+      toast.success('Task created successfully.');
+      return true;
+    } catch {
+      toast.error('Unable to create the task. Try again.');
+      return false;
+    }
   };
 
   // ── Column operations ──────────────────────────────────────────────────────
-  const handleMoveAllTasks = (sourceId: string, targetId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.status === sourceId ? { ...t, status: targetId as TaskStatus } : t)),
-    );
-    toast.success('All cards moved to the target column.');
-  };
-
   const handleSortTasks = (
     columnId: string,
     sortBy: 'date-newest' | 'date-oldest' | 'label',
-    priorityLabelId?: string,
+    priorityLabelId?: number,
   ) => {
     setTasks((prev) => {
       const others = prev.filter((t) => t.status !== columnId);
@@ -782,6 +1098,49 @@ export function TaskBoard({
     }
   };
 
+  const handleMoveAllTasks = async (sourceColumnId: string, targetColumnId: string) => {
+    const taskStatuses: TaskStatus[] = ['TODO', 'IN_PROGRESS', 'DONE'];
+    if (
+      view !== 'active' ||
+      !isCampaignAdmin ||
+      isMovingAll ||
+      !taskStatuses.includes(sourceColumnId as TaskStatus) ||
+      !taskStatuses.includes(targetColumnId as TaskStatus)
+    ) {
+      return;
+    }
+
+    const sourceStatus = sourceColumnId as TaskStatus;
+    const targetStatus = targetColumnId as TaskStatus;
+    const tasksToMove = tasks.filter((task) => task.status === sourceStatus);
+    if (tasksToMove.length === 0) {
+      toast.message('There are no cards to move.');
+      return;
+    }
+
+    setIsMovingAll(true);
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.status === sourceStatus ? { ...task, status: targetStatus } : task,
+      ),
+    );
+
+    const results = await Promise.allSettled(
+      tasksToMove.map((task) => updateCampaignTask(task.id, { status: targetStatus })),
+    );
+    await refreshTasks();
+    setIsMovingAll(false);
+
+    const failedCount = results.filter((result) => result.status === 'rejected').length;
+    if (failedCount === 0) {
+      toast.success(`${tasksToMove.length} card${tasksToMove.length === 1 ? '' : 's'} moved.`);
+    } else {
+      toast.error(
+        `${failedCount} card${failedCount === 1 ? '' : 's'} could not be moved. The board was refreshed.`,
+      );
+    }
+  };
+
   // ── Derived data ───────────────────────────────────────────────────────────
   const filtered =
     filterType === 'my-tasks' && currentUser
@@ -792,10 +1151,30 @@ export function TaskBoard({
   const inProgressTasks = filtered.filter((t) => t.status === 'IN_PROGRESS');
   const doneTasks = filtered.filter((t) => t.status === 'DONE');
 
-  const todayStr = new Date().toISOString().substring(0, 10);
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
+    today.getDate(),
+  ).padStart(2, '0')}`;
+  const campaignStartDay = campaignStartDate?.slice(0, 10) ?? '';
+  const campaignEndDay = campaignEndDate?.slice(0, 10) ?? '';
+  const minimumDueDate = campaignStartDay > todayStr ? campaignStartDay : todayStr;
+  const getDueDateError = (date: string): string | null => {
+    if (!date) return null;
+    if (date < todayStr) return 'Due date cannot be in the past.';
+    if (campaignStartDay && date < campaignStartDay) {
+      return 'Due date cannot be before the campaign start date.';
+    }
+    if (campaignEndDay && date > campaignEndDay) {
+      return 'Due date cannot be after the campaign end date.';
+    }
+    return null;
+  };
 
   // Helper to compute due-date display for the detail modal
   const dueDateDisplay = (dateStr: string) => {
+    if (!dateStr) {
+      return { text: 'No due date', color: 'text-slate-500 bg-slate-50 border-slate-100' };
+    }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const due = new Date(dateStr);
@@ -820,13 +1199,45 @@ export function TaskBoard({
     boardLabels,
     isColorblindMode,
     onEdit: handleEditClick,
-    onDelete: handleDeleteTask,
-    onMoveAllTasks: handleMoveAllTasks,
+    onDelete: handleHardDeleteArchivedTask,
+    onArchive: handleArchiveTask,
+    onUnarchive: handleUnarchiveTask,
+    view,
+    dragDisabled: view !== 'active' || statusMutation.isPending || isMovingAll,
+    onMoveAllTasks:
+      isCampaignAdmin && view === 'active' && !isMovingAll ? handleMoveAllTasks : undefined,
     onSortTasks: handleSortTasks,
     onCardClick: handleCardClick,
   };
+  const canEditViewingTask =
+    !!viewingTask &&
+    view === 'active' &&
+    (isCampaignAdmin || viewingTask.assignees.some((user) => user.id === currentUser?.id));
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  if (tasksQuery.isLoading || labelsQuery.isLoading) {
+    return (
+      <div className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500">
+        Loading tasks...
+      </div>
+    );
+  }
+
+  if (tasksQuery.isError || labelsQuery.isError) {
+    return (
+      <div className="rounded-2xl border border-rose-100 bg-rose-50 p-8 text-center">
+        <p className="text-sm font-semibold text-rose-700">Unable to load the Task Board.</p>
+        <button
+          type="button"
+          onClick={() => void tasksQuery.refetch()}
+          className="mt-3 text-xs font-bold text-primary"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* ── Toolbar ─────────────────────────────────────────────────── */}
@@ -851,6 +1262,20 @@ export function TaskBoard({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {isCampaignAdmin && (
+            <div className="flex bg-slate-100/80 p-0.5 rounded-xl border border-slate-200/50">
+              {(['active', 'archived'] as TaskView[]).map((taskView) => (
+                <button
+                  key={taskView}
+                  type="button"
+                  onClick={() => setView(taskView)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${view === taskView ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  {taskView}
+                </button>
+              ))}
+            </div>
+          )}
           {/* Filter toggle */}
           <div className="flex bg-slate-100/80 p-0.5 rounded-xl border border-slate-200/50">
             <button
@@ -869,6 +1294,20 @@ export function TaskBoard({
               <Users className="h-3.5 w-3.5" /> My tasks
             </button>
           </div>
+          <button
+            type="button"
+            aria-pressed={isColorblindMode}
+            onClick={handleToggleColorblindMode}
+            title={isColorblindMode ? 'Disable colour-blind mode' : 'Enable colour-blind mode'}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+              isColorblindMode
+                ? 'bg-amber-500 border-amber-600 text-white shadow-xs'
+                : 'bg-slate-100/80 border-slate-200/50 text-slate-500 hover:text-slate-800 hover:bg-slate-200/80'
+            }`}
+          >
+            <Accessibility className="h-3.5 w-3.5" />
+            {isColorblindMode ? 'Colour-blind on' : 'Colour-blind'}
+          </button>
 
           {/* Create task button */}
           {isCampaignAdmin && (
@@ -876,6 +1315,7 @@ export function TaskBoard({
               type="button"
               onClick={() => {
                 setActiveMenuColumnId(null);
+                setCreateTaskStatus('TODO');
                 setIsCreateDialogOpen(true);
               }}
               className="flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-bold py-2 px-3.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.97] text-xs cursor-pointer"
@@ -901,11 +1341,7 @@ export function TaskBoard({
             tasks={todoTasks}
             isMenuOpen={activeMenuColumnId === 'TODO'}
             onMenuOpenChange={(isOpen) => setActiveMenuColumnId(isOpen ? 'TODO' : null)}
-            onAddClick={() => {
-              setActiveMenuColumnId(null);
-              setCreateTaskStatus('TODO');
-              setIsCreateDialogOpen(true);
-            }}
+            onQuickAdd={isCampaignAdmin ? (title) => handleQuickAddTask('TODO', title) : undefined}
             theme={{
               bg: 'bg-blue-500',
               text: 'text-blue-800',
@@ -920,11 +1356,9 @@ export function TaskBoard({
             tasks={inProgressTasks}
             isMenuOpen={activeMenuColumnId === 'IN_PROGRESS'}
             onMenuOpenChange={(isOpen) => setActiveMenuColumnId(isOpen ? 'IN_PROGRESS' : null)}
-            onAddClick={() => {
-              setActiveMenuColumnId(null);
-              setCreateTaskStatus('IN_PROGRESS');
-              setIsCreateDialogOpen(true);
-            }}
+            onQuickAdd={
+              isCampaignAdmin ? (title) => handleQuickAddTask('IN_PROGRESS', title) : undefined
+            }
             theme={{
               bg: 'bg-amber-500',
               text: 'text-amber-800',
@@ -939,11 +1373,7 @@ export function TaskBoard({
             tasks={doneTasks}
             isMenuOpen={activeMenuColumnId === 'DONE'}
             onMenuOpenChange={(isOpen) => setActiveMenuColumnId(isOpen ? 'DONE' : null)}
-            onAddClick={() => {
-              setActiveMenuColumnId(null);
-              setCreateTaskStatus('DONE');
-              setIsCreateDialogOpen(true);
-            }}
+            onQuickAdd={isCampaignAdmin ? (title) => handleQuickAddTask('DONE', title) : undefined}
             theme={{
               bg: 'bg-emerald-500',
               text: 'text-emerald-800',
@@ -953,7 +1383,7 @@ export function TaskBoard({
           />
         </div>
 
-        <DragOverlay adjustScale={false}>
+        <DragOverlay adjustScale={false} dropAnimation={taskDropAnimation}>
           {activeId && (
             <div className="w-[320px] max-w-full rotate-2 scale-[1.02] shadow-[0_16px_36px_rgba(0,0,0,0.1)] rounded-xl cursor-grabbing">
               <TaskCard
@@ -972,7 +1402,10 @@ export function TaskBoard({
       {/* ── Create task dialog ──────────────────────────────────────── */}
       <Dialog
         isOpen={isCreateDialogOpen}
-        onClose={() => setIsCreateDialogOpen(false)}
+        onClose={() => {
+          setIsCreateDialogOpen(false);
+          setActivePicker(null);
+        }}
         title="Create New Task"
         className="max-w-2xl md:max-w-3xl !overflow-visible"
       >
@@ -998,20 +1431,13 @@ export function TaskBoard({
                 />
               </div>
               <div className="space-y-1.5">
-                <label
-                  htmlFor="new-description"
-                  className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block"
-                >
-                  Description <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  id="new-description"
-                  required
-                  placeholder="Describe the steps required for this task..."
-                  rows={6}
+                <span className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block">
+                  Description
+                </span>
+                <RichTextEditor
                   value={newDescription}
-                  onChange={(e) => setNewDescription(e.target.value)}
-                  className="w-full text-xs px-4 py-3.5 border border-slate-200/80 rounded-2xl focus:outline-hidden focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all resize-none shadow-2xs leading-relaxed text-slate-655 bg-slate-50/20 focus:bg-white"
+                  onChange={setNewDescription}
+                  placeholder="Describe the steps required for this task..."
                 />
               </div>
             </div>
@@ -1020,14 +1446,15 @@ export function TaskBoard({
             <div className="space-y-5 bg-slate-50/50 p-5 rounded-2xl border border-slate-150/40">
               <div className="space-y-1.5">
                 <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Labels <span className="text-rose-500">*</span>
+                  Labels
                 </span>
                 <LabelSelector
                   selectedIds={selectedLabelIds}
                   onChange={setSelectedLabelIds}
+                  isOpen={activePicker === 'create-labels'}
+                  onOpenChange={(isOpen) => setActivePicker(isOpen ? 'create-labels' : null)}
                   boardLabels={boardLabels}
                   isColorblindMode={isColorblindMode}
-                  onToggleColorblindMode={() => setIsColorblindMode((v) => !v)}
                   onUpdateBoardLabel={handleUpdateBoardLabel}
                   onDeleteBoardLabel={handleDeleteBoardLabel}
                   onCreateBoardLabel={handleCreateBoardLabel}
@@ -1035,12 +1462,14 @@ export function TaskBoard({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Assignees <span className="text-rose-500">*</span>
+                  Assignees
                 </span>
                 <MemberSelector
                   selectedIds={selectedAssigneeIds}
                   onChange={setSelectedAssigneeIds}
-                  members={mockCampaignUsers}
+                  members={membersQuery.data ?? []}
+                  isOpen={activePicker === 'create-members'}
+                  onOpenChange={(isOpen) => setActivePicker(isOpen ? 'create-members' : null)}
                 />
               </div>
               <div className="space-y-1.5">
@@ -1048,17 +1477,22 @@ export function TaskBoard({
                   htmlFor="new-due-date"
                   className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block"
                 >
-                  Due date <span className="text-rose-500">*</span>
+                  Due date
                 </label>
                 <input
                   id="new-due-date"
                   type="date"
-                  required
-                  min={todayStr}
+                  min={minimumDueDate}
+                  max={campaignEndDay || undefined}
                   value={newDueDate}
                   onChange={(e) => setNewDueDate(e.target.value)}
                   className="w-full text-xs font-semibold px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white shadow-2xs text-slate-700 cursor-pointer transition-all"
                 />
+                {getDueDateError(newDueDate) && (
+                  <p className="text-[10px] font-medium text-rose-600">
+                    {getDueDateError(newDueDate)}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1067,7 +1501,10 @@ export function TaskBoard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsCreateDialogOpen(false)}
+              onClick={() => {
+                setIsCreateDialogOpen(false);
+                setActivePicker(null);
+              }}
               className="text-xs px-5 py-2.5 rounded-xl border-slate-250 font-bold cursor-pointer active:scale-95"
             >
               Cancel
@@ -1085,7 +1522,10 @@ export function TaskBoard({
       {/* ── Edit task dialog ─────────────────────────────────────────── */}
       <Dialog
         isOpen={!!editingTask}
-        onClose={() => setEditingTask(null)}
+        onClose={() => {
+          setEditingTask(null);
+          setActivePicker(null);
+        }}
         title="Edit Task"
         className="max-w-2xl md:max-w-3xl !overflow-visible"
       >
@@ -1109,47 +1549,49 @@ export function TaskBoard({
                 />
               </div>
               <div className="space-y-1.5">
-                <label
-                  htmlFor="edit-description"
-                  className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block"
-                >
+                <span className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block">
                   Description
-                </label>
-                <textarea
-                  id="edit-description"
-                  rows={6}
+                </span>
+                <RichTextEditor
                   value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                  className="w-full text-xs px-4 py-3.5 border border-slate-200/80 rounded-2xl focus:outline-hidden focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all resize-none shadow-2xs leading-relaxed text-slate-655 bg-slate-50/20 focus:bg-white"
+                  onChange={setEditDescription}
+                  placeholder="Describe the steps required for this task..."
                 />
               </div>
             </div>
             <div className="space-y-5 bg-slate-50/50 p-5 rounded-2xl border border-slate-150/40">
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Labels
-                </span>
-                <LabelSelector
-                  selectedIds={editLabelIds}
-                  onChange={setEditLabelIds}
-                  boardLabels={boardLabels}
-                  isColorblindMode={isColorblindMode}
-                  onToggleColorblindMode={() => setIsColorblindMode((v) => !v)}
-                  onUpdateBoardLabel={handleUpdateBoardLabel}
-                  onDeleteBoardLabel={handleDeleteBoardLabel}
-                  onCreateBoardLabel={handleCreateBoardLabel}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Assignees
-                </span>
-                <MemberSelector
-                  selectedIds={editAssigneeIds}
-                  onChange={setEditAssigneeIds}
-                  members={mockCampaignUsers}
-                />
-              </div>
+              {isCampaignAdmin && (
+                <>
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Labels
+                    </span>
+                    <LabelSelector
+                      selectedIds={editLabelIds}
+                      onChange={setEditLabelIds}
+                      isOpen={activePicker === 'edit-labels'}
+                      onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-labels' : null)}
+                      boardLabels={boardLabels}
+                      isColorblindMode={isColorblindMode}
+                      onUpdateBoardLabel={handleUpdateBoardLabel}
+                      onDeleteBoardLabel={handleDeleteBoardLabel}
+                      onCreateBoardLabel={handleCreateBoardLabel}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Assignees
+                    </span>
+                    <MemberSelector
+                      selectedIds={editAssigneeIds}
+                      onChange={setEditAssigneeIds}
+                      members={membersQuery.data ?? []}
+                      isOpen={activePicker === 'edit-members'}
+                      onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-members' : null)}
+                    />
+                  </div>
+                </>
+              )}
               <div className="space-y-1.5">
                 <label
                   htmlFor="edit-due-date"
@@ -1160,11 +1602,17 @@ export function TaskBoard({
                 <input
                   id="edit-due-date"
                   type="date"
-                  min={todayStr}
+                  min={minimumDueDate}
+                  max={campaignEndDay || undefined}
                   value={editDueDate}
                   onChange={(e) => setEditDueDate(e.target.value)}
                   className="w-full text-xs font-semibold px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white shadow-2xs text-slate-700 cursor-pointer transition-all"
                 />
+                {getDueDateError(editDueDate) && (
+                  <p className="text-[10px] font-medium text-rose-600">
+                    {getDueDateError(editDueDate)}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1173,7 +1621,10 @@ export function TaskBoard({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setEditingTask(null)}
+              onClick={() => {
+                setEditingTask(null);
+                setActivePicker(null);
+              }}
               className="text-xs px-5 py-2.5 rounded-xl border-slate-250 font-bold cursor-pointer active:scale-95"
             >
               Cancel
@@ -1205,18 +1656,144 @@ export function TaskBoard({
                     Task title
                   </span>
                   <h3 className="text-lg font-bold text-slate-800 leading-snug">
-                    {lastViewingTask.summary}
+                    {lastViewingTask.title}
                   </h3>
                 </div>
                 <div className="space-y-2">
                   <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase block">
                     Description
                   </span>
-                  <div className="bg-slate-50/50 p-4 border border-slate-100 rounded-2xl text-xs text-slate-655 leading-relaxed min-h-[120px] whitespace-pre-wrap break-words overflow-hidden">
-                    {lastViewingTask.description || (
+                  {lastViewingTask.description ? (
+                    <RichTextEditor
+                      value={lastViewingTask.description}
+                      onChange={() => undefined}
+                      readOnly
+                    />
+                  ) : (
+                    <div className="bg-slate-50/50 p-4 border border-slate-100 rounded-2xl text-xs text-slate-655 leading-relaxed min-h-[120px]">
                       <span className="italic text-slate-400">No description provided.</span>
-                    )}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase">
+                      Attachments
+                    </span>
+                    {view === 'active' &&
+                      (isCampaignAdmin ||
+                        lastViewingTask.assignees.some((user) => user.id === currentUser?.id)) && (
+                        <label className="cursor-pointer rounded-lg bg-primary/10 px-3 py-1.5 text-[10px] font-bold text-primary hover:bg-primary/15">
+                          {uploadProgress === null ? 'Upload file' : `Uploading ${uploadProgress}%`}
+                          <input
+                            type="file"
+                            className="hidden"
+                            disabled={uploadProgress !== null}
+                            accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
+                            onChange={(event) => {
+                              void handleAttachmentUpload(lastViewingTask, event.target.files?.[0]);
+                              event.currentTarget.value = '';
+                            }}
+                          />
+                        </label>
+                      )}
                   </div>
+                  {lastViewingTask.attachments.length > 0 ? (
+                    <div className="space-y-3">
+                      <span className="block text-[10px] font-bold text-slate-500">Files</span>
+                      {lastViewingTask.attachments.map((attachment) => (
+                        <div
+                          key={attachment.id}
+                          className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5"
+                        >
+                          {attachment.fileType.startsWith('image/') ? (
+                            <img
+                              src={getMediaUrl(attachment.url)}
+                              alt=""
+                              className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-200/70 text-slate-500">
+                              {attachment.fileType.startsWith('video/') ? (
+                                <ImageIcon className="h-5 w-5" />
+                              ) : (
+                                <FileText className="h-5 w-5" />
+                              )}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <a
+                              href={getMediaUrl(attachment.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block truncate text-xs font-semibold text-slate-700 hover:text-primary hover:underline"
+                            >
+                              {attachment.originalFilename}
+                            </a>
+                            <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                              Added {new Date(attachment.uploadedAt).toLocaleDateString()} by{' '}
+                              {attachment.uploadedBy?.fullName ?? 'Unknown'}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleAttachmentDownload(attachment)}
+                            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                            aria-label={`Download ${attachment.originalFilename}`}
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAttachmentMenuId((current) =>
+                                  current === attachment.id ? null : attachment.id,
+                                )
+                              }
+                              className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                              aria-label={`Actions for ${attachment.originalFilename}`}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                            {attachmentMenuId === attachment.id && (
+                              <div className="absolute right-0 top-8 z-20 w-32 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                                <a
+                                  href={getMediaUrl(attachment.url)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="block rounded-md px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+                                >
+                                  Open
+                                </a>
+                                {(isCampaignAdmin ||
+                                  attachment.uploadedBy?.id === currentUser?.id) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAttachmentMenuId(null);
+                                      void handleAttachmentDelete(
+                                        lastViewingTask.id,
+                                        attachment.id,
+                                      );
+                                    }}
+                                    className="block w-full rounded-md px-2 py-1.5 text-left text-[10px] font-semibold text-rose-600 hover:bg-rose-50"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs italic text-slate-400">No attachments</p>
+                  )}
+                  <p className="text-[9px] text-slate-400">
+                    Images 5 MB, documents 10 MB, videos 50 MB maximum.
+                  </p>
                 </div>
               </div>
 
@@ -1297,18 +1874,18 @@ export function TaskBoard({
                         <div key={user.id} className="flex items-center gap-2">
                           {user.avatarUrl ? (
                             <img
-                              src={user.avatarUrl}
-                              alt={user.name}
+                              src={getAvatarUrl(user.avatarUrl) ?? undefined}
+                              alt={user.fullName}
                               className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
                             />
                           ) : (
                             <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                              {user.name.charAt(0).toUpperCase()}
+                              {user.fullName.charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div className="flex flex-col">
                             <span className="text-xs font-bold text-slate-700 leading-none">
-                              {user.name}
+                              {user.fullName}
                             </span>
                             <span className="text-[8px] text-slate-400 font-medium tracking-wide uppercase mt-0.5">
                               {user.role}
@@ -1328,20 +1905,20 @@ export function TaskBoard({
                     Reporter
                   </span>
                   <div className="flex items-center gap-2">
-                    {lastViewingTask.reporter.avatarUrl ? (
+                    {lastViewingTask.createdBy?.avatarUrl ? (
                       <img
-                        src={lastViewingTask.reporter.avatarUrl}
-                        alt={lastViewingTask.reporter.name}
-                        className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs"
+                        src={getAvatarUrl(lastViewingTask.createdBy.avatarUrl) ?? undefined}
+                        alt={lastViewingTask.createdBy.fullName}
+                        className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
                       />
                     ) : (
                       <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                        {lastViewingTask.reporter.name.charAt(0).toUpperCase()}
+                        {lastViewingTask.createdBy?.fullName.charAt(0).toUpperCase() ?? '?'}
                       </div>
                     )}
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-slate-700 leading-none">
-                        {lastViewingTask.reporter.name}
+                        {lastViewingTask.createdBy?.fullName ?? 'Unknown'}
                       </span>
                       <span className="text-[8px] text-slate-400 font-medium uppercase mt-0.5">
                         Reporter
@@ -1362,7 +1939,7 @@ export function TaskBoard({
               >
                 Close
               </Button>
-              {isCampaignAdmin && (
+              {canEditViewingTask && (
                 <button
                   type="button"
                   onClick={() => {
