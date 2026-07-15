@@ -9,6 +9,7 @@ import { cn } from '@/shared/utils/cn';
 export interface ComboboxOption {
   id: number;
   name: string;
+  description?: string | null;
 }
 
 export interface ComboboxProps {
@@ -120,20 +121,33 @@ export function Combobox({
                     <CommandItem
                       key={option.id}
                       value={option.name}
+                      aria-describedby={
+                        option.description ? `category-description-${option.id}` : undefined
+                      }
                       onSelect={() => {
                         onToggle(option.id);
                       }}
                       className={cn(
-                        'relative flex w-full cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-accent hover:text-accent-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
+                        'group relative flex w-full cursor-pointer select-none items-start rounded-sm px-2 py-1.5 text-sm outline-none transition-colors duration-200 hover:bg-accent hover:text-accent-foreground data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
                       )}
                     >
                       <Check
                         className={cn(
-                          'mr-2 h-4 w-4 shrink-0',
+                          'mr-2 mt-0.5 h-4 w-4 shrink-0',
                           isSelected ? 'opacity-100' : 'opacity-0',
                         )}
                       />
-                      <span className="truncate">{option.name}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{option.name}</span>
+                        {option.description && (
+                          <span
+                            id={`category-description-${option.id}`}
+                            className="block max-h-0 overflow-hidden pr-2 text-xs leading-5 text-muted-foreground opacity-0 transition-all duration-200 group-hover:max-h-16 group-hover:pt-0.5 group-hover:opacity-100 group-data-[selected=true]:max-h-16 group-data-[selected=true]:pt-0.5 group-data-[selected=true]:opacity-100"
+                          >
+                            {option.description}
+                          </span>
+                        )}
+                      </span>
                     </CommandItem>
                   );
                 })}

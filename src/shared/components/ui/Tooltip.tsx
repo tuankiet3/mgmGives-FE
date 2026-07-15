@@ -3,7 +3,7 @@ import * as React from 'react';
 
 interface TooltipProps {
   content: React.ReactNode;
-  children: React.ReactElement;
+  children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
 }
 
 export function Tooltip({ content, children }: TooltipProps) {
@@ -41,23 +41,34 @@ export function Tooltip({ content, children }: TooltipProps) {
     setIsVisible((prev) => !prev);
   };
 
-  const childProps = children.props as Record<string, any>;
+  const childProps = children.props;
 
-  // Merge events to preserve any existing event handlers on the child element
-  const mergeEvent = (name: string, handler: (e: any) => void) => {
-    return (e: any) => {
-      childProps[name]?.(e);
-      handler(e);
-    };
-  };
-
-  const trigger = React.cloneElement(children as React.ReactElement<any>, {
-    onMouseEnter: mergeEvent('onMouseEnter', handleMouseEnter),
-    onMouseLeave: mergeEvent('onMouseLeave', handleMouseLeave),
-    onFocus: mergeEvent('onFocus', handleFocus),
-    onBlur: mergeEvent('onBlur', handleBlur),
-    onKeyDown: mergeEvent('onKeyDown', handleKeyDown),
-    onClick: mergeEvent('onClick', handleTriggerClick),
+  // Preserve the child element's existing handlers before applying tooltip behavior.
+  const trigger = React.cloneElement(children, {
+    onMouseEnter: (event: React.MouseEvent<HTMLElement>) => {
+      childProps.onMouseEnter?.(event);
+      handleMouseEnter();
+    },
+    onMouseLeave: (event: React.MouseEvent<HTMLElement>) => {
+      childProps.onMouseLeave?.(event);
+      handleMouseLeave();
+    },
+    onFocus: (event: React.FocusEvent<HTMLElement>) => {
+      childProps.onFocus?.(event);
+      handleFocus();
+    },
+    onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      childProps.onBlur?.(event);
+      handleBlur();
+    },
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      childProps.onKeyDown?.(event);
+      handleKeyDown(event);
+    },
+    onClick: (event: React.MouseEvent<HTMLElement>) => {
+      childProps.onClick?.(event);
+      handleTriggerClick(event);
+    },
     tabIndex: childProps.tabIndex ?? 0,
     className: childProps.className,
   });
