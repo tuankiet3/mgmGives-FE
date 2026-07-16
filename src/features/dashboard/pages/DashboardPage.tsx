@@ -29,6 +29,7 @@ import { useNotificationSocket } from '@/features/notification/hooks/useNotifica
 import { Tooltip } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
+import { parseUTCDate } from '@/shared/utils/format';
 import { filterCardDescription } from '@/shared/utils/html';
 import { getMediaUrl } from '@/shared/utils/media';
 
@@ -104,7 +105,7 @@ const formatVND = (value: number): string =>
     .replace(/\s₫/, ' VND');
 
 const formatDate = (dateStr: string): string =>
-  new Date(dateStr).toLocaleDateString('en-US', {
+  parseUTCDate(dateStr).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -114,7 +115,7 @@ const getRemainingDays = (endDateStr: string): number =>
   Math.max(0, Math.ceil((new Date(endDateStr).getTime() - Date.now()) / 86_400_000));
 
 const getTimeAgo = (dateStr: string): string => {
-  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const diffMs = Date.now() - parseUTCDate(dateStr).getTime();
   const diffMins = Math.floor(diffMs / 60_000);
   const diffHours = Math.floor(diffMs / 3_600_000);
   const diffDays = Math.floor(diffMs / 86_400_000);

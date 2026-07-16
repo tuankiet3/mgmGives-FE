@@ -2,6 +2,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { parseUTCDate } from '@/shared/utils/format';
 import { navigateNotification } from '@/shared/utils/navigation';
 import {
   useDeleteNotificationMutation,
@@ -124,7 +125,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
                       {notification.message}
                     </p>
                     <p className="text-[11px] text-gray-400 mt-1 font-medium">
-                      {formatDistanceToNow(new Date(notification.createdAt), {
+                      {formatDistanceToNow(parseUTCDate(notification.createdAt), {
                         addSuffix: true,
                       })}
                     </p>

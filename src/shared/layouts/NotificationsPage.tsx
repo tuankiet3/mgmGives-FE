@@ -9,6 +9,7 @@ import {
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
 } from '@/features/notification/hooks';
+import { parseUTCDate } from '@/shared/utils/format';
 import { navigateNotification } from '@/shared/utils/navigation';
 
 export default function NotificationsPage() {
@@ -153,7 +154,7 @@ export default function NotificationsPage() {
                         {notification.message}
                       </p>
                       <p className="text-[11px] text-gray-400 mt-2 font-medium">
-                        {formatDistanceToNow(new Date(notification.createdAt), {
+                        {formatDistanceToNow(parseUTCDate(notification.createdAt), {
                           addSuffix: true,
                         })}
                       </p>

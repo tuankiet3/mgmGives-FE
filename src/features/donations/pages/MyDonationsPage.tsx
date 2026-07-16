@@ -38,6 +38,7 @@ import {
 } from '@/shared/components/ui/Table';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
+import { parseUTCDate } from '@/shared/utils/format';
 
 const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
   { value: '', label: 'All Types' },
@@ -119,7 +120,7 @@ export default function MyDonationsPage() {
   // ── Formatters ─────────────────────────────────────────────────────────────
   const formatDate = (dateStr: string) => {
     try {
-      const date = new Date(dateStr);
+      const date = parseUTCDate(dateStr);
       return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',

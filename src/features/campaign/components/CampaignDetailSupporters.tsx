@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { parseUTCDate } from '@/shared/utils/format';
 
 interface CampaignDetailSupportersProps {
   donations: DonationResponseData[];
@@ -334,7 +335,7 @@ export function CampaignDetailSupporters({
   };
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    return parseUTCDate(dateStr).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',

@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/
 import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
-import { formatDateTime } from '@/shared/utils/format';
+import { formatDateTime, parseUTCDate } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
 import {
   useAnnouncementsQuery,
@@ -190,7 +190,9 @@ export function CampaignAnnouncements({
                       className="text-left text-sm text-gray-500 sm:pt-1 sm:text-right"
                       title={formatDateTime(announcement.createdAt)}
                     >
-                      {formatDistanceToNow(new Date(announcement.createdAt), { addSuffix: true })}
+                      {formatDistanceToNow(parseUTCDate(announcement.createdAt), {
+                        addSuffix: true,
+                      })}
                     </time>
 
                     {canManage && (

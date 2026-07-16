@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-
 import {
   confirmCampaignDonation,
   getCampaignDonationsForAdmin,
@@ -39,6 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { parseUTCDate } from '@/shared/utils/format';
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
@@ -202,7 +202,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
 
   const formatDate = (dateStr: string) => {
     try {
-      const date = new Date(dateStr);
+      const date = parseUTCDate(dateStr);
       return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',

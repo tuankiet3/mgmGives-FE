@@ -3,13 +3,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatVND } from '@/shared/utils/currency';
+import { parseUTCDate } from '@/shared/utils/format';
 import type { RecentDonationItem } from '../types';
 
 const formatDate = (dateStr: string): string =>
-  new Date(dateStr).toLocaleDateString('en-US', {
+  parseUTCDate(dateStr).toLocaleDateString('en-US', {
+    year: 'numeric',
     month: 'short',
     day: 'numeric',
-    year: 'numeric',
   });
 
 function DonationRow({ donation }: { donation: RecentDonationItem }) {

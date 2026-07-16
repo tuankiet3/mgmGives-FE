@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/
 import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
-import { formatDateTime } from '@/shared/utils/format';
+import { formatDateTime, parseUTCDate } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
 import { AnnouncementEditorDialog } from '../components/AnnouncementEditorDialog';
 import { AnnouncementLikeButton } from '../components/AnnouncementLikeButton';
@@ -163,7 +163,7 @@ export default function AnnouncementDetailPage() {
                   className="text-left text-sm text-gray-500 sm:pt-1 sm:text-right"
                   title={formatDateTime(announcement.createdAt)}
                 >
-                  {formatDistanceToNow(new Date(announcement.createdAt), { addSuffix: true })}
+                  {formatDistanceToNow(parseUTCDate(announcement.createdAt), { addSuffix: true })}
                 </time>
 
                 {canManage && (

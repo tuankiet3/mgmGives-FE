@@ -2,6 +2,7 @@ import { getAdminDonations } from '@/features/donations/api';
 import type { DonationAdminResponseData } from '@/features/donations/types/types';
 import { apiClient } from '@/lib/apiClient';
 import type { ApiResponse } from '@/shared/types';
+import { parseUTCDate } from '@/shared/utils/format';
 import type {
   AdminCampaignResponse,
   AdminCategoryResponse,
@@ -123,7 +124,7 @@ export async function getAdminDashboardData() {
     );
     const donations = allDonations.data.result?.content || [];
     for (const d of donations) {
-      const createdDate = new Date(d.createdAt);
+      const createdDate = parseUTCDate(d.createdAt);
       for (const ma of monthlyActivity) {
         const maDate = new Date(now.getFullYear(), monthNames.indexOf(ma.month), 1);
         if (

@@ -27,7 +27,7 @@ import { useCategories } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
-import { formatDate } from '@/shared/utils/format';
+import { parseUTCDate } from '@/shared/utils/format';
 import { campaignApi, type GetCampaignsParams } from '../api/campaignApi';
 import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useDeleteCampaignMutation, useEndCampaignMutation } from '../hooks/useCampaigns';
@@ -251,8 +251,12 @@ export default function MyCampaignsPage() {
   };
 
   const formatDateSafe = (dateStr?: string | null) => {
-    if (!dateStr) return 'N/A';
-    return formatDate(dateStr);
+    if (!dateStr) return 'Not set';
+    return parseUTCDate(dateStr).toLocaleDateString('vi-VN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
   };
 
   // ── Loading skeleton ─────────────────────────────────────────────────────────

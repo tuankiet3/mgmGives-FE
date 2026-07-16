@@ -43,6 +43,7 @@ import {
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { useDebounce } from '@/shared/hooks';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
+import { parseUTCDate } from '@/shared/utils/format';
 import { useAdminDashboard } from '../hooks/useAdminDashboard';
 
 const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
@@ -150,7 +151,7 @@ export default function AdminDonationManagement() {
 
   const formatDate = (dateStr: string) => {
     try {
-      const date = new Date(dateStr);
+      const date = parseUTCDate(dateStr);
       return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',

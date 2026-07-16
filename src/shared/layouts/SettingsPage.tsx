@@ -16,13 +16,14 @@ import {
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
+import { parseUTCDate } from '@/shared/utils/format';
 
 const WEBEX_SIGNUP_URL = 'https://signup.webex.com/sign-up';
 
 const formatConnectedAt = (value: string | null) => {
   if (!value) return null;
 
-  return new Date(value).toLocaleString('en-US', {
+  return parseUTCDate(value).toLocaleString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',

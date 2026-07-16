@@ -41,6 +41,7 @@ import {
 } from '@/shared/components/ui/Select';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
+import { parseUTCDate } from '@/shared/utils/format';
 
 const PAGE_SIZE = 10;
 
@@ -254,7 +255,7 @@ export default function CampaignDetailApprovalsPage() {
 
   const formatDate = (dateStr: string) => {
     try {
-      const date = new Date(dateStr);
+      const date = parseUTCDate(dateStr);
       return date.toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',

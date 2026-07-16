@@ -1,6 +1,7 @@
 import { Calendar } from 'lucide-react';
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { CampaignResult } from '@/features/campaign/types/finalPost';
+import { parseUTCDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 
 interface CampaignFinalReportHeaderProps {
@@ -21,7 +22,7 @@ export function CampaignFinalReportHeader({
     : null;
 
   const publishedDate = campaignResult.publishedAt
-    ? new Date(campaignResult.publishedAt).toLocaleDateString('en-US', {
+    ? parseUTCDate(campaignResult.publishedAt).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',

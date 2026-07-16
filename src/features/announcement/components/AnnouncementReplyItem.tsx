@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
 import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { cn } from '@/shared/utils/cn';
+import { parseUTCDate } from '@/shared/utils/format';
 import { useDeleteReplyMutation, useUpdateReplyMutation } from '../hooks/useAnnouncementEngagement';
 import type { AnnouncementReplyResponse } from '../types';
 
@@ -93,7 +94,7 @@ export function AnnouncementReplyItem({
             {reply.createdBy?.name || 'Deleted user'}
           </span>
           <span className="text-[11px] text-muted-foreground">
-            {formatDistanceToNow(new Date(reply.createdAt), { addSuffix: true })}
+            {formatDistanceToNow(parseUTCDate(reply.createdAt), { addSuffix: true })}
           </span>
           {reply.isEdited && (
             <span className="text-[10px] text-muted-foreground italic font-medium">(edited)</span>

@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { parseUTCDate } from '@/shared/utils/format';
 import { getCampaignsList } from '../api/adminCampaignApi';
 import RejectCampaignDialog from '../components/RejectCampaignDialog';
 import { useAdminCampaignMutations } from '../hooks/useAdminCampaignMutations';
@@ -53,7 +54,7 @@ const getStatusBadgeVariant = (status: CampaignStatus) => {
 };
 
 const formatDate = (dateString: string) => {
-  return new Date(dateString)
+  return parseUTCDate(dateString)
     .toLocaleDateString('en-US', {
       year: 'numeric',
       month: '2-digit',

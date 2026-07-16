@@ -31,6 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { parseUTCDate } from '@/shared/utils/format';
 import { getAvatarUrl } from '@/shared/utils/media';
 import { UserModal } from '../components/UserModal';
 import { useUserMutations } from '../hooks/useUserMutations';
@@ -341,7 +342,7 @@ export default function AdminUsersPage() {
                   </TableCell>
                   <TableCell className="text-gray-500 text-sm">
                     {user.createdAt
-                      ? new Date(user.createdAt).toLocaleDateString(undefined, {
+                      ? parseUTCDate(user.createdAt).toLocaleDateString(undefined, {
                           year: 'numeric',
                           month: 'short',
                           day: 'numeric',

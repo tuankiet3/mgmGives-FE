@@ -41,6 +41,7 @@ import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+import { parseUTCDate } from '@/shared/utils/format';
 
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: 'Draft',
@@ -351,7 +352,7 @@ export default function CampaignDonationPage() {
   }, [paymentSuccess, campaignId, navigate, refreshAfterConfirmedDonation]);
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    return parseUTCDate(dateStr).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
