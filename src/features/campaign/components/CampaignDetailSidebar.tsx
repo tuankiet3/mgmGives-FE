@@ -34,6 +34,7 @@ import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
 import { getCampaignDonations } from '@/features/donations/api';
 import type { DonationResponseData } from '@/features/donations/types/types';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
+import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { ROUTES } from '@/shared/constants/routes';
 import { CampaignHeroProgress } from './CampaignDetailProgress';
 import { CampaignTags } from './CampaignTags';
@@ -144,6 +145,12 @@ export function CampaignDetailSidebar({
     campaign.creatorName ||
     ((campaign as unknown as Record<string, unknown>).organizerName as string) ||
     'mgm Cares Team';
+  const donationMethodLabel =
+    campaign.donationMethod === 'HYBRID'
+      ? 'Hybrid'
+      : campaign.donationMethod === 'MANUAL_QR'
+        ? 'Manual QR'
+        : 'PayOS';
   const showManagement =
     isEditable ||
     isDeletable ||
@@ -367,8 +374,8 @@ export function CampaignDetailSidebar({
         </section>
       )}
 
-      <aside className="order-2 flex min-w-0 flex-col rounded-3xl border border-blue-100/80 bg-[#eef5ff] p-6 shadow-[0_24px_70px_rgba(37,99,235,0.05)] lg:p-8">
-        <h1 className="max-w-[16ch] text-balance font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-[#102820] sm:text-5xl lg:text-[3rem]">
+      <aside className="order-2 flex min-w-0 flex-col p-6 lg:p-8">
+        <h1 className="min-w-0 max-w-[16ch] break-words [overflow-wrap:anywhere] text-balance font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-[#102820] sm:text-5xl lg:text-[3rem]">
           {campaign.title}
         </h1>
 
@@ -423,30 +430,38 @@ export function CampaignDetailSidebar({
         </div>
 
         <div className="mt-6 grid grid-cols-4 gap-2.5 text-center">
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-100/80 bg-rose-50/55 px-2 py-4 transition-transform hover:scale-[1.02]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/70 bg-rose-50/90 px-2 py-4 shadow-sm shadow-rose-200/20 transition-transform hover:scale-[1.02]">
             <Heart className="mb-2 h-5 w-5 text-rose-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">
               {campaign.donorsCount || 0}
             </span>
             <span className="mt-1 text-[11px] font-semibold text-rose-600">Donors</span>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-blue-100/80 bg-blue-50/65 px-2 py-4 transition-transform hover:scale-[1.02]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-2 py-4 shadow-sm shadow-blue-200/25 transition-transform hover:scale-[1.02]">
             <Users className="mb-2 h-5 w-5 text-blue-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">
               {campaign.volunteersCount || 0}
             </span>
             <span className="mt-1 text-[11px] font-semibold text-blue-600">Volunteers</span>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-100/80 bg-amber-50/60 px-2 py-4 transition-transform hover:scale-[1.02]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-200/70 bg-amber-50/90 px-2 py-4 shadow-sm shadow-amber-200/20 transition-transform hover:scale-[1.02]">
             <Clock className="mb-2 h-5 w-5 text-amber-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">{daysLeft}</span>
             <span className="mt-1 text-[11px] font-semibold text-amber-600">Days left</span>
           </div>
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-100/80 bg-emerald-50/60 px-2 py-4 transition-transform hover:scale-[1.02]">
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-200/70 bg-emerald-50/90 px-2 py-4 shadow-sm shadow-emerald-200/20 transition-transform hover:scale-[1.02]">
             <CreditCard className="mb-2 h-5 w-5 text-emerald-500" />
-            <span className="max-w-full truncate text-xs font-bold text-foreground leading-[28px]">
-              {campaign.donationMethod === 'MANUAL_QR' ? 'Manual QR' : 'PayOS'}
-            </span>
+            {campaign.donationMethod === 'HYBRID' ? (
+              <Tooltip content="PayOS + Manual QR">
+                <span className="max-w-full cursor-help truncate text-xs font-bold leading-[28px] text-foreground underline decoration-dotted underline-offset-4">
+                  {donationMethodLabel}
+                </span>
+              </Tooltip>
+            ) : (
+              <span className="max-w-full truncate text-xs font-bold leading-[28px] text-foreground">
+                {donationMethodLabel}
+              </span>
+            )}
             <span className="mt-1 text-[11px] font-semibold text-emerald-600">Method</span>
           </div>
         </div>
@@ -470,14 +485,18 @@ export function CampaignDetailSidebar({
               type="button"
               onClick={handleToggleJoin}
               disabled={isTogglingJoin}
+              aria-label={
+                isJoined ? 'Joined as volunteer. Leave volunteer team' : 'Join as volunteer'
+              }
+              title={isJoined ? 'Click to leave the volunteer team' : undefined}
               className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                 isJoined
-                  ? 'border border-transparent bg-white/75 text-[#102820] hover:bg-white'
+                  ? 'border border-blue-500 bg-white/75 text-blue-600 hover:bg-blue-50/70'
                   : 'border border-transparent bg-white/75 text-[#102820] hover:bg-white'
               }`}
             >
               <Users className="h-4 w-4" />
-              {isJoined ? 'Joined as Volunteer' : 'Join as Volunteer'}
+              {isJoined ? "You're a Volunteer" : 'Join as Volunteer'}
             </button>
           )}
         </div>

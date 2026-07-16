@@ -144,7 +144,7 @@ export function CampaignAnnouncements({
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-gray-100 bg-white">
+        <div className="divide-y divide-blue-100/70 bg-transparent">
           {announcements.map((announcement) => {
             const announcementPath = getCampaignAnnouncementPath(
               announcement.campaignId,
@@ -162,7 +162,7 @@ export function CampaignAnnouncements({
                     name={announcement.createdBy?.name || campaignName}
                     avatarUrl={announcement.createdBy?.avatarUrl}
                     size="lg"
-                    className="z-10 h-11 w-11 border border-primary/20 bg-background shadow-sm ring-4 ring-background"
+                    className="z-10 h-11 w-11"
                   />
                   <div className="mt-3 h-full w-0.5 bg-border flex-1" />
                 </div>
@@ -250,7 +250,7 @@ export function CampaignAnnouncements({
                       }}
                     />
                     {isCollapsed && (
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-white/0" />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#eef5ff] to-transparent" />
                     )}
                   </div>
 

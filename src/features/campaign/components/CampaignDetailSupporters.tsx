@@ -59,9 +59,17 @@ function MessageCard({
   handleToggleMessageHide: (id: number, currentHidden: boolean) => void;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isGoodsExpanded, setIsGoodsExpanded] = useState(false);
   const isAnon = d.isAnonymous;
   const message = d.message || '';
   const isLong = message.length > 120;
+  const goodsCategories = (d.goodsCategory || '')
+    .split(',')
+    .map((category) => category.trim())
+    .filter(Boolean);
+  const isGoodsLong =
+    d.type === 'GOODS' && ((d.detail?.length || 0) > 90 || goodsCategories.length > 3);
+  const visibleGoodsCategories = isGoodsExpanded ? goodsCategories : goodsCategories.slice(0, 3);
 
   const PASTEL_STYLES = [
     {
@@ -151,7 +159,13 @@ function MessageCard({
               )}
             </div>
 
-            <div className="inline-flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.015)] text-xs font-bold text-slate-700 mt-1">
+            <div
+              className={`mt-1 rounded-xl border border-slate-100 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-[0_2px_10px_rgba(0,0,0,0.015)] ${
+                d.type === 'MONEY'
+                  ? 'inline-flex items-center gap-2'
+                  : 'flex w-full min-w-0 items-start gap-2'
+              }`}
+            >
               {d.type === 'MONEY' ? (
                 <>
                   <Coins className="h-4 w-4 text-emerald-500" />
@@ -170,25 +184,43 @@ function MessageCard({
                 </>
               ) : (
                 <>
-                  <Gift className="h-4 w-4 text-purple-500" />
-                  <span className="text-slate-800">
-                    Donated Goods:{' '}
-                    <span className="text-purple-700 font-extrabold">{d.detail}</span>
-                  </span>
-                  {d.goodsCategory?.split(',').map((cat) => {
-                    const cleanCat = cat.trim();
-                    if (!cleanCat) return null;
-                    const formattedCat =
-                      cleanCat.charAt(0).toUpperCase() + cleanCat.slice(1).toLowerCase();
-                    return (
-                      <span
-                        key={cleanCat}
-                        className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-650 border border-purple-100/20"
+                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-purple-500" />
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`break-words leading-5 text-slate-800 [overflow-wrap:anywhere] ${
+                        isGoodsLong && !isGoodsExpanded ? 'line-clamp-2' : ''
+                      }`}
+                    >
+                      Donated goods:{' '}
+                      <span className="font-extrabold text-purple-700">{d.detail}</span>
+                    </p>
+                    {goodsCategories.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {visibleGoodsCategories.map((cleanCat) => {
+                          const formattedCat =
+                            cleanCat.charAt(0).toUpperCase() + cleanCat.slice(1).toLowerCase();
+                          return (
+                            <span
+                              key={cleanCat}
+                              className="inline-flex max-w-full items-center rounded-full border border-purple-100/20 bg-purple-50 px-2 py-0.5 text-[9px] font-bold text-purple-650"
+                            >
+                              {formattedCat}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {isGoodsLong && (
+                      <button
+                        type="button"
+                        onClick={() => setIsGoodsExpanded((current) => !current)}
+                        className="mt-2 rounded text-[10px] font-bold text-purple-700 underline decoration-purple-300 underline-offset-2 transition-colors hover:text-purple-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500"
+                        aria-expanded={isGoodsExpanded}
                       >
-                        {formattedCat}
-                      </span>
-                    );
-                  })}
+                        {isGoodsExpanded ? 'Show less' : 'Read more'}
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </div>

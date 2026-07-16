@@ -122,24 +122,27 @@ function ProgressBar({
         style={
           isGoalReached
             ? undefined
-            : { left: `${displayedProgress}%`, transform: 'translateX(-50%)' }
+            : {
+                left: `${displayedProgress}%`,
+                transform: 'translateX(-50%)',
+              }
         }
       >
         <div
           className={`whitespace-nowrap px-2 py-0.5 text-xs font-semibold shadow-sm transition-transform duration-700 ease-out ${
             isGoalReached
-              ? 'rounded-full bg-primary text-primary-foreground'
-              : 'rounded-full bg-primary text-primary-foreground'
+              ? 'rounded-full bg-amber-400 text-amber-950'
+              : 'rounded-full bg-blue-600 text-white'
           }`}
         >
           {isGoalReached ? 'Goal reached' : `${progressPercent}%`}
         </div>
         {!isGoalReached && (
-          <div className="h-0 w-0 border-x-[5px] border-t-[5px] border-x-transparent border-t-primary" />
+          <div className="h-0 w-0 border-x-[5px] border-t-[5px] border-x-transparent border-t-blue-600" />
         )}
       </div>
       <div
-        className={`${heightClass} w-full overflow-hidden rounded-full bg-secondary`}
+        className={`${heightClass} w-full overflow-hidden rounded-full bg-blue-200/90`}
         role="progressbar"
         aria-label="Campaign funding progress"
         aria-valuemin={0}
@@ -147,7 +150,7 @@ function ProgressBar({
         aria-valuenow={percentNum}
       >
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-700 ease-out motion-reduce:transition-none"
+          className="h-full rounded-full bg-blue-600 transition-[width] duration-700 ease-out motion-reduce:transition-none"
           style={{ width: `${displayedProgress}%` }}
         />
       </div>

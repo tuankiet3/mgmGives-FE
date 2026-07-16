@@ -301,17 +301,19 @@ export default function CampaignDetailPage() {
       <div className="mx-auto max-w-7xl">
         <nav
           aria-label="Breadcrumb"
-          className="mb-6 flex min-w-0 items-center gap-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500"
+          className="mb-6 flex min-w-0 items-start gap-3 text-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500"
         >
           <Link
             to={isCampaignCreator ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS}
-            className="inline-flex items-center gap-1 font-semibold text-gray-500 hover:text-gray-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-gray-500 transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-4 w-4" />
             {isCampaignCreator ? 'Back to My Campaigns' : 'Back to Campaigns'}
           </Link>
           <span className="text-gray-300">/</span>
-          <span className="truncate font-semibold text-[#102820]">{campaign.title}</span>
+          <span className="min-w-0 break-words font-semibold leading-5 text-[#102820] [overflow-wrap:anywhere]">
+            {campaign.title}
+          </span>
         </nav>
 
         {campaign.status === 'REJECTED' && (
@@ -396,7 +398,13 @@ export default function CampaignDetailPage() {
         </div>
 
         <div className="mt-14">
-          <section className="min-w-0 rounded-3xl border border-blue-100/80 bg-[#eef5ff] p-4 shadow-[0_24px_70px_rgba(37,99,235,0.05)] sm:p-5">
+          <section
+            className={`min-w-0 p-4 sm:p-5 ${
+              activeTab === 'details'
+                ? 'bg-transparent shadow-none'
+                : 'rounded-3xl border border-blue-100/80 bg-[#eef5ff] shadow-[0_24px_70px_rgba(37,99,235,0.05)]'
+            }`}
+          >
             <div className="py-2">
               <div
                 className="flex gap-1 overflow-x-auto scrollbar-none"
@@ -487,7 +495,7 @@ export default function CampaignDetailPage() {
           <section className="relative -mx-4 mt-16 py-16 sm:-mx-6 lg:-mx-8 lg:mt-20 lg:py-20">
             <div
               aria-hidden="true"
-              className="absolute inset-y-0 left-1/2 w-screen -translate-x-1/2 bg-[#eef5ff]"
+              className="absolute top-0 -bottom-5 left-1/2 w-screen -translate-x-1/2 bg-[#e6f0fc] sm:-bottom-6 lg:-bottom-8"
             />
             <div className="@container relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="mb-9 text-center">
