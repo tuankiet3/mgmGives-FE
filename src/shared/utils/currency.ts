@@ -48,3 +48,18 @@ export const formatFullCurrency = (value: number, currency = 'VND'): string => {
   const formatted = new Intl.NumberFormat('en-US').format(value);
   return `${formatted} ${currency}`;
 };
+
+/**
+ * Formats a currency amount specifically for progress displays.
+ * Uses VND as currency code instead of ₫/đ symbol.
+ * Converts amounts >= 1,000,000,000 (1 billion) to 'B VND' suffix (e.g. 3,000,000,000 -> '3B VND').
+ */
+export const formatProgressCurrency = (amount: number): string => {
+  const absAmount = Math.abs(amount);
+  if (absAmount >= 1e9) {
+    const val = amount / 1e9;
+    const formattedVal = parseFloat(val.toFixed(2));
+    return `${formattedVal}B VND`;
+  }
+  return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
+};

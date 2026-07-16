@@ -69,6 +69,18 @@ const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat('de-DE').format(amount); // Returns 12.000.000 format
 };
 
+const formatCompactCurrency = (amount: number): string => {
+  if (amount >= 1_000_000_000) {
+    const b = amount / 1_000_000_000;
+    return `${b % 1 === 0 ? b : Number(b.toFixed(1))}B VND`;
+  }
+  if (amount >= 1_000_000) {
+    const m = amount / 1_000_000;
+    return `${m % 1 === 0 ? m : Number(m.toFixed(1))}M VND`;
+  }
+  return `${new Intl.NumberFormat('de-DE').format(amount)} VND`;
+};
+
 const sortCategoriesByName = <T extends { name: string }>(categories: T[]) =>
   [...categories].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -106,7 +118,7 @@ function CampaignCategoryBadges({ categories }: { categories: CategoryResponse[]
 
           <div
             role="tooltip"
-            className="invisible absolute bottom-full left-0 z-30 mb-2 w-64 rounded-xl border border-gray-100 bg-white p-3 opacity-0 shadow-[0_10px_30px_rgba(15,23,42,0.14)] transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
+            className="invisible absolute top-full left-0 z-50 mt-1.5 w-64 rounded-xl border border-gray-200/80 bg-white p-3 opacity-0 shadow-[0_10px_30px_rgba(15,23,42,0.15)] transition-all duration-200 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
           >
             <p className="mb-2 text-xs font-bold text-gray-900">More categories</p>
             <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
@@ -379,9 +391,9 @@ export default function AdminCampaignsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-gray-50/50">
-              <TableHead className="w-[28%] font-semibold text-gray-600">Campaign</TableHead>
+              <TableHead className="w-[25%] font-semibold text-gray-600">Campaign</TableHead>
               <TableHead className="font-semibold text-gray-600">Category</TableHead>
-              <TableHead className="font-semibold text-gray-600">Organizer</TableHead>
+              <TableHead className="min-w-[170px] font-semibold text-gray-600">Organizer</TableHead>
               <TableHead className="font-semibold text-gray-600">Progress</TableHead>
               <TableHead className="font-semibold text-gray-600">Status</TableHead>
               <TableHead className="text-right font-semibold text-gray-600 pr-6">Actions</TableHead>
@@ -398,7 +410,7 @@ export default function AdminCampaignsPage() {
               campaigns.map((campaign) => (
                 <TableRow key={campaign.id} className="hover:bg-slate-50/50 transition-colors">
                   {/* Campaign Column */}
-                  <TableCell className="w-[28%] max-w-0 py-4 align-top">
+                  <TableCell className="w-[25%] max-w-0 py-4 align-top">
                     <div className="min-w-0">
                       <div className="break-words text-sm font-semibold leading-5 text-gray-900 [overflow-wrap:anywhere]">
                         {campaign.title}
@@ -415,7 +427,7 @@ export default function AdminCampaignsPage() {
                   </TableCell>
 
                   {/* Organizer Column */}
-                  <TableCell className="text-gray-900 font-medium text-sm">
+                  <TableCell className="min-w-[170px] text-gray-900 font-medium text-sm">
                     {campaign.creatorName}
                   </TableCell>
 
@@ -434,8 +446,12 @@ export default function AdminCampaignsPage() {
                               style={{ width: `${progressPercentage}%` }}
                             />
                           </div>
-                          <div className="text-xs text-gray-500 mt-1 font-medium">
-                            {formatCurrency(currentRaised)} đ / {formatCurrency(targetGoal)} đ
+                          <div
+                            className="text-xs text-gray-500 mt-1 font-medium whitespace-nowrap"
+                            title={`${formatCurrency(currentRaised)} VND / ${formatCurrency(targetGoal)} VND`}
+                          >
+                            {formatCompactCurrency(currentRaised)} /{' '}
+                            {formatCompactCurrency(targetGoal)}
                           </div>
                         </div>
                       );
@@ -569,6 +585,11 @@ export default function AdminCampaignsPage() {
           </div>
         )}
       </div>
+
+      {/* Table Footer Legend / Note */}
+      <p className="text-xs text-gray-400 px-1 font-normal">
+        * Note: M = Million (VND), B = Billion (VND)
+      </p>
 
       {/* Reject Confirmation Dialog */}
       <RejectCampaignDialog

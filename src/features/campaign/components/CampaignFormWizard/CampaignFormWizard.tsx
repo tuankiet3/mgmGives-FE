@@ -30,8 +30,10 @@ interface CampaignFormWizardProps {
 }
 
 export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignFormWizardProps) {
+  const location = useLocation();
   const isEditMode = campaignId !== null;
   const isEditable = campaign ? campaign.isEditable : true;
+
   const {
     register,
     control,
@@ -60,9 +62,18 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     payOSConnected,
   } = useCampaignForm({
     isOpen: true,
-    onClose: () => navigate(ROUTES.MY_CAMPAIGNS),
+    onClose: () => handleBackToPreviousPage(),
     campaign,
   });
+
+  const handleBackToPreviousPage = () => {
+    const targetId = activeId || campaignId;
+    if (location.state?.fromDetail && targetId) {
+      navigate(ROUTES.CAMPAIGN_DETAIL.replace(':id', String(targetId)));
+    } else {
+      navigate(ROUTES.MY_CAMPAIGNS);
+    }
+  };
 
   // Wizard state
   const [currentStep, setCurrentStep] = useState(1);
@@ -74,7 +85,6 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
   });
 
   const bypassExitGuardRef = useRef(false);
-  const location = useLocation();
 
   // Reset bypass on successful path change
   useEffect(() => {
@@ -300,11 +310,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       <div className="flex flex-col gap-2">
         <button
           type="button"
-          onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+          onClick={handleBackToPreviousPage}
           className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors w-fit group cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-          Back to My Campaigns
+          {location.state?.fromDetail ? 'Back to Campaign Details' : 'Back to My Campaigns'}
         </button>
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-gray-900">
@@ -412,7 +422,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+                onClick={handleBackToPreviousPage}
                 className="cursor-pointer"
               >
                 {footerState.left.label}
@@ -494,7 +504,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
             ) : (
               <Button
                 type="button"
-                onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+                onClick={handleBackToPreviousPage}
                 className="flex items-center gap-1.5 cursor-pointer bg-primary hover:bg-primary/95 text-white"
               >
                 {footerState.primary.label}

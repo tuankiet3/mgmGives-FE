@@ -1,6 +1,6 @@
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { DonationResponseData } from '@/features/donations/types/types';
-import { formatCurrency } from '@/shared/utils/currency';
+import { formatProgressCurrency } from '@/shared/utils/currency';
 
 interface CampaignDetailProgressProps {
   campaign: CampaignResponse;
@@ -46,10 +46,10 @@ export function CampaignDetailProgress({ campaign, donations }: CampaignDetailPr
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
           <span className="text-3xl font-bold text-primary tabular-nums">
-            {formatCurrency(confirmedRaisedAmount)}
+            {formatProgressCurrency(confirmedRaisedAmount)}
           </span>
           <p className="mt-1 text-sm text-muted-foreground">
-            raised of {formatCurrency(goalAmount)} goal
+            raised of {formatProgressCurrency(goalAmount)} goal
           </p>
         </div>
         <div className="text-right">
@@ -81,12 +81,14 @@ export function CampaignHeroProgress({ campaign, donations }: CampaignDetailProg
         <span className="truncate">
           Raised{' '}
           <strong className="font-semibold text-[#102820]">
-            {formatCurrency(confirmedRaisedAmount)}
+            {formatProgressCurrency(confirmedRaisedAmount)}
           </strong>
         </span>
         <span className="truncate text-right">
           Goal{' '}
-          <strong className="font-semibold text-[#102820]">{formatCurrency(goalAmount)}</strong>
+          <strong className="font-semibold text-[#102820]">
+            {formatProgressCurrency(goalAmount)}
+          </strong>
         </span>
       </div>
     </div>

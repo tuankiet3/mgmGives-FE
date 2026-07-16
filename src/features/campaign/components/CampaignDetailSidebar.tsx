@@ -288,91 +288,105 @@ export function CampaignDetailSidebar({
   return (
     <div className="contents">
       {showManagement && (
-        <section className="order-3 mt-3 overflow-hidden rounded-xl border border-border bg-secondary/30 lg:col-span-2">
-          <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border/70 bg-card px-5 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Campaign Management</h2>
-            <div className="flex items-center gap-1.5">
-              {isPostReportable && (
-                <button
-                  type="button"
-                  onClick={onPostReport}
-                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-primary transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="Post final report"
-                  title="Post final report"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Post report
-                </button>
-              )}
-              {isEndable && (
-                <button
-                  type="button"
-                  onClick={() => setShowEndConfirm(true)}
-                  disabled={endCampaignMutation.isPending}
-                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-orange-600 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                  aria-label="End campaign"
-                  title="End campaign"
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  End campaign
-                </button>
-              )}
-              {isEditable && (
-                <button
-                  type="button"
-                  onClick={() => navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)))}
-                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label="Edit campaign"
-                  title="Edit campaign"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit
-                </button>
-              )}
-              {isDeletable && (
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  disabled={deleteCampaignMutation.isPending}
-                  className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-destructive transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                  aria-label="Delete campaign"
-                  title="Delete campaign"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete
-                </button>
-              )}
-            </div>
-          </div>
-
-          {isCampaignAdmin && (
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-5">
-              <div className="flex flex-1 min-h-14 items-center gap-3 rounded-lg border border-border/60 bg-card px-4 py-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-                  <ShieldCheck className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Pending QR transfers
-                  </p>
-                  <p className="text-sm font-bold text-foreground tabular-nums">
-                    {pendingDonations.length}{' '}
-                    <span className="font-normal text-muted-foreground">transfers</span>
-                  </p>
-                </div>
+        <section className="relative order-3 mt-4 lg:col-span-2">
+          {/* Layer 2 - Back Layer */}
+          <div
+            className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl border border-blue-300 bg-blue-100/80 shadow-sm"
+            aria-hidden="true"
+          />
+          {/* Layer 1 - Front Card */}
+          <div className="relative rounded-2xl border border-blue-300 bg-white p-5 sm:p-6 shadow-[0_4px_20px_rgba(37,99,235,0.08)]">
+            <div className="flex min-h-14 items-center justify-between gap-4 pb-3">
+              <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600">
+                Campaign Management
+              </h2>
+              <div className="flex items-center gap-1.5">
+                {isPostReportable && (
+                  <button
+                    type="button"
+                    onClick={onPostReport}
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-primary transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Post final report"
+                    title="Post final report"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Post report
+                  </button>
+                )}
+                {isEndable && (
+                  <button
+                    type="button"
+                    onClick={() => setShowEndConfirm(true)}
+                    disabled={endCampaignMutation.isPending}
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-orange-600 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    aria-label="End campaign"
+                    title="End campaign"
+                  >
+                    <Flag className="h-3.5 w-3.5" />
+                    End campaign
+                  </button>
+                )}
+                {isEditable && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(ROUTES.EDIT_CAMPAIGN.replace(':id', String(campaign.id)), {
+                        state: { fromDetail: true },
+                      })
+                    }
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Edit campaign"
+                    title="Edit campaign"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </button>
+                )}
+                {isDeletable && (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={deleteCampaignMutation.isPending}
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-md bg-secondary px-3 text-xs font-medium text-destructive transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    aria-label="Delete campaign"
+                    title="Delete campaign"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))
-                }
-                className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-              >
-                <ShieldCheck className="h-4 w-4" />
-                Review Approvals
-              </button>
             </div>
-          )}
+
+            {isCampaignAdmin && (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 rounded-xl border border-border/60 bg-card p-4">
+                <div className="flex flex-1 min-h-14 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                    <ShieldCheck className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Pending QR transfers
+                    </p>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {pendingDonations.length}{' '}
+                      <span className="font-normal text-muted-foreground">transfers</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))
+                  }
+                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Review Approvals
+                </button>
+              </div>
+            )}
+          </div>
         </section>
       )}
 
