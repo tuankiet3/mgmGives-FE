@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { Download, Eye, FileText, Share2, Users } from 'lucide-react';
+import { CheckSquare, Eye, FileText, Images, Package, Share2, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
@@ -10,18 +10,47 @@ import { API_ENDPOINTS } from '@/shared/constants/api';
 import { ROUTES } from '@/shared/constants/routes';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getMediaKind } from '../constants/media';
+import { useCampaignDonations } from '../hooks';
+import { CampaignDetailSupporters } from './CampaignDetailSupporters';
 
 interface CampaignFinalReportBodyProps {
   campaign: CampaignResponse;
   campaignResult: CampaignResult;
+  isCampaignAdmin: boolean;
+}
+
+interface InfoCardProps {
+  icon: React.ReactNode;
+  accent: string;
+  title: string;
+  children: React.ReactNode;
+}
+
+// Shared visual language for the narrative sections below (goods, acknowledgements, task
+// work) — a colored icon badge + heading + body, so each field reads as part of one system
+// instead of three independently-styled blocks.
+function InfoCard({ icon, accent, title, children }: InfoCardProps) {
+  return (
+    <div className={`flex items-start gap-4 rounded-2xl border p-5 ${accent}`}>
+      <div className="h-10 w-10 rounded-xl bg-white/70 flex items-center justify-center shrink-0 shadow-xs">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold mb-1">{title}</p>
+        <div className="text-sm leading-relaxed whitespace-pre-line opacity-90">{children}</div>
+      </div>
+    </div>
+  );
 }
 
 export function CampaignFinalReportBody({
   campaign,
   campaignResult,
+  isCampaignAdmin,
 }: CampaignFinalReportBodyProps) {
   const navigate = useNavigate();
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const donationsProps = useCampaignDonations(String(campaign.id));
 
   const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
   const pdfUrl = `${apiBaseUrl}/${API_ENDPOINTS.CAMPAIGN.RESULT_PDF(campaign.id)}`;
@@ -29,65 +58,79 @@ export function CampaignFinalReportBody({
   const galleryMedia = (campaignResult.media ?? []).filter((m) => !m.isCover && !!m.url);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Main summary */}
       {campaignResult.resultSummary && (
-        <div
-          className="prose prose-sm max-w-none text-gray-700 leading-relaxed
-            [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-gray-900 [&_h2]:mt-8 [&_h2]:mb-3
-            [&_h3]:text-base [&_h3]:font-semibold [&_h3]:text-gray-900 [&_h3]:mt-6 [&_h3]:mb-2
-            [&_ul]:space-y-2 [&_ul]:pl-0 [&_ul]:list-none
-            [&_ul_li]:flex [&_ul_li]:items-start [&_ul_li]:gap-2
-            [&_ul_li]:before:content-['✅'] [&_ul_li]:before:shrink-0 [&_ul_li]:before:mt-0.5
-            [&_ol]:list-decimal [&_ol]:pl-5
-            [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-gray-900"
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: content sanitized
-          dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaignResult.resultSummary) }}
-        />
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 sm:p-8">
+          <div
+            className="prose prose-sm max-w-none text-gray-700 leading-relaxed
+              [&_h3]:text-base [&_h3]:font-bold [&_h3]:text-gray-900 [&_h3]:mt-6 [&_h3]:mb-2 first:[&_h3]:mt-0
+              [&_ul]:space-y-2 [&_ul]:pl-0 [&_ul]:list-none
+              [&_ul_li]:flex [&_ul_li]:items-baseline [&_ul_li]:gap-2
+              [&_ul_li]:before:content-['✅'] [&_ul_li]:before:shrink-0 [&_ul_li]:before:text-[0.85em]
+              [&_ol]:list-decimal [&_ol]:pl-5
+              [&_p]:mb-3 [&_strong]:font-semibold [&_strong]:text-gray-900"
+            // biome-ignore lint/security/noDangerouslySetInnerHtml: content sanitized
+            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaignResult.resultSummary) }}
+          />
+        </div>
       )}
 
       {/* Goods & items */}
       {campaignResult.itemsSummary && (
-        <div className="flex items-start gap-3 bg-blue-50 border border-blue-100 rounded-2xl p-5">
-          <span className="text-xl shrink-0">📦</span>
-          <div>
-            <p className="text-sm font-semibold text-blue-900 mb-1">Goods &amp; Items</p>
-            <p className="text-sm text-blue-800 leading-relaxed whitespace-pre-line">
-              {campaignResult.itemsSummary}
-            </p>
-          </div>
-        </div>
+        <InfoCard
+          icon={<Package className="h-5 w-5 text-blue-600" />}
+          accent="bg-blue-50/70 border-blue-100 text-blue-900"
+          title="Goods & Items"
+        >
+          {campaignResult.itemsSummary}
+        </InfoCard>
       )}
 
       {/* Acknowledgements */}
       {campaignResult.acknowledgements && (
-        <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-100 rounded-2xl p-5">
-          <span className="text-xl shrink-0">🌟</span>
-          <div>
-            <p className="text-sm font-semibold text-emerald-900 mb-1">Acknowledgements</p>
-            <p className="text-sm text-emerald-800 leading-relaxed whitespace-pre-line">
-              {campaignResult.acknowledgements}
-            </p>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(
-                  `${ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaign.id))}?tab=supporters`,
-                )
-              }
-              className="inline-flex items-center gap-1.5 mt-3 text-xs font-medium text-emerald-700 hover:text-emerald-900 hover:underline cursor-pointer"
-            >
-              <Users className="h-3.5 w-3.5" />
-              View all supporters
-            </button>
+        <InfoCard
+          icon={<Sparkles className="h-5 w-5 text-emerald-600" />}
+          accent="bg-emerald-50/70 border-emerald-100 text-emerald-900"
+          title="Acknowledgements"
+        >
+          {campaignResult.acknowledgements}
+        </InfoCard>
+      )}
+
+      {/* Supporters — embedded directly so readers don't have to leave the report. No extra
+          section heading here: CampaignDetailSupporters' own Ledger/Wall tab pill already
+          serves as the header, and hiding it would lock the panel to one tab with no way to
+          switch (that prop only works elsewhere because the caller renders two fixed instances,
+          one pinned to each tab). */}
+      <section className="bg-white rounded-2xl border border-gray-100 shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 sm:p-8">
+        {donationsProps.loadingDonations ? (
+          <div className="py-16 flex justify-center">
+            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
           </div>
-        </div>
+        ) : (
+          <CampaignDetailSupporters {...donationsProps} isCampaignAdmin={isCampaignAdmin} />
+        )}
+      </section>
+
+      {/* Task & volunteer work summary */}
+      {campaignResult.taskSummary && (
+        <InfoCard
+          icon={<CheckSquare className="h-5 w-5 text-violet-600" />}
+          accent="bg-violet-50/70 border-violet-100 text-violet-900"
+          title="Task & Volunteer Work"
+        >
+          {campaignResult.taskSummary}
+        </InfoCard>
       )}
 
       {/* Gallery */}
       {galleryMedia.length > 0 && (
-        <section>
-          <h2 className="text-lg font-bold text-gray-900 mb-4">Moments from the field</h2>
+        <section className="bg-white rounded-2xl border border-gray-100 shadow-[0_8px_24px_rgba(0,0,0,0.02)] p-6 sm:p-8">
+          <h2 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Images className="h-5 w-5 text-gray-400" />
+            Moments from the field
+          </h2>
           <Fancybox options={{ Carousel: { infinite: false } }}>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {galleryMedia.map((media) => {
@@ -155,7 +198,7 @@ export function CampaignFinalReportBody({
         <button
           type="button"
           onClick={() => setIsShareOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
         >
           <Share2 className="h-4 w-4" />
           Share this report
@@ -166,13 +209,13 @@ export function CampaignFinalReportBody({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
         >
-          <Download className="h-4 w-4" />
+          <FileText className="h-4 w-4" />
           View PDF
         </a>
         <button
           type="button"
           onClick={() => navigate(ROUTES.CAMPAIGNS)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium hover:bg-primary/90 transition-colors"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors shadow-sm shadow-primary/20 cursor-pointer"
         >
           ❤️ Explore active campaigns
         </button>

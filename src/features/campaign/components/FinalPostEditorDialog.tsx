@@ -36,6 +36,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
   const [resultSummary, setResultSummary] = useState('');
   const [itemsSummary, setItemsSummary] = useState('');
   const [acknowledgements, setAcknowledgements] = useState('');
+  const [taskSummary, setTaskSummary] = useState('');
   const [mediaItems, setMediaItems] = useState<CampaignMedia[]>([]);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const initialized = useRef(false);
@@ -67,6 +68,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
       setResultSummary('');
       setItemsSummary('');
       setAcknowledgements('');
+      setTaskSummary('');
       setMediaItems([]);
       return;
     }
@@ -82,6 +84,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
       setResultSummary(campaignResult.resultSummary || '');
       setItemsSummary(campaignResult.itemsSummary || '');
       setAcknowledgements(campaignResult.acknowledgements || '');
+      setTaskSummary(campaignResult.taskSummary || '');
       setStep('editor');
     } else {
       setStep('choose');
@@ -137,9 +140,14 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
     setStep('loading');
     try {
       const generated = await generateMutation.mutateAsync(campaign.id);
-      setResultSummary(generated.resultSummary);
-      setItemsSummary(generated.itemsSummary);
-      setAcknowledgements(generated.acknowledgements);
+      // The BE falls back to { resultSummary: <raw text>, itemsSummary: null, acknowledgements:
+      // null, taskSummary: null } when Gemini's response fails JSON parsing, even though the
+      // type says these are always strings — guard so a parse failure can't feed `null` into a
+      // controlled textarea.
+      setResultSummary(generated.resultSummary ?? '');
+      setItemsSummary(generated.itemsSummary ?? '');
+      setAcknowledgements(generated.acknowledgements ?? '');
+      setTaskSummary(generated.taskSummary ?? '');
       setStep('editor');
     } catch {
       toast.error('AI generation failed. Please write the report manually.');
@@ -156,6 +164,7 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
       resultSummary,
       itemsSummary: itemsSummary.trim() || null,
       acknowledgements: acknowledgements.trim() || null,
+      taskSummary: taskSummary.trim() || null,
       mediaIds: mediaItems.map((m) => m.id),
     };
     try {
@@ -230,9 +239,11 @@ export function FinalPostEditorDialog({ isOpen, onClose, campaign }: FinalPostEd
           resultSummary={resultSummary}
           itemsSummary={itemsSummary}
           acknowledgements={acknowledgements}
+          taskSummary={taskSummary}
           onResultSummaryChange={setResultSummary}
           onItemsSummaryChange={setItemsSummary}
           onAcknowledgementsChange={setAcknowledgements}
+          onTaskSummaryChange={setTaskSummary}
           mediaItems={mediaItems}
           isUploadingMedia={isUploadingMedia}
           onMediaUpload={handleMediaUpload}
@@ -320,9 +331,11 @@ interface EditorStepProps {
   resultSummary: string;
   itemsSummary: string;
   acknowledgements: string;
+  taskSummary: string;
   onResultSummaryChange: (val: string) => void;
   onItemsSummaryChange: (val: string) => void;
   onAcknowledgementsChange: (val: string) => void;
+  onTaskSummaryChange: (val: string) => void;
   mediaItems: CampaignMedia[];
   isUploadingMedia: boolean;
   onMediaUpload: (files: FileList | null) => void;
@@ -337,9 +350,11 @@ function EditorStep({
   resultSummary,
   itemsSummary,
   acknowledgements,
+  taskSummary,
   onResultSummaryChange,
   onItemsSummaryChange,
   onAcknowledgementsChange,
+  onTaskSummaryChange,
   mediaItems,
   isUploadingMedia,
   onMediaUpload,
@@ -401,6 +416,21 @@ function EditorStep({
           value={acknowledgements}
           onChange={(e) => onAcknowledgementsChange(e.target.value)}
           placeholder="Thank the people who made this campaign possible…"
+          rows={4}
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <label htmlFor="task-summary" className="text-sm font-medium text-gray-700">
+          Task &amp; Volunteer Work Summary
+          <span className="ml-1.5 text-xs text-gray-400 font-normal">(optional)</span>
+        </label>
+        <textarea
+          id="task-summary"
+          value={taskSummary}
+          onChange={(e) => onTaskSummaryChange(e.target.value)}
+          placeholder="Describe the work volunteers and organizers completed, e.g. 'The team distributed food packages and set up the medical tent…'"
           rows={4}
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
         />

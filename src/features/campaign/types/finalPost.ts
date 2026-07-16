@@ -6,6 +6,7 @@ export interface CampaignResult {
   finalAmountRaised: number | null;
   itemsSummary: string | null;
   acknowledgements: string | null;
+  taskSummary: string | null;
   publishedByName: string | null;
   publishedAt: string | null;
   media: CampaignMedia[];
@@ -13,6 +14,8 @@ export interface CampaignResult {
   donorCount: number;
   volunteerCount: number;
   goalPercent: number;
+  taskCount: number;
+  completedTaskCount: number;
 }
 
 export interface CampaignResultRequest {
@@ -20,6 +23,7 @@ export interface CampaignResultRequest {
   finalAmountRaised?: number | null;
   itemsSummary?: string | null;
   acknowledgements?: string | null;
+  taskSummary?: string | null;
   mediaIds?: number[];
 }
 
@@ -27,4 +31,5 @@ export interface CampaignResultGenerateResponse {
   resultSummary: string;
   itemsSummary: string;
   acknowledgements: string;
+  taskSummary: string;
 }

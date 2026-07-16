@@ -23,7 +23,10 @@ export default function CampaignFinalReportPage() {
     { enabled: !!campaign?.id },
   );
 
-  const isCampaignAdmin = !!campaign?.campaignAdmin;
+  // Matches CampaignDetailPage's derivation: campaign-team CAMPAIGN_ADMIN members, not just
+  // the org-level campaignAdmin flag, must keep the same moderation/edit capabilities here.
+  const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
+  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
 
@@ -92,7 +95,7 @@ export default function CampaignFinalReportPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-2">
+    <div className="max-w-4xl mx-auto py-2">
       <div className="flex items-center justify-between mb-6">
         <nav className="flex items-center text-sm text-gray-500">
           <Link to={ROUTES.CAMPAIGNS} className="hover:text-gray-900 transition-colors">
@@ -124,9 +127,13 @@ export default function CampaignFinalReportPage() {
 
       <CampaignFinalReportHeader campaign={campaign} campaignResult={campaignResult} />
 
-      <CampaignFinalReportStats campaign={campaign} campaignResult={campaignResult} />
+      <CampaignFinalReportStats campaignResult={campaignResult} />
 
-      <CampaignFinalReportBody campaign={campaign} campaignResult={campaignResult} />
+      <CampaignFinalReportBody
+        campaign={campaign}
+        campaignResult={campaignResult}
+        isCampaignAdmin={isCampaignAdmin}
+      />
 
       <FinalPostEditorDialog
         isOpen={isEditorOpen}

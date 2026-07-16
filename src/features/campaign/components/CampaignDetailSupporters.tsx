@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
+import { formatCurrency } from '@/shared/utils/currency';
 import { parseUTCDate } from '@/shared/utils/format';
 
 interface CampaignDetailSupportersProps {
@@ -47,7 +48,6 @@ function MessageCard({
   zigzagClass,
   index,
   isCampaignAdmin,
-  formatVND,
   formatDate,
   handleToggleMessageHide,
 }: {
@@ -55,7 +55,6 @@ function MessageCard({
   zigzagClass: string;
   index: number;
   isCampaignAdmin: boolean;
-  formatVND: (v: number) => string;
   formatDate: (d: string) => string;
   handleToggleMessageHide: (id: number, currentHidden: boolean) => void;
 }) {
@@ -174,7 +173,7 @@ function MessageCard({
                     Donated{' '}
                     {d.amount != null ? (
                       <span className="text-emerald-700 font-extrabold whitespace-nowrap">
-                        {formatVND(Number(d.amount))}
+                        {formatCurrency(Number(d.amount))}
                       </span>
                     ) : (
                       <span className="font-bold text-gray-400 tracking-[0.2em] select-none whitespace-nowrap">
@@ -323,15 +322,6 @@ export function CampaignDetailSupporters({
         container.scrollBy({ left: 320, behavior: 'smooth' });
       }
     }
-  };
-
-  const formatVND = (value: number) => {
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-    })
-      .format(value)
-      .replace(/\s₫/, ' VND');
   };
 
   const formatDate = (dateStr: string) => {
@@ -504,7 +494,7 @@ export function CampaignDetailSupporters({
                             {d.type === 'MONEY' ? (
                               d.amount != null ? (
                                 <span className="text-base font-extrabold text-slate-900 font-display whitespace-nowrap">
-                                  {formatVND(Number(d.amount))}
+                                  {formatCurrency(Number(d.amount))}
                                 </span>
                               ) : (
                                 <span className="text-sm font-bold text-gray-400 tracking-[0.2em] select-none">
@@ -629,7 +619,6 @@ export function CampaignDetailSupporters({
                       index={index}
                       zigzagClass={zigzagClass}
                       isCampaignAdmin={isCampaignAdmin}
-                      formatVND={formatVND}
                       formatDate={formatDate}
                       handleToggleMessageHide={handleToggleMessageHide}
                     />
