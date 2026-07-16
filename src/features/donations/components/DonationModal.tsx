@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import { NumericFormat } from 'react-number-format';
 import { toast } from 'sonner';
 import * as z from 'zod';
 import { createDonation } from '@/features/donations/api';
@@ -62,7 +63,6 @@ export function DonationModal({
   const queryClient = useQueryClient();
   const donationType = watch('donationType');
   const amount = watch('amount');
-  const displayAmount = amount ? new Intl.NumberFormat('vi-VN').format(Number(amount)) : '';
 
   const onSubmit = async (data: DonationFormValues) => {
     if (data.donationType === 'MONEY' && !data.amount) {
@@ -166,15 +166,16 @@ export function DonationModal({
             <Label htmlFor="amount">
               Amount (VND) <span className="text-red-500">*</span>
             </Label>
-            <Input
+            <NumericFormat
               id="amount"
-              type="text"
-              placeholder="e.g. 50.000, 100.000, 200.000"
-              {...register('amount')}
-              value={displayAmount}
-              onChange={(e) => {
-                const cleanValue = e.target.value.replace(/\D/g, '');
-                setValue('amount', cleanValue === '' ? undefined : Number(cleanValue), {
+              customInput={Input}
+              getInputRef={register('amount').ref}
+              thousandSeparator=","
+              decimalSeparator="."
+              placeholder="e.g. 50,000, 100,000, 200,000"
+              value={amount !== undefined ? amount : ''}
+              onValueChange={(values) => {
+                setValue('amount', values.floatValue, {
                   shouldValidate: true,
                 });
               }}
@@ -190,7 +191,7 @@ export function DonationModal({
                   onClick={() => setValue('amount', amt)}
                   className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                 >
-                  {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                  {new Intl.NumberFormat('en-US').format(amt)} đ
                 </button>
               ))}
             </div>

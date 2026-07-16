@@ -29,6 +29,7 @@ import type {
   UseFormWatch,
 } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { NumericFormat } from 'react-number-format';
 import { toast } from 'sonner';
 import {
   useConnectPayOS,
@@ -39,7 +40,6 @@ import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-import { formatNumberWithCommas } from '@/shared/utils/format';
 import type { CampaignFormValues } from '../../hooks/useCampaignForm';
 
 interface Step3DonationProps {
@@ -563,18 +563,24 @@ export function Step3Donation({
                 control={control}
                 name="target"
                 render={({ field }) => (
-                  <Input
+                  <NumericFormat
                     id="target"
-                    type="text"
+                    customInput={Input}
+                    getInputRef={field.ref}
+                    thousandSeparator=","
+                    decimalSeparator="."
                     disabled={disabled}
-                    value={formatNumberWithCommas(field.value)}
-                    onChange={(e) => {
-                      const rawValue = e.target.value.replace(/\D/g, '');
-                      if (rawValue.length > 12) return;
-                      field.onChange(rawValue ? Number.parseInt(rawValue, 10) : '');
-                    }}
-                    onBlur={field.onBlur}
                     placeholder="e.g. 1,000,000"
+                    value={
+                      field.value !== undefined && field.value !== null && field.value !== ''
+                        ? field.value
+                        : ''
+                    }
+                    onValueChange={(values) => {
+                      field.onChange(values.value !== '' ? Number.parseInt(values.value, 10) : '');
+                    }}
+                    isAllowed={(values) => (values.value || '').length <= 12}
+                    onBlur={field.onBlur}
                     className={errors.target ? 'border-red-500' : ''}
                     error={!!errors.target}
                   />

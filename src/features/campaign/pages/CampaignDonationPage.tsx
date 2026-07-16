@@ -22,6 +22,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { NumericFormat } from 'react-number-format';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getCampaign, uploadTransactionProof } from '@/features/campaign/api';
@@ -150,7 +151,6 @@ export default function CampaignDonationPage() {
   const [activeTab, setActiveTab] = useState<'MONEY' | 'GOODS'>('MONEY');
 
   const [amount, setAmount] = useState<number | undefined>(undefined);
-  const [displayAmount, setDisplayAmount] = useState('');
   const [anonymous, setAnonymous] = useState(false);
 
   const [isSubmittingPayOS, setIsSubmittingPayOS] = useState(false);
@@ -356,20 +356,6 @@ export default function CampaignDonationPage() {
       month: 'short',
       day: 'numeric',
     });
-  };
-
-  const handleAmountChange = (val: string) => {
-    const cleanValue = val.replace(/\D/g, '');
-
-    if (cleanValue === '') {
-      setAmount(undefined);
-      setDisplayAmount('');
-      return;
-    }
-
-    const numValue = Number(cleanValue);
-    setAmount(numValue);
-    setDisplayAmount(new Intl.NumberFormat('vi-VN').format(numValue));
   };
 
   const handleManualQRSubmit = async (e: React.FormEvent) => {
@@ -827,7 +813,7 @@ export default function CampaignDonationPage() {
                         Amount (VND)
                       </span>
                       <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                        <span>{new Intl.NumberFormat('vi-VN').format(payOSInfo.amount)} đ</span>
+                        <span>{new Intl.NumberFormat('en-US').format(payOSInfo.amount)} đ</span>
                         <button
                           type="button"
                           onClick={() => handleCopyText(String(payOSInfo.amount), 'Amount')}
@@ -881,7 +867,6 @@ export default function CampaignDonationPage() {
                       onClick={() => {
                         setSelectedMethod('PAYOS');
                         setAmount(undefined);
-                        setDisplayAmount('');
                       }}
                       className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
                         selectedMethod === 'PAYOS'
@@ -896,7 +881,6 @@ export default function CampaignDonationPage() {
                       onClick={() => {
                         setSelectedMethod('MANUAL_QR');
                         setAmount(undefined);
-                        setDisplayAmount('');
                       }}
                       className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
                         selectedMethod === 'MANUAL_QR'
@@ -917,12 +901,16 @@ export default function CampaignDonationPage() {
                       <Label htmlFor="amount">
                         Donation Amount (VND) <span className="text-red-500">*</span>
                       </Label>
-                      <Input
+                      <NumericFormat
                         id="amount"
-                        type="text"
-                        placeholder="e.g. 50.000, 100.000, 200.000"
-                        value={displayAmount}
-                        onChange={(e) => handleAmountChange(e.target.value)}
+                        customInput={Input}
+                        thousandSeparator=","
+                        decimalSeparator="."
+                        placeholder="e.g. 50,000, 100,000, 200,000"
+                        value={amount !== undefined ? amount : ''}
+                        onValueChange={(values) => {
+                          setAmount(values.floatValue);
+                        }}
                         required
                       />
 
@@ -933,11 +921,10 @@ export default function CampaignDonationPage() {
                             type="button"
                             onClick={() => {
                               setAmount(amt);
-                              setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
                             }}
                             className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                           >
-                            {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                            {new Intl.NumberFormat('en-US').format(amt)} đ
                           </button>
                         ))}
                       </div>
@@ -1095,7 +1082,7 @@ export default function CampaignDonationPage() {
                           Amount (VND)
                         </span>
                         <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                          <span>{new Intl.NumberFormat('vi-VN').format(amount || 0)} đ</span>
+                          <span>{new Intl.NumberFormat('en-US').format(amount || 0)} đ</span>
                           <button
                             type="button"
                             onClick={() => handleCopyText(String(amount || 0), 'Amount')}
@@ -1212,12 +1199,16 @@ export default function CampaignDonationPage() {
                     <Label htmlFor="manualAmount">
                       Donation Amount (VND) <span className="text-red-500">*</span>
                     </Label>
-                    <Input
+                    <NumericFormat
                       id="manualAmount"
-                      type="text"
-                      placeholder="e.g. 50.000, 100.000, 200.000"
-                      value={displayAmount}
-                      onChange={(e) => handleAmountChange(e.target.value)}
+                      customInput={Input}
+                      thousandSeparator=","
+                      decimalSeparator="."
+                      placeholder="e.g. 50,000, 100,000, 200,000"
+                      value={amount !== undefined ? amount : ''}
+                      onValueChange={(values) => {
+                        setAmount(values.floatValue);
+                      }}
                       required
                     />
 
@@ -1228,11 +1219,10 @@ export default function CampaignDonationPage() {
                           type="button"
                           onClick={() => {
                             setAmount(amt);
-                            setDisplayAmount(new Intl.NumberFormat('vi-VN').format(amt));
                           }}
                           className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                         >
-                          {new Intl.NumberFormat('vi-VN').format(amt)} đ
+                          {new Intl.NumberFormat('en-US').format(amt)} đ
                         </button>
                       ))}
                     </div>
