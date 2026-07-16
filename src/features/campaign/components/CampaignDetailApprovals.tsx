@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Clipboard,
@@ -83,7 +83,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
     isError,
     refetch,
   } = useQuery({
-    queryKey: ['campaignPendingDonations', campaignId],
+    queryKey: ['campaignAdminDonations', campaignId],
     queryFn: async () => {
       const res = await getCampaignDonationsForAdmin(campaignId);
       if (!res.success) {
@@ -92,6 +92,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
       return res.result || [];
     },
     enabled: !!campaignId,
+    placeholderData: keepPreviousData,
   });
 
   // Filter based on status filter
@@ -105,8 +106,21 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
     mutationFn: (id: number) => confirmCampaignDonation(id),
     onSuccess: (data) => {
       toast.success('Donation approved successfully!');
+      const result = data.result;
+      if (data.success && result) {
+        queryClient.setQueryData(
+          ['campaignAdminDonations', campaignId],
+          (old: DonationResponseData[] | undefined) =>
+            old?.map((d) => (d.id === result.id ? result : d)) ?? [],
+        );
+        queryClient.setQueryData(
+          ['campaignPendingCount', campaignId],
+          (old: DonationResponseData[] | undefined) => old?.filter((d) => d.id !== result.id) ?? [],
+        );
+      }
       // Invalidate queries to refresh campaign details, supporters lists, etc.
-      queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignId] });
+      queryClient.invalidateQueries({ queryKey: ['campaignAdminDonations', campaignId] });
+      queryClient.invalidateQueries({ queryKey: ['campaignPendingCount', campaignId] });
       queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
       queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
@@ -125,7 +139,20 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
       rejectCampaignDonation(id, reason),
     onSuccess: (data) => {
       toast.success('Donation rejected successfully!');
-      queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignId] });
+      const result = data.result;
+      if (data.success && result) {
+        queryClient.setQueryData(
+          ['campaignAdminDonations', campaignId],
+          (old: DonationResponseData[] | undefined) =>
+            old?.map((d) => (d.id === result.id ? result : d)) ?? [],
+        );
+        queryClient.setQueryData(
+          ['campaignPendingCount', campaignId],
+          (old: DonationResponseData[] | undefined) => old?.filter((d) => d.id !== result.id) ?? [],
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['campaignAdminDonations', campaignId] });
+      queryClient.invalidateQueries({ queryKey: ['campaignPendingCount', campaignId] });
       queryClient.invalidateQueries({ queryKey: donationQueryKeys.campaignDonations(campaignId) });
       queryClient.invalidateQueries({ queryKey: ['campaign', String(campaignId)] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });

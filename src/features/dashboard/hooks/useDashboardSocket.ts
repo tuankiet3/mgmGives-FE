@@ -19,6 +19,7 @@ export function useDashboardSocket(onUpdate: () => void) {
   }, [onUpdate]);
 
   useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const stompClient = new Client({
       webSocketFactory: () => new SockJS(WS_URL),
       reconnectDelay: 5000,
@@ -34,7 +35,12 @@ export function useDashboardSocket(onUpdate: () => void) {
 
         stompClient.subscribe('/topic/dashboard/updates', () => {
           console.info('[WebSocket] Dashboard update event received');
-          onUpdateRef.current();
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+          }
+          timeoutId = setTimeout(() => {
+            onUpdateRef.current();
+          }, 1000);
         });
       },
       onStompError: (frame) => {
@@ -48,6 +54,9 @@ export function useDashboardSocket(onUpdate: () => void) {
     stompClient.activate();
 
     return () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
       void stompClient.deactivate();
     };
   }, []);

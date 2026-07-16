@@ -229,7 +229,8 @@ export default function CampaignDetailPage() {
       queryClient.invalidateQueries({
         queryKey: donationQueryKeys.campaignDonations(campaignIdNum),
       });
-      queryClient.invalidateQueries({ queryKey: ['campaignPendingDonations', campaignIdNum] });
+      queryClient.invalidateQueries({ queryKey: ['campaignPendingCount', campaignIdNum] });
+      queryClient.invalidateQueries({ queryKey: ['campaignAdminDonations', campaignIdNum] });
       queryClient.invalidateQueries({ queryKey: ['campaign', id] });
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
     }

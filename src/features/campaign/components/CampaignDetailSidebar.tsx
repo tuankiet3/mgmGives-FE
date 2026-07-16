@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
   CalendarDays,
@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import { useAuthUser } from '@/features/auth/hooks';
+import { CampaignHeroProgress } from '@/features/campaign';
 import {
   followCampaign,
   joinCampaign,
@@ -36,7 +37,6 @@ import type { DonationResponseData } from '@/features/donations/types/types';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { ROUTES } from '@/shared/constants/routes';
-import { CampaignHeroProgress } from './CampaignDetailProgress';
 import { CampaignTags } from './CampaignTags';
 
 interface CampaignDetailSidebarProps {
@@ -67,7 +67,7 @@ export function CampaignDetailSidebar({
   const isCampaignAdmin = !!isCampaignCreator || isCampaignMemberAdmin || !!campaign.campaignAdmin;
 
   const { data: pendingDonations = [] } = useQuery({
-    queryKey: ['campaignPendingDonations', campaign.id],
+    queryKey: ['campaignPendingCount', campaign.id],
     queryFn: async () => {
       const res = await getCampaignDonations(campaign.id);
       if (!res.success) {
@@ -77,6 +77,7 @@ export function CampaignDetailSidebar({
     },
     select: (donations) => donations.filter((d) => d.status === 'PENDING'),
     enabled: isCampaignAdmin,
+    placeholderData: keepPreviousData,
   });
 
   const isEditable = campaign.isEditable;
@@ -125,6 +126,7 @@ export function CampaignDetailSidebar({
 
   useEffect(() => {
     if (campaign.isFollowed !== undefined) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsFollowed(campaign.isFollowed);
     }
     if (campaign.isJoined !== undefined) {
@@ -132,7 +134,9 @@ export function CampaignDetailSidebar({
     }
   }, [campaign.isFollowed, campaign.isJoined]);
 
+  // eslint-disable-next-line react-hooks/purity
   const endDate = new Date(campaign.endDate || Date.now() + 86400000 * 30);
+  // eslint-disable-next-line react-hooks/purity
   const daysLeft = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
   const isEnded = daysLeft <= 0 || campaign.status === 'COMPLETED';
   const startDate = new Date(campaign.startDate || campaign.createdAt);
@@ -183,6 +187,7 @@ export function CampaignDetailSidebar({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
       toast.success('Followed campaign');
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
       toast.error('Failed to follow campaign');
     } finally {
@@ -208,6 +213,7 @@ export function CampaignDetailSidebar({
       ]);
       toast.success('Unfollowed campaign');
       setShowUnfollowConfirm(false);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
       toast.error('Failed to unfollow campaign');
     } finally {
@@ -248,6 +254,7 @@ export function CampaignDetailSidebar({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
       toast.success('Joined campaign as volunteer');
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
       toast.error('Failed to join campaign');
     } finally {
@@ -276,6 +283,7 @@ export function CampaignDetailSidebar({
       );
       toast.success('Unjoined campaign volunteer');
       setShowUnjoinConfirm(false);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
       toast.error('Failed to unjoin campaign');
     } finally {
