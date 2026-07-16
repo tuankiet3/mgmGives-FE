@@ -76,6 +76,7 @@ export function useBrowseCampaigns() {
       (c) =>
         ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(c.status) &&
         (!user?.id || c.creatorId !== user.id) &&
+        !c.isJoined &&
         (sortBy !== 'ending_soon' || c.status !== 'COMPLETED') &&
         (sortBy !== 'following' || c.isFollowed),
     );

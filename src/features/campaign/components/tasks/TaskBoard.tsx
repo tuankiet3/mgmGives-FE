@@ -113,6 +113,14 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
   return typeof body.message === 'string' && body.message.trim() ? body.message : fallback;
 };
 
+const isTaskUpdateConflict = (error: unknown): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  const payload = error as {
+    response?: { status?: number; data?: { code?: number } };
+  };
+  return payload.response?.status === 409 || payload.response?.data?.code === 5014;
+};
+
 // ─── LabelSelector ────────────────────────────────────────────────────────────
 
 interface LabelSelectorProps {
@@ -845,8 +853,16 @@ export function TaskBoard({
       ];
     });
     statusMutation.mutate(
-      { taskId: activeTaskId, status: destination },
-      { onError: () => toast.error('Unable to move the task. Its previous status was restored.') },
+      { taskId: activeTaskId, status: destination, version: activeTask.version },
+      {
+        onError: (error) => {
+          toast.error(
+            isTaskUpdateConflict(error)
+              ? 'This task was updated by someone else. The board was refreshed.'
+              : 'Unable to move the task. Its previous status was restored.',
+          );
+        },
+      },
     );
     setActiveId(null);
   };
@@ -887,9 +903,17 @@ export function TaskBoard({
         description: editDescription.trim(),
         dueDate: toBackendDueDate(editDueDate),
         clearDueDate: !editDueDate,
+        version: editingTask.version,
       });
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'Unable to update the task.'));
+      if (isTaskUpdateConflict(error)) {
+        await refreshTasks();
+        toast.error(
+          'This task was updated by someone else. Review the latest version and try again.',
+        );
+      } else {
+        toast.error(getApiErrorMessage(error, 'Unable to update the task.'));
+      }
       return;
     }
 
@@ -1126,7 +1150,9 @@ export function TaskBoard({
     );
 
     const results = await Promise.allSettled(
-      tasksToMove.map((task) => updateCampaignTask(task.id, { status: targetStatus })),
+      tasksToMove.map((task) =>
+        updateCampaignTask(task.id, { status: targetStatus, version: task.version }),
+      ),
     );
     await refreshTasks();
     setIsMovingAll(false);

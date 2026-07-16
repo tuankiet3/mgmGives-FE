@@ -41,6 +41,7 @@ export interface Task {
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  version: number;
 }
 
 export interface SpringPage<T> {
@@ -68,6 +69,7 @@ export interface CampaignTaskResponse {
   attachments: TaskAttachment[];
   createdAt: string;
   updatedAt: string;
+  version: number;
 }
 
 export interface CreateCampaignTaskRequest {
@@ -85,6 +87,7 @@ export interface UpdateCampaignTaskRequest {
   dueDate?: string;
   clearDueDate?: boolean;
   status?: TaskStatus;
+  version?: number;
 }
 
 export const toBackendDueDate = (date: string): string | undefined =>

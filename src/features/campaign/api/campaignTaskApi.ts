@@ -27,7 +27,7 @@ export const getCampaignTasks = async (campaignId: number, view: TaskView): Prom
         params: {
           page,
           size: 100,
-          sort: 'position,asc',
+          sort: ['position,asc', 'id,asc'],
           isArchived: view === 'archived',
         },
       },

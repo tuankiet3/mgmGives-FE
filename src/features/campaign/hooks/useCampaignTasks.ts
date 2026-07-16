@@ -43,8 +43,15 @@ export const useTaskStatusMutation = (campaignId: number, view: TaskView) => {
   const queryClient = useQueryClient();
   const queryKey = campaignTaskQueryKeys.list(campaignId, view);
   return useMutation({
-    mutationFn: ({ taskId, status }: { taskId: number; status: TaskStatus }) =>
-      updateCampaignTask(taskId, { status }),
+    mutationFn: ({
+      taskId,
+      status,
+      version,
+    }: {
+      taskId: number;
+      status: TaskStatus;
+      version: number;
+    }) => updateCampaignTask(taskId, { status, version }),
     onMutate: ({ taskId, status }) => {
       void queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<Task[]>(queryKey);
@@ -54,6 +61,11 @@ export const useTaskStatusMutation = (campaignId: number, view: TaskView) => {
         return [...tasks.filter((task) => task.id !== taskId), { ...movedTask, status }];
       });
       return { previous };
+    },
+    onSuccess: (updatedTask) => {
+      queryClient.setQueryData<Task[]>(queryKey, (tasks = []) =>
+        tasks.map((task) => (task.id === updatedTask.id ? updatedTask : task)),
+      );
     },
     onError: (_error, _variables, context) => queryClient.setQueryData(queryKey, context?.previous),
     onSettled: () =>
