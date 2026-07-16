@@ -1,7 +1,9 @@
 import { useDraggable } from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
 import { Archive, Calendar, Lock, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardLabel, Task, TaskUser, TaskView } from '../../types/campaignTask';
+import { getTaskDragPermissionState } from '../../utils/taskDragPermissions';
 import { AssigneeAvatarGroup } from './AssigneeAvatarGroup';
 import { TaskLabel } from './TaskLabel';
 
@@ -19,6 +21,7 @@ interface TaskCardProps {
   onUnarchive?: (taskId: number) => void;
   view?: TaskView;
   dragDisabled?: boolean;
+  isPending?: boolean;
   onClick?: () => void;
 }
 
@@ -65,7 +68,7 @@ function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmPr
       <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] border border-slate-100 p-6 max-w-sm w-full space-y-4 animate-in zoom-in-95 duration-200">
         <div className="space-y-1.5">
           <h3 className="text-sm font-bold text-slate-800">Delete Task</h3>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-500 leading-relaxed break-words [overflow-wrap:anywhere]">
             Permanently delete <span className="font-semibold text-slate-700">"{taskTitle}"</span>?
             This action cannot be undone.
           </p>
@@ -93,10 +96,41 @@ function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmPr
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 
-export function TaskCard({
+interface TaskCardContentProps extends TaskCardProps {
+  canDrag: boolean;
+  hasDragPermission: boolean;
+  draggable?: ReturnType<typeof useDraggable>;
+}
+
+export function TaskCard(props: TaskCardProps) {
+  if (props.isOverlay) {
+    return <TaskCardContent {...props} canDrag={false} hasDragPermission />;
+  }
+  return <DraggableTaskCard {...props} />;
+}
+
+function DraggableTaskCard(props: TaskCardProps) {
+  const { canDrag, hasDragPermission } = getTaskDragPermissionState({
+    task: props.task,
+    currentUserId: props.currentUser?.id,
+    isCampaignAdmin: props.isCampaignAdmin,
+    dragDisabled: props.dragDisabled ?? false,
+    isPending: props.isPending ?? false,
+  });
+  const draggable = useDraggable({ id: props.task.id, disabled: !canDrag });
+  return (
+    <TaskCardContent
+      {...props}
+      canDrag={canDrag}
+      hasDragPermission={hasDragPermission}
+      draggable={draggable}
+    />
+  );
+}
+
+function TaskCardContent({
   task,
   isCampaignAdmin,
-  currentUser,
   boardLabels,
   isColorblindMode = false,
   isOverlay = false,
@@ -106,44 +140,50 @@ export function TaskCard({
   onUnarchive,
   view = 'active',
   onClick,
-  dragDisabled = false,
-}: TaskCardProps) {
+  canDrag,
+  hasDragPermission,
+  isPending = false,
+  draggable,
+}: TaskCardContentProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const wasDraggingRef = useRef(false);
 
-  // Only campaign admins or task assignees may drag cards
-  const isAssignee = currentUser ? task.assignees.some((u) => u.id === currentUser.id) : false;
-  const canDrag = !dragDisabled && (isCampaignAdmin || isAssignee);
+  const attributes = draggable?.attributes;
+  const listeners = draggable?.listeners;
+  const setNodeRef = draggable?.setNodeRef;
+  const isDragging = draggable?.isDragging ?? false;
+  const transform = draggable?.transform ?? null;
 
-  // Always call useDraggable unconditionally (Rules of Hooks)
-  // When rendering as a DragOverlay clone, the hook result is ignored in favour of the static fallback below
-  const draggable = useDraggable({ id: task.id, disabled: !canDrag || isOverlay });
+  if (isDragging) wasDraggingRef.current = true;
 
-  // Use the real draggable bindings for normal cards; use a static no-op for overlay clones
-  const { attributes, listeners, setNodeRef, isDragging } = isOverlay
-    ? {
-        attributes: {} as ReturnType<typeof useDraggable>['attributes'],
-        listeners: undefined,
-        setNodeRef: (_el: HTMLElement | null) => {},
-        isDragging: false,
-      }
-    : draggable;
+  useEffect(() => {
+    if (isDragging || !wasDraggingRef.current) return;
+    const resetTimer = window.setTimeout(() => {
+      wasDraggingRef.current = false;
+    }, 0);
+    return () => window.clearTimeout(resetTimer);
+  }, [isDragging]);
 
   const style: React.CSSProperties = {
-    opacity: isDragging ? 0.35 : 1,
+    transform: CSS.Transform.toString(transform),
+    // DragOverlay is the only visible representation while dragging. Keeping the
+    // source card in the document (but invisible) preserves the list layout and
+    // avoids the double-card/overlap effect during a move.
+    opacity: isDragging ? 0 : isPending ? 0.65 : 1,
     zIndex: isDragging ? 1000 : 'auto',
   };
 
   const dateStatus = getDueDateStatus(task.dueDate);
 
   const cardClassName = isOverlay
-    ? 'relative bg-white rounded-xl p-3 border border-slate-200 shadow-[0_16px_36px_rgba(0,0,0,0.08)] cursor-grabbing'
+    ? 'relative min-w-0 w-full shrink-0 bg-white rounded-xl p-3 border border-slate-200 shadow-[0_16px_36px_rgba(0,0,0,0.08)] cursor-grabbing'
     : [
-        'group relative bg-white rounded-xl p-3 border border-slate-100',
+        'group relative min-w-0 w-full shrink-0 bg-white rounded-xl p-3 border border-slate-100',
         'shadow-[0_1px_3px_rgba(0,0,0,0.03),0_4px_12px_rgba(0,0,0,0.015)]',
-        'transition-all duration-300',
+        'transition-[box-shadow,border-color] duration-200',
         'hover:shadow-[0_10px_28px_rgba(149,157,165,0.08)] hover:border-slate-200/90',
         canDrag ? 'cursor-grab' : 'cursor-default',
-        isDragging ? 'cursor-grabbing opacity-25' : '',
+        isDragging ? 'cursor-grabbing' : '',
       ].join(' ');
 
   return (
@@ -168,6 +208,10 @@ export function TaskCard({
         onClick={(e) => {
           // Do not trigger card click when an action button was pressed
           if ((e.target as HTMLElement).closest('button')) return;
+          if (wasDraggingRef.current) {
+            wasDraggingRef.current = false;
+            return;
+          }
           onClick?.();
         }}
         onKeyDown={(e) => {
@@ -235,7 +279,7 @@ export function TaskCard({
         </div>
 
         {/* Lock icon — shown when the current user has no drag permission. */}
-        {!isOverlay && !isCampaignAdmin && !canDrag && (
+        {!isOverlay && !hasDragPermission && (
           <div
             className="absolute right-3 top-3 text-slate-300 p-0.5"
             title="Only admins or assignees can drag this card"
@@ -254,7 +298,7 @@ export function TaskCard({
           </div>
         )}
 
-        <h4 className="pr-14 font-bold text-slate-800 text-sm leading-snug line-clamp-2">
+        <h4 className="min-w-0 pr-14 font-bold text-slate-800 text-sm leading-snug line-clamp-2 break-words [overflow-wrap:anywhere]">
           {task.title}
         </h4>
 

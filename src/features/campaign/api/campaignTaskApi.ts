@@ -3,8 +3,10 @@ import apiClient from '@/lib/apiClient';
 import type { ApiResponse } from '@/shared/types/ApiResponse';
 import type {
   BoardLabel,
+  CampaignTaskActivity,
   CampaignTaskResponse,
   CreateCampaignTaskRequest,
+  MoveCampaignTaskRequest,
   SpringPage,
   Task,
   TaskAttachment,
@@ -13,6 +15,7 @@ import type {
   UpdateCampaignTaskRequest,
 } from '../types/campaignTask';
 import { toTask } from '../types/campaignTask';
+import { deduplicateTasks } from '../utils/taskCache';
 
 const getResult = <T>(response: { data: ApiResponse<T> }): T => response.data.result;
 
@@ -30,6 +33,7 @@ export const getCampaignTasks = async (campaignId: number, view: TaskView): Prom
           sort: ['position,asc', 'id,asc'],
           isArchived: view === 'archived',
         },
+        paramsSerializer: { indexes: null },
       },
     );
     const result = getResult(response);
@@ -37,12 +41,31 @@ export const getCampaignTasks = async (campaignId: number, view: TaskView): Prom
     last = result.last || page + 1 >= result.totalPages;
     page += 1;
   }
-  return [...new Map(tasks.map((task) => [task.id, task])).values()];
+  return deduplicateTasks(tasks);
 };
 
 export const getCampaignTask = async (taskId: number): Promise<Task> => {
   const response = await apiClient.get<ApiResponse<CampaignTaskResponse>>(`/tasks/${taskId}`);
   return toTask(getResult(response));
+};
+
+export const getCampaignTaskActivities = async (
+  taskId: number,
+  page: number,
+  size: number,
+): Promise<SpringPage<CampaignTaskActivity>> => {
+  const response = await apiClient.get<ApiResponse<SpringPage<CampaignTaskActivity>>>(
+    `/tasks/${taskId}/activities`,
+    {
+      params: {
+        page,
+        size,
+        sort: ['createdAt,desc', 'id,desc'],
+      },
+      paramsSerializer: { indexes: null },
+    },
+  );
+  return getResult(response);
 };
 
 export const createCampaignTask = async (
@@ -66,6 +89,40 @@ export const updateCampaignTask = async (
   );
   return toTask(getResult(response));
 };
+
+export const moveCampaignTask = async (
+  taskId: number,
+  request: MoveCampaignTaskRequest,
+): Promise<Task> => {
+  try {
+    const response = await apiClient.patch<ApiResponse<CampaignTaskResponse>>(
+      `/tasks/${taskId}/move`,
+      request,
+    );
+    return toTask(getResult(response));
+  } catch (error) {
+    const apiError = error as ApiResponse<CampaignTaskResponse>;
+    if (apiError.code === 5014 && apiError.result) {
+      throw {
+        ...apiError,
+        success: false as const,
+        code: 5014,
+        result: toTask(apiError.result),
+      } satisfies TaskMoveError;
+    }
+    throw error;
+  }
+};
+
+export interface TaskMoveError {
+  success: false;
+  code: number;
+  message?: string;
+  result?: Task;
+}
+
+export const isTaskMoveConflict = (error: unknown): error is TaskMoveError =>
+  typeof error === 'object' && error !== null && 'code' in error && error.code === 5014;
 
 export const permanentlyDeleteCampaignTask = async (taskId: number) =>
   apiClient.delete(`/tasks/${taskId}/permanently`);

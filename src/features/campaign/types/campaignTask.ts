@@ -32,6 +32,7 @@ export interface Task {
   description: string;
   dueDate: string;
   position: number;
+  version: number;
   labels: number[];
   status: TaskStatus;
   assignees: TaskUser[];
@@ -41,7 +42,6 @@ export interface Task {
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  version: number;
 }
 
 export interface SpringPage<T> {
@@ -53,6 +53,35 @@ export interface SpringPage<T> {
   last: boolean;
 }
 
+export type CampaignTaskActivityAction =
+  | 'TASK_CREATED'
+  | 'STATUS_CHANGED'
+  | 'TITLE_UPDATED'
+  | 'DESCRIPTION_UPDATED'
+  | 'DUE_DATE_UPDATED'
+  | 'ASSIGNEE_ADDED'
+  | 'ASSIGNEE_REMOVED'
+  | 'LABEL_ADDED'
+  | 'LABEL_REMOVED'
+  | 'ATTACHMENT_ADDED'
+  | 'ATTACHMENT_REMOVED'
+  | 'TASK_ARCHIVED'
+  | 'TASK_UNARCHIVED'
+  | 'TASK_DELETED'
+  | 'TASK_RESTORED';
+
+export interface CampaignTaskActivity {
+  id: number;
+  action: CampaignTaskActivityAction;
+  actor: {
+    id: number | null;
+    name: string;
+    avatarUrl: string | null;
+  };
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface CampaignTaskResponse {
   id: number;
   campaignId: number;
@@ -60,6 +89,7 @@ export interface CampaignTaskResponse {
   description: string | null;
   status: TaskStatus;
   position: number;
+  version: number;
   dueDate: string | null;
   isArchived: boolean;
   deletedAt: string | null;
@@ -69,7 +99,6 @@ export interface CampaignTaskResponse {
   attachments: TaskAttachment[];
   createdAt: string;
   updatedAt: string;
-  version: number;
 }
 
 export interface CreateCampaignTaskRequest {
@@ -86,8 +115,37 @@ export interface UpdateCampaignTaskRequest {
   description?: string;
   dueDate?: string;
   clearDueDate?: boolean;
+  assigneeIds?: number[];
+  labelIds?: number[];
   status?: TaskStatus;
   version?: number;
+}
+
+export interface MoveCampaignTaskRequest {
+  status: TaskStatus;
+  expectedVersion: number;
+  position?: number;
+}
+
+export type CampaignTaskChangeAction =
+  | 'CREATED'
+  | 'UPDATED'
+  | 'MOVED'
+  | 'ARCHIVED'
+  | 'UNARCHIVED'
+  | 'DELETED'
+  | 'RESTORED'
+  | 'PERMANENTLY_DELETED';
+
+export interface CampaignTaskChangedEvent<TTask = Task> {
+  type: 'TASK_CHANGED';
+  action: CampaignTaskChangeAction;
+  campaignId: number;
+  taskId: number;
+  version: number;
+  task: TTask | null;
+  updatedAt: string;
+  updatedBy: number;
 }
 
 export const toBackendDueDate = (date: string): string | undefined =>

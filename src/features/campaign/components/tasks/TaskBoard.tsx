@@ -3,8 +3,6 @@ import {
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
-  type DropAnimation,
-  defaultDropAnimationSideEffects,
   PointerSensor,
   TouchSensor,
   useSensor,
@@ -27,7 +25,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
@@ -37,21 +35,20 @@ import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
 import { ROUTES } from '@/shared/constants/routes';
 import { getAvatarUrl, getMediaUrl } from '@/shared/utils/media';
 import {
-  addTaskAssignee,
-  addTaskLabel,
   archiveCampaignTask,
   createCampaignTaskLabel,
   deleteCampaignTaskLabel,
   deleteTaskAttachment,
+  isTaskMoveConflict,
+  moveCampaignTask,
   permanentlyDeleteCampaignTask,
-  removeTaskAssignee,
-  removeTaskLabel,
   unarchiveCampaignTask,
   updateCampaignTask,
   updateCampaignTaskLabel,
   uploadTaskAttachment,
 } from '../../api/campaignTaskApi';
 import { campaignTaskQueryKeys } from '../../constants/taskQueryKeys';
+import { useCampaignTaskSocket } from '../../hooks/useCampaignTaskSocket';
 import {
   useCampaignTaskLabels,
   useCampaignTasks,
@@ -61,6 +58,9 @@ import {
 } from '../../hooks/useCampaignTasks';
 import type { BoardLabel, Task, TaskStatus, TaskUser, TaskView } from '../../types/campaignTask';
 import { toBackendDueDate } from '../../types/campaignTask';
+import { optimisticallyMoveTask } from '../../utils/taskCache';
+import { removeTaskAcrossViews, syncTaskAcrossViews } from '../../utils/taskQueryCache';
+import { TaskActivityPanel } from './TaskActivityPanel';
 import { TaskCard } from './TaskCard';
 import { TaskColumn } from './TaskColumn';
 import { getColorblindPattern, TaskLabel } from './TaskLabel';
@@ -82,13 +82,34 @@ const TRELLO_COLORS = [
 const getColorblindStorageKey = (userId?: number) =>
   `campaign-task-colorblind-mode:${userId ?? 'anonymous'}`;
 
-const taskDropAnimation: DropAnimation = {
-  duration: 180,
-  easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-  // Hide the destination card until the overlay has landed, preventing a duplicate card flash.
-  sideEffects: defaultDropAnimationSideEffects({
-    styles: { active: { opacity: '0' } },
-  }),
+type TaskSortOption = 'date-newest' | 'date-oldest' | 'label';
+
+interface ColumnSort {
+  sortBy: TaskSortOption;
+  priorityLabelId?: number;
+}
+
+const sortColumnTasks = (tasks: Task[], sort?: ColumnSort): Task[] => {
+  const byBoardPosition = (a: Task, b: Task) => a.position - b.position || a.id - b.id;
+  return [...tasks].sort((a, b) => {
+    if (!sort) return byBoardPosition(a, b);
+    if (sort.sortBy === 'date-newest') {
+      const firstDueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+      const secondDueDate = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+      return firstDueDate - secondDueDate || byBoardPosition(a, b);
+    }
+    if (sort.sortBy === 'date-oldest') {
+      const firstDueDate = a.dueDate ? new Date(a.dueDate).getTime() : 0;
+      const secondDueDate = b.dueDate ? new Date(b.dueDate).getTime() : 0;
+      return secondDueDate - firstDueDate || byBoardPosition(a, b);
+    }
+    if (sort.sortBy === 'label' && sort.priorityLabelId) {
+      const firstHasLabel = a.labels.includes(sort.priorityLabelId);
+      const secondHasLabel = b.labels.includes(sort.priorityLabelId);
+      return firstHasLabel === secondHasLabel ? byBoardPosition(a, b) : firstHasLabel ? -1 : 1;
+    }
+    return byBoardPosition(a, b);
+  });
 };
 
 const getApiErrorMessage = (error: unknown, fallback: string): string => {
@@ -116,9 +137,14 @@ const getApiErrorMessage = (error: unknown, fallback: string): string => {
 const isTaskUpdateConflict = (error: unknown): boolean => {
   if (!error || typeof error !== 'object') return false;
   const payload = error as {
+    code?: number;
     response?: { status?: number; data?: { code?: number } };
   };
-  return payload.response?.status === 409 || payload.response?.data?.code === 5014;
+  return (
+    payload.code === 5014 ||
+    payload.response?.status === 409 ||
+    payload.response?.data?.code === 5014
+  );
 };
 
 // ─── LabelSelector ────────────────────────────────────────────────────────────
@@ -221,7 +247,7 @@ export function LabelSelector({
   return (
     <div className="relative">
       {/* Selected label chips + add button */}
-      <div className="flex flex-wrap items-center gap-1.5 min-h-[38px] p-2 border border-slate-200/80 rounded-xl bg-white shadow-2xs transition-all duration-200">
+      <div className="flex min-h-[38px] min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white p-2 shadow-2xs transition-all duration-200">
         {selectedIds.map((id) => {
           const lObj = boardLabels.find((l) => l.id === id);
           if (!lObj) return null;
@@ -265,12 +291,12 @@ export function LabelSelector({
                 />
               </div>
 
-              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5 custom-scrollbar">
+              <div className="max-h-40 space-y-1.5 overflow-y-auto overflow-x-hidden pr-0.5 custom-scrollbar">
                 {filteredLabels.map((l) => {
                   const isChecked = selectedIds.includes(l.id);
                   return (
-                    <div key={l.id} className="flex items-center justify-between gap-1.5">
-                      <label className="flex-1 flex items-center gap-2 px-1 py-1 rounded-lg hover:bg-slate-50 cursor-pointer select-none transition-colors duration-150">
+                    <div key={l.id} className="flex min-w-0 items-center gap-1.5">
+                      <label className="flex min-w-0 flex-1 cursor-pointer select-none items-center gap-2 rounded-lg px-1 py-1 transition-colors duration-150 hover:bg-slate-50">
                         <input
                           type="checkbox"
                           checked={isChecked}
@@ -283,15 +309,16 @@ export function LabelSelector({
                         />
                         <div
                           style={{ backgroundColor: l.color }}
-                          className={`flex-1 min-h-[26px] flex items-center justify-between px-2.5 py-0.5 rounded-[4px] text-[10px] font-bold text-white uppercase tracking-wider shadow-2xs hover:brightness-95 transition-all ${!l.title.trim() ? 'h-3.5' : ''}`}
+                          title={l.title}
+                          className={`flex min-h-[26px] min-w-0 flex-1 items-center justify-between gap-1 overflow-hidden rounded-[4px] px-2.5 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider shadow-2xs transition-all hover:brightness-95 ${!l.title.trim() ? 'h-3.5' : ''}`}
                         >
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
                             {isColorblindMode && (
                               <span className="w-3.5 h-3.5 -ml-1 flex items-center justify-center scale-75 shrink-0 opacity-90 select-none">
                                 {getColorblindPattern(l.color)}
                               </span>
                             )}
-                            <span>{l.title}</span>
+                            <span className="min-w-0 truncate">{l.title}</span>
                           </span>
                           {isChecked && <Check className="h-3.5 w-3.5 shrink-0" />}
                         </div>
@@ -345,14 +372,14 @@ export function LabelSelector({
               <div className="bg-slate-50/50 p-2.5 rounded-xl border border-slate-100 flex items-center justify-center">
                 <div
                   style={{ backgroundColor: tempColor || '#6b778c' }}
-                  className="w-full text-center py-2.5 rounded-[4px] text-xs font-bold text-white uppercase tracking-wider shadow-sm min-h-[34px] flex items-center justify-center gap-1.5"
+                  className="flex min-h-[34px] w-full min-w-0 items-center justify-center gap-1.5 overflow-hidden rounded-[4px] py-2.5 text-center text-xs font-bold text-white uppercase tracking-wider shadow-sm"
                 >
                   {isColorblindMode && (
                     <span className="w-4 h-4 flex items-center justify-center scale-90 opacity-90 select-none">
                       {getColorblindPattern(tempColor || '#6b778c')}
                     </span>
                   )}
-                  <span>{tempTitle || '\u00A0'}</span>
+                  <span className="min-w-0 truncate">{tempTitle || '\u00A0'}</span>
                 </div>
               </div>
 
@@ -368,6 +395,7 @@ export function LabelSelector({
                   type="text"
                   placeholder="Enter label title..."
                   value={tempTitle}
+                  maxLength={255}
                   onChange={(e) => setTempTitle(e.target.value)}
                   className="w-full text-xs px-3 py-2 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/10 focus:border-primary shadow-2xs"
                 />
@@ -681,8 +709,10 @@ export function TaskBoard({
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [view, setView] = useState<TaskView>('active');
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [boardLabels, setBoardLabels] = useState<BoardLabel[]>([]);
+  const [columnSorts, setColumnSorts] = useState<Partial<Record<TaskStatus, ColumnSort>>>({});
+  const [dragOriginTask, setDragOriginTask] = useState<Task | null>(null);
+  const [dragPreviewTasks, setDragPreviewTasks] = useState<Task[] | null>(null);
   const [isColorblindMode, setIsColorblindMode] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'my-tasks'>('all');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -702,17 +732,7 @@ export function TaskBoard({
     }
   }, [colorblindStorageKey]);
 
-  // Viewing task (read-only detail dialog)
-  const [viewingTask, setViewingTask] = useState<Task | null>(null);
-  const [lastViewingTask, setLastViewingTask] = useState<Task | null>(null);
-
-  useEffect(() => {
-    if (viewingTask) {
-      setLastViewingTask(viewingTask);
-    }
-  }, [viewingTask]);
-
-  // Edit task form
+  // Unified task detail/edit dialog
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editSummary, setEditSummary] = useState('');
   const [editDescription, setEditDescription] = useState('');
@@ -735,6 +755,17 @@ export function TaskBoard({
   const membersQuery = useTaskAssignableMembers(campaignId, isCampaignAdmin);
   const createTaskMutation = useCreateCampaignTask(campaignId);
   const statusMutation = useTaskStatusMutation(campaignId, view);
+  useCampaignTaskSocket(campaignId);
+  const serverTasks = tasksQuery.data ?? [];
+  const tasks = dragPreviewTasks ?? serverTasks;
+
+  const syncTaskCaches = (task: Task) => {
+    syncTaskAcrossViews(queryClient, campaignId, task);
+    void queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.activities(task.id) });
+  };
+
+  const removeTaskFromCaches = (taskId: number) =>
+    removeTaskAcrossViews(queryClient, campaignId, taskId);
 
   const refreshTasks = async () => {
     await queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.campaign(campaignId) });
@@ -742,8 +773,7 @@ export function TaskBoard({
 
   useEffect(() => {
     const nextTasks = tasksQuery.data ?? [];
-    setTasks(nextTasks);
-    setViewingTask((current) =>
+    setEditingTask((current) =>
       current ? (nextTasks.find((task) => task.id === current.id) ?? null) : null,
     );
   }, [tasksQuery.data]);
@@ -799,72 +829,99 @@ export function TaskBoard({
 
   // ── DnD handlers ──────────────────────────────────────────────────────────
   const handleDragStart = (event: DragStartEvent) => {
+    if (view !== 'active' || statusMutation.isPending) return;
+    const origin = serverTasks.find((task) => task.id === Number(event.active.id));
+    if (!origin) return;
+    if (origin.status === 'DONE' && !isCampaignAdmin) {
+      toast.error('Completed tasks can only be reopened by a campaign admin.');
+      return;
+    }
     setActiveMenuColumnId(null);
-    setActiveId(Number(event.active.id));
+    setActiveId(origin.id);
+    setDragOriginTask(origin);
+    setDragPreviewTasks(null);
   };
-  const handleDragCancel = () => setActiveId(null);
+
+  const handleDragCancel = () => {
+    setActiveId(null);
+    setDragOriginTask(null);
+    setDragPreviewTasks(null);
+  };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    if (view !== 'active' || statusMutation.isPending) {
-      setActiveId(null);
+    const origin = dragOriginTask;
+    if (view !== 'active' || statusMutation.isPending || !origin) {
+      handleDragCancel();
       return;
     }
-    const { active, over } = event;
+    const { over } = event;
     if (!over) {
-      setActiveId(null);
+      handleDragCancel();
       return;
     }
 
-    const activeTaskId = Number(active.id);
-    const overId = over.id as string;
-
-    const destination: TaskStatus | null = ['TODO', 'IN_PROGRESS', 'DONE'].includes(overId)
-      ? (overId as TaskStatus)
-      : (tasks.find((t) => t.id === Number(overId))?.status ?? null);
-
+    const destination = ['TODO', 'IN_PROGRESS', 'DONE'].includes(String(over.id))
+      ? (String(over.id) as TaskStatus)
+      : null;
     if (!destination) {
-      setActiveId(null);
+      handleDragCancel();
       return;
     }
 
-    const activeTask = tasks.find((t) => t.id === activeTaskId);
-    if (!activeTask || activeTask.status === destination) {
-      setActiveId(null);
+    // Reordering within a column is intentionally disabled.
+    if (origin.status === destination) {
+      handleDragCancel();
+      return;
+    }
+
+    if (origin.status === 'DONE' && !isCampaignAdmin) {
+      handleDragCancel();
+      toast.error('Completed tasks can only be reopened by a campaign admin.');
       return;
     }
 
     const isAssignee = currentUser
-      ? activeTask.assignees.some((u) => u.id === currentUser.id)
+      ? origin.assignees.some((user) => user.id === currentUser.id)
       : false;
     if (!isCampaignAdmin && !isAssignee) {
-      setActiveId(null);
+      handleDragCancel();
       toast.error('You do not have permission to move this task.');
       return;
     }
 
-    // Move the card in local board state before removing the overlay. This gives
-    // dnd-kit a destination card in the same paint and avoids a source-column flash.
-    setTasks((currentTasks) => {
-      const movedTask = currentTasks.find((task) => task.id === activeTaskId);
-      if (!movedTask) return currentTasks;
-      return [
-        ...currentTasks.filter((task) => task.id !== activeTaskId),
-        { ...movedTask, status: destination },
-      ];
+    const previousDestinationSort = columnSorts[destination];
+    setColumnSorts((current) => {
+      if (!current[destination]) return current;
+      const next = { ...current };
+      delete next[destination];
+      return next;
     });
+    setDragPreviewTasks(optimisticallyMoveTask(serverTasks, origin.id, destination));
+    setActiveId(null);
+    setDragOriginTask(null);
     statusMutation.mutate(
-      { taskId: activeTaskId, status: destination, version: activeTask.version },
+      {
+        taskId: origin.id,
+        status: destination,
+        expectedVersion: origin.version,
+      },
       {
         onError: (error) => {
+          if (previousDestinationSort) {
+            setColumnSorts((current) => ({
+              ...current,
+              [destination]: previousDestinationSort,
+            }));
+          }
           toast.error(
-            isTaskUpdateConflict(error)
-              ? 'This task was updated by someone else. The board was refreshed.'
+            isTaskMoveConflict(error)
+              ? 'Task was updated by another member. The latest status is now displayed.'
               : 'Unable to move the task. Its previous status was restored.',
           );
         },
+        onSettled: () => setDragPreviewTasks(null),
       },
     );
-    setActiveId(null);
   };
 
   // ── Edit handler ──────────────────────────────────────────────────────────
@@ -879,13 +936,16 @@ export function TaskBoard({
   };
 
   const handleCardClick = (task: Task) => {
-    setActiveMenuColumnId(null);
-    setViewingTask(task);
+    handleEditClick(task);
   };
 
   const handleUpdateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingTask) return;
+    const canEditTask =
+      view === 'active' &&
+      (isCampaignAdmin || editingTask.assignees.some((user) => user.id === currentUser?.id));
+    if (!canEditTask) return;
     if (!editSummary.trim()) {
       toast.error('Task title cannot be empty.');
       return;
@@ -898,13 +958,15 @@ export function TaskBoard({
     }
 
     try {
-      await updateCampaignTask(editingTask.id, {
+      const updatedTask = await updateCampaignTask(editingTask.id, {
         title: editSummary.trim(),
         description: editDescription.trim(),
         dueDate: toBackendDueDate(editDueDate),
         clearDueDate: !editDueDate,
         version: editingTask.version,
+        ...(isCampaignAdmin ? { assigneeIds: editAssigneeIds, labelIds: editLabelIds } : {}),
       });
+      syncTaskCaches(updatedTask);
     } catch (error) {
       if (isTaskUpdateConflict(error)) {
         await refreshTasks();
@@ -917,39 +979,6 @@ export function TaskBoard({
       return;
     }
 
-    if (isCampaignAdmin) {
-      const previousAssignees = new Set(editingTask.assignees.map((user) => user.id));
-      const nextAssignees = new Set(editAssigneeIds);
-      const previousLabels = new Set(editingTask.labels);
-      const nextLabels = new Set(editLabelIds);
-      try {
-        await Promise.all([
-          ...editAssigneeIds
-            .filter((id) => !previousAssignees.has(id))
-            .map((id) => addTaskAssignee(editingTask.id, id)),
-          ...editingTask.assignees
-            .filter((user) => !nextAssignees.has(user.id))
-            .map((user) => removeTaskAssignee(editingTask.id, user.id)),
-          ...editLabelIds
-            .filter((id) => !previousLabels.has(id))
-            .map((id) => addTaskLabel(editingTask.id, id)),
-          ...editingTask.labels
-            .filter((id) => !nextLabels.has(id))
-            .map((id) => removeTaskLabel(editingTask.id, id)),
-        ]);
-      } catch (error) {
-        await refreshTasks();
-        toast.error(
-          getApiErrorMessage(
-            error,
-            'Some labels or assignees could not be updated. The latest server state has been reloaded.',
-          ),
-        );
-        return;
-      }
-    }
-
-    await refreshTasks();
     setEditingTask(null);
     setActivePicker(null);
     toast.success('Task updated successfully.');
@@ -959,8 +988,8 @@ export function TaskBoard({
   const handleHardDeleteArchivedTask = async (taskId: number) => {
     try {
       await permanentlyDeleteCampaignTask(taskId);
-      if (viewingTask?.id === taskId) setViewingTask(null);
-      await refreshTasks();
+      if (editingTask?.id === taskId) setEditingTask(null);
+      removeTaskFromCaches(taskId);
       toast.success('Task permanently deleted.');
     } catch {
       toast.error('Unable to permanently delete this task.');
@@ -969,8 +998,8 @@ export function TaskBoard({
 
   const handleArchiveTask = async (taskId: number) => {
     try {
-      await archiveCampaignTask(taskId);
-      await refreshTasks();
+      const updatedTask = await archiveCampaignTask(taskId);
+      syncTaskCaches(updatedTask);
       toast.success('Task archived.');
     } catch {
       toast.error('Unable to archive this task.');
@@ -979,8 +1008,8 @@ export function TaskBoard({
 
   const handleUnarchiveTask = async (taskId: number) => {
     try {
-      await unarchiveCampaignTask(taskId);
-      await refreshTasks();
+      const updatedTask = await unarchiveCampaignTask(taskId);
+      syncTaskCaches(updatedTask);
       toast.success('Task returned to the active board.');
     } catch {
       toast.error('Unable to unarchive this task.');
@@ -994,7 +1023,10 @@ export function TaskBoard({
       await uploadTaskAttachment(task.id, file, (event) => {
         if (event.total) setUploadProgress(Math.round((event.loaded * 100) / event.total));
       });
-      await refreshTasks();
+      await Promise.all([
+        refreshTasks(),
+        queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.activities(task.id) }),
+      ]);
       toast.success('Attachment uploaded.');
     } catch {
       toast.error('Attachment upload failed. Check its type and size.');
@@ -1006,7 +1038,10 @@ export function TaskBoard({
   const handleAttachmentDelete = async (taskId: number, attachmentId: number) => {
     try {
       await deleteTaskAttachment(taskId, attachmentId);
-      await refreshTasks();
+      await Promise.all([
+        refreshTasks(),
+        queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.activities(taskId) }),
+      ]);
       toast.success('Attachment removed.');
     } catch {
       toast.error('Unable to remove this attachment.');
@@ -1078,36 +1113,12 @@ export function TaskBoard({
   };
 
   // ── Column operations ──────────────────────────────────────────────────────
-  const handleSortTasks = (
-    columnId: string,
-    sortBy: 'date-newest' | 'date-oldest' | 'label',
-    priorityLabelId?: number,
-  ) => {
-    setTasks((prev) => {
-      const others = prev.filter((t) => t.status !== columnId);
-      const column = [...prev.filter((t) => t.status === columnId)];
-
-      column.sort((a, b) => {
-        if (sortBy === 'date-newest') {
-          const tA = a.dueDate ? new Date(a.dueDate).getTime() : 0;
-          const tB = b.dueDate ? new Date(b.dueDate).getTime() : 0;
-          return tA - tB;
-        }
-        if (sortBy === 'date-oldest') {
-          const tA = a.dueDate ? new Date(a.dueDate).getTime() : 0;
-          const tB = b.dueDate ? new Date(b.dueDate).getTime() : 0;
-          return tB - tA;
-        }
-        if (sortBy === 'label' && priorityLabelId) {
-          const hA = a.labels.includes(priorityLabelId);
-          const hB = b.labels.includes(priorityLabelId);
-          return hA === hB ? 0 : hA ? -1 : 1;
-        }
-        return 0;
-      });
-
-      return [...column, ...others];
-    });
+  const handleSortTasks = (columnId: string, sortBy: TaskSortOption, priorityLabelId?: number) => {
+    if (!['TODO', 'IN_PROGRESS', 'DONE'].includes(columnId)) return;
+    setColumnSorts((current) => ({
+      ...current,
+      [columnId]: { sortBy, priorityLabelId },
+    }));
 
     if (sortBy === 'label' && priorityLabelId) {
       const lbl = boardLabels.find((l) => l.id === priorityLabelId);
@@ -1143,18 +1154,25 @@ export function TaskBoard({
     }
 
     setIsMovingAll(true);
-    setTasks((currentTasks) =>
-      currentTasks.map((task) =>
-        task.status === sourceStatus ? { ...task, status: targetStatus } : task,
-      ),
+    queryClient.setQueryData<Task[]>(
+      campaignTaskQueryKeys.list(campaignId, view),
+      (currentTasks = []) =>
+        currentTasks.map((task) =>
+          task.status === sourceStatus ? { ...task, status: targetStatus } : task,
+        ),
     );
 
     const results = await Promise.allSettled(
       tasksToMove.map((task) =>
-        updateCampaignTask(task.id, { status: targetStatus, version: task.version }),
+        moveCampaignTask(task.id, { status: targetStatus, expectedVersion: task.version }),
       ),
     );
-    await refreshTasks();
+    await Promise.all([
+      refreshTasks(),
+      ...tasksToMove.map((task) =>
+        queryClient.invalidateQueries({ queryKey: campaignTaskQueryKeys.activities(task.id) }),
+      ),
+    ]);
     setIsMovingAll(false);
 
     const failedCount = results.filter((result) => result.status === 'rejected').length;
@@ -1168,14 +1186,31 @@ export function TaskBoard({
   };
 
   // ── Derived data ───────────────────────────────────────────────────────────
-  const filtered =
-    filterType === 'my-tasks' && currentUser
-      ? tasks.filter((t) => t.assignees.some((u) => u.id === currentUser.id))
-      : tasks;
+  const tasksByStatus = useMemo(() => {
+    const filteredTasks =
+      filterType === 'my-tasks' && currentUser
+        ? tasks.filter((task) => task.assignees.some((user) => user.id === currentUser.id))
+        : tasks;
+    return {
+      TODO: sortColumnTasks(
+        filteredTasks.filter((task) => task.status === 'TODO'),
+        columnSorts.TODO,
+      ),
+      IN_PROGRESS: sortColumnTasks(
+        filteredTasks.filter((task) => task.status === 'IN_PROGRESS'),
+        columnSorts.IN_PROGRESS,
+      ),
+      DONE: sortColumnTasks(
+        filteredTasks.filter((task) => task.status === 'DONE'),
+        columnSorts.DONE,
+      ),
+    };
+  }, [columnSorts, currentUser, filterType, tasks]);
 
-  const todoTasks = filtered.filter((t) => t.status === 'TODO');
-  const inProgressTasks = filtered.filter((t) => t.status === 'IN_PROGRESS');
-  const doneTasks = filtered.filter((t) => t.status === 'DONE');
+  const todoTasks = tasksByStatus.TODO;
+  const inProgressTasks = tasksByStatus.IN_PROGRESS;
+  const doneTasks = tasksByStatus.DONE;
+  const activeDragTask = activeId === null ? null : tasks.find((task) => task.id === activeId);
 
   const today = new Date();
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
@@ -1229,16 +1264,17 @@ export function TaskBoard({
     onArchive: handleArchiveTask,
     onUnarchive: handleUnarchiveTask,
     view,
-    dragDisabled: view !== 'active' || statusMutation.isPending || isMovingAll,
+    dragDisabled: view !== 'active' || isMovingAll,
+    pendingTaskId: statusMutation.isPending ? statusMutation.variables?.taskId : undefined,
     onMoveAllTasks:
       isCampaignAdmin && view === 'active' && !isMovingAll ? handleMoveAllTasks : undefined,
     onSortTasks: handleSortTasks,
     onCardClick: handleCardClick,
   };
-  const canEditViewingTask =
-    !!viewingTask &&
+  const canEditSelectedTask =
+    !!editingTask &&
     view === 'active' &&
-    (isCampaignAdmin || viewingTask.assignees.some((user) => user.id === currentUser?.id));
+    (isCampaignAdmin || editingTask.assignees.some((user) => user.id === currentUser?.id));
 
   // ── Render ─────────────────────────────────────────────────────────────────
   if (tasksQuery.isLoading || labelsQuery.isLoading) {
@@ -1354,7 +1390,7 @@ export function TaskBoard({
 
       {/* ── Kanban board ────────────────────────────────────────────── */}
       <DndContext
-        sensors={sensors}
+        sensors={statusMutation.isPending ? [] : sensors}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
@@ -1409,11 +1445,11 @@ export function TaskBoard({
           />
         </div>
 
-        <DragOverlay adjustScale={false} dropAnimation={taskDropAnimation}>
-          {activeId && (
-            <div className="w-[320px] max-w-full rotate-2 scale-[1.02] shadow-[0_16px_36px_rgba(0,0,0,0.1)] rounded-xl cursor-grabbing">
+        <DragOverlay adjustScale={false} dropAnimation={null}>
+          {activeDragTask && (
+            <div className="h-full w-full cursor-grabbing">
               <TaskCard
-                task={tasks.find((t) => t.id === activeId) as Task}
+                task={activeDragTask}
                 isCampaignAdmin={isCampaignAdmin}
                 currentUser={currentUser}
                 boardLabels={boardLabels}
@@ -1545,170 +1581,70 @@ export function TaskBoard({
         </form>
       </Dialog>
 
-      {/* ── Edit task dialog ─────────────────────────────────────────── */}
+      {/* ── Unified task detail/edit dialog ──────────────────────────── */}
       <Dialog
         isOpen={!!editingTask}
         onClose={() => {
           setEditingTask(null);
           setActivePicker(null);
         }}
-        title="Edit Task"
-        className="max-w-2xl md:max-w-3xl !overflow-visible"
-      >
-        <form onSubmit={handleUpdateTask} noValidate className="space-y-6 pt-2">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-            <div className="md:col-span-2 space-y-5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="edit-summary"
-                  className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block"
-                >
-                  Task title <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="edit-summary"
-                  type="text"
-                  required
-                  value={editSummary}
-                  onChange={(e) => setEditSummary(e.target.value)}
-                  className="w-full text-sm font-semibold px-4 py-3 border border-slate-200/80 rounded-2xl focus:outline-hidden focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all shadow-2xs bg-slate-50/20 focus:bg-white"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Description
-                </span>
-                <RichTextEditor
-                  value={editDescription}
-                  onChange={setEditDescription}
-                  placeholder="Describe the steps required for this task..."
-                />
-              </div>
-            </div>
-            <div className="space-y-5 bg-slate-50/50 p-5 rounded-2xl border border-slate-150/40">
-              {isCampaignAdmin && (
-                <>
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                      Labels
-                    </span>
-                    <LabelSelector
-                      selectedIds={editLabelIds}
-                      onChange={setEditLabelIds}
-                      isOpen={activePicker === 'edit-labels'}
-                      onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-labels' : null)}
-                      boardLabels={boardLabels}
-                      isColorblindMode={isColorblindMode}
-                      onUpdateBoardLabel={handleUpdateBoardLabel}
-                      onDeleteBoardLabel={handleDeleteBoardLabel}
-                      onCreateBoardLabel={handleCreateBoardLabel}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                      Assignees
-                    </span>
-                    <MemberSelector
-                      selectedIds={editAssigneeIds}
-                      onChange={setEditAssigneeIds}
-                      members={membersQuery.data ?? []}
-                      isOpen={activePicker === 'edit-members'}
-                      onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-members' : null)}
-                    />
-                  </div>
-                </>
-              )}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="edit-due-date"
-                  className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block"
-                >
-                  Due date
-                </label>
-                <input
-                  id="edit-due-date"
-                  type="date"
-                  min={minimumDueDate}
-                  max={campaignEndDay || undefined}
-                  value={editDueDate}
-                  onChange={(e) => setEditDueDate(e.target.value)}
-                  className="w-full text-xs font-semibold px-3.5 py-2.5 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white shadow-2xs text-slate-700 cursor-pointer transition-all"
-                />
-                {getDueDateError(editDueDate) && (
-                  <p className="text-[10px] font-medium text-rose-600">
-                    {getDueDateError(editDueDate)}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setEditingTask(null);
-                setActivePicker(null);
-              }}
-              className="text-xs px-5 py-2.5 rounded-xl border-slate-250 font-bold cursor-pointer active:scale-95"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              className="text-xs px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white font-bold cursor-pointer active:scale-95 shadow-md shadow-primary/10"
-            >
-              Save Changes
-            </Button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* ── View-only task detail dialog ─────────────────────────────── */}
-      <Dialog
-        isOpen={!!viewingTask}
-        onClose={() => setViewingTask(null)}
         title="Task Detail"
-        className="max-w-2xl md:max-w-3xl !overflow-visible"
+        className="max-w-2xl md:max-w-4xl lg:max-w-[1180px] !overflow-visible "
       >
-        {lastViewingTask && (
-          <div className="space-y-6 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-              {/* Left — title & description */}
-              <div className="md:col-span-2 space-y-6">
-                <div className="space-y-1">
-                  <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase block">
-                    Task title
-                  </span>
-                  <h3 className="text-lg font-bold text-slate-800 leading-snug">
-                    {lastViewingTask.title}
-                  </h3>
-                </div>
-                <div className="space-y-2">
-                  <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase block">
-                    Description
-                  </span>
-                  {lastViewingTask.description ? (
-                    <RichTextEditor
-                      value={lastViewingTask.description}
-                      onChange={() => undefined}
-                      readOnly
-                    />
-                  ) : (
-                    <div className="bg-slate-50/50 p-4 border border-slate-100 rounded-2xl text-xs text-slate-655 leading-relaxed min-h-[120px]">
-                      <span className="italic text-slate-400">No description provided.</span>
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase">
-                      Attachments
+        {editingTask && (
+          <form onSubmit={handleUpdateTask} noValidate className="space-y-6 pt-2">
+            <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(280px,1fr)]">
+              <div className="grid min-w-0 grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                {/* Left — title & description */}
+                <div className="min-w-0 md:col-span-2 space-y-6">
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase block">
+                      Task title
                     </span>
-                    {view === 'active' &&
-                      (isCampaignAdmin ||
-                        lastViewingTask.assignees.some((user) => user.id === currentUser?.id)) && (
+                    {canEditSelectedTask ? (
+                      <input
+                        id="edit-summary"
+                        type="text"
+                        required
+                        maxLength={255}
+                        value={editSummary}
+                        onChange={(event) => setEditSummary(event.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                      />
+                    ) : (
+                      <h3 className="min-w-0 max-w-full text-lg font-bold text-slate-800 leading-snug whitespace-normal break-words [overflow-wrap:anywhere]">
+                        {editingTask.title}
+                      </h3>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase block">
+                      Description
+                    </span>
+                    {canEditSelectedTask ? (
+                      <RichTextEditor
+                        value={editDescription}
+                        onChange={setEditDescription}
+                        placeholder="Describe the steps required for this task..."
+                      />
+                    ) : editingTask.description ? (
+                      <RichTextEditor
+                        value={editingTask.description}
+                        onChange={() => undefined}
+                        readOnly
+                      />
+                    ) : (
+                      <div className="bg-slate-50/50 p-4 border border-slate-100 rounded-2xl text-xs text-slate-655 leading-relaxed min-h-[120px]">
+                        <span className="italic text-slate-400">No description provided.</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-[10px] font-extrabold text-slate-400 tracking-wider uppercase">
+                        Attachments
+                      </span>
+                      {canEditSelectedTask && (
                         <label className="cursor-pointer rounded-lg bg-primary/10 px-3 py-1.5 text-[10px] font-bold text-primary hover:bg-primary/15">
                           {uploadProgress === null ? 'Upload file' : `Uploading ${uploadProgress}%`}
                           <input
@@ -1717,242 +1653,282 @@ export function TaskBoard({
                             disabled={uploadProgress !== null}
                             accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
                             onChange={(event) => {
-                              void handleAttachmentUpload(lastViewingTask, event.target.files?.[0]);
+                              void handleAttachmentUpload(editingTask, event.target.files?.[0]);
                               event.currentTarget.value = '';
                             }}
                           />
                         </label>
                       )}
-                  </div>
-                  {lastViewingTask.attachments.length > 0 ? (
-                    <div className="space-y-3">
-                      <span className="block text-[10px] font-bold text-slate-500">Files</span>
-                      {lastViewingTask.attachments.map((attachment) => (
-                        <div
-                          key={attachment.id}
-                          className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5"
-                        >
-                          {attachment.fileType.startsWith('image/') ? (
-                            <img
-                              src={getMediaUrl(attachment.url)}
-                              alt=""
-                              className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-200/70 text-slate-500">
-                              {attachment.fileType.startsWith('video/') ? (
-                                <ImageIcon className="h-5 w-5" />
-                              ) : (
-                                <FileText className="h-5 w-5" />
-                              )}
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <a
-                              href={getMediaUrl(attachment.url)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="block truncate text-xs font-semibold text-slate-700 hover:text-primary hover:underline"
-                            >
-                              {attachment.originalFilename}
-                            </a>
-                            <p className="mt-0.5 truncate text-[10px] text-slate-400">
-                              Added {new Date(attachment.uploadedAt).toLocaleDateString()} by{' '}
-                              {attachment.uploadedBy?.fullName ?? 'Unknown'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleAttachmentDownload(attachment)}
-                            className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-                            aria-label={`Download ${attachment.originalFilename}`}
+                    </div>
+                    {editingTask.attachments.length > 0 ? (
+                      <div className="space-y-3">
+                        <span className="block text-[10px] font-bold text-slate-500">Files</span>
+                        {editingTask.attachments.map((attachment) => (
+                          <div
+                            key={attachment.id}
+                            className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5"
                           >
-                            <Download className="h-4 w-4" />
-                          </button>
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setAttachmentMenuId((current) =>
-                                  current === attachment.id ? null : attachment.id,
-                                )
-                              }
-                              className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
-                              aria-label={`Actions for ${attachment.originalFilename}`}
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </button>
-                            {attachmentMenuId === attachment.id && (
-                              <div className="absolute right-0 top-8 z-20 w-32 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
-                                <a
-                                  href={getMediaUrl(attachment.url)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="block rounded-md px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
-                                >
-                                  Open
-                                </a>
-                                {(isCampaignAdmin ||
-                                  attachment.uploadedBy?.id === currentUser?.id) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAttachmentMenuId(null);
-                                      void handleAttachmentDelete(
-                                        lastViewingTask.id,
-                                        attachment.id,
-                                      );
-                                    }}
-                                    className="block w-full rounded-md px-2 py-1.5 text-left text-[10px] font-semibold text-rose-600 hover:bg-rose-50"
-                                  >
-                                    Remove
-                                  </button>
+                            {attachment.fileType.startsWith('image/') ? (
+                              <img
+                                src={getMediaUrl(attachment.url)}
+                                alt=""
+                                className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-200/70 text-slate-500">
+                                {attachment.fileType.startsWith('video/') ? (
+                                  <ImageIcon className="h-5 w-5" />
+                                ) : (
+                                  <FileText className="h-5 w-5" />
                                 )}
                               </div>
                             )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs italic text-slate-400">No attachments</p>
-                  )}
-                  <p className="text-[9px] text-slate-400">
-                    Images 15 MB, documents 10 MB, videos 200 MB maximum.
-                  </p>
-                </div>
-              </div>
-
-              {/* Right — metadata */}
-              <div className="space-y-5 bg-slate-50/60 p-5 rounded-2xl border border-slate-150/40">
-                {/* Status */}
-                <div className="space-y-1.5">
-                  <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                    Status
-                  </span>
-                  <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                      lastViewingTask.status === 'TODO'
-                        ? 'bg-blue-50 text-blue-700 border border-blue-100'
-                        : lastViewingTask.status === 'IN_PROGRESS'
-                          ? 'bg-amber-50 text-amber-700 border border-amber-100'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                    }`}
-                  >
-                    {lastViewingTask.status === 'TODO'
-                      ? 'To Do'
-                      : lastViewingTask.status === 'IN_PROGRESS'
-                        ? 'In Progress'
-                        : 'Done'}
-                  </span>
-                </div>
-
-                {/* Labels */}
-                <div className="space-y-1.5">
-                  <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                    Labels
-                  </span>
-                  {lastViewingTask.labels.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {lastViewingTask.labels.map((labelId) => {
-                        const lbl = boardLabels.find((l) => l.id === labelId);
-                        if (!lbl) return null;
-                        return (
-                          <TaskLabel
-                            key={labelId}
-                            label={lbl}
-                            isColorblindMode={isColorblindMode}
-                          />
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <span className="text-[10px] text-slate-400 italic">No labels</span>
-                  )}
-                </div>
-
-                {/* Due date */}
-                <div className="space-y-1.5">
-                  <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                    Due date
-                  </span>
-                  {(() => {
-                    const d = dueDateDisplay(lastViewingTask.dueDate);
-                    return (
-                      <div
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${d.color}`}
-                      >
-                        <Calendar className="h-3.5 w-3.5 shrink-0" />
-                        <span>{d.text}</span>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Assignees */}
-                <div className="space-y-2">
-                  <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                    Assignees
-                  </span>
-                  {lastViewingTask.assignees.length > 0 ? (
-                    <div className="flex flex-col gap-2">
-                      {lastViewingTask.assignees.map((user) => (
-                        <div key={user.id} className="flex items-center gap-2">
-                          {user.avatarUrl ? (
-                            <img
-                              src={getAvatarUrl(user.avatarUrl) ?? undefined}
-                              alt={user.fullName}
-                              className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
-                            />
-                          ) : (
-                            <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                              {user.fullName.charAt(0).toUpperCase()}
+                            <div className="min-w-0 flex-1">
+                              <a
+                                href={getMediaUrl(attachment.url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="block truncate text-xs font-semibold text-slate-700 hover:text-primary hover:underline"
+                              >
+                                {attachment.originalFilename}
+                              </a>
+                              <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                                Added {new Date(attachment.uploadedAt).toLocaleDateString()} by{' '}
+                                {attachment.uploadedBy?.fullName ?? 'Unknown'}
+                              </p>
                             </div>
-                          )}
-                          <div className="flex flex-col">
-                            <span className="text-xs font-bold text-slate-700 leading-none">
-                              {user.fullName}
-                            </span>
-                            <span className="text-[8px] text-slate-400 font-medium tracking-wide uppercase mt-0.5">
-                              {user.role}
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => void handleAttachmentDownload(attachment)}
+                              className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                              aria-label={`Download ${attachment.originalFilename}`}
+                            >
+                              <Download className="h-4 w-4" />
+                            </button>
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAttachmentMenuId((current) =>
+                                    current === attachment.id ? null : attachment.id,
+                                  )
+                                }
+                                className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                                aria-label={`Actions for ${attachment.originalFilename}`}
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </button>
+                              {attachmentMenuId === attachment.id && (
+                                <div className="absolute right-0 top-8 z-20 w-32 rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                                  <a
+                                    href={getMediaUrl(attachment.url)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="block rounded-md px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50"
+                                  >
+                                    Open
+                                  </a>
+                                  {(isCampaignAdmin ||
+                                    attachment.uploadedBy?.id === currentUser?.id) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAttachmentMenuId(null);
+                                        void handleAttachmentDelete(editingTask.id, attachment.id);
+                                      }}
+                                      className="block w-full rounded-md px-2 py-1.5 text-left text-[10px] font-semibold text-rose-600 hover:bg-rose-50"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-[10px] text-slate-400 italic">Unassigned</span>
-                  )}
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs italic text-slate-400">No attachments</p>
+                    )}
+                    <p className="text-[9px] text-slate-400">
+                      Images 15 MB, documents 10 MB, videos 200 MB maximum.
+                    </p>
+                  </div>
                 </div>
 
-                {/* Reporter */}
-                <div className="space-y-1.5 pt-3.5 border-t border-slate-150/40">
-                  <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                    Reporter
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {lastViewingTask.createdBy?.avatarUrl ? (
-                      <img
-                        src={getAvatarUrl(lastViewingTask.createdBy.avatarUrl) ?? undefined}
-                        alt={lastViewingTask.createdBy.fullName}
-                        className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
+                {/* Right — metadata */}
+                <div className="space-y-5 bg-slate-50/60 p-5 rounded-2xl border border-slate-150/40">
+                  {/* Status */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Status
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        editingTask.status === 'TODO'
+                          ? 'bg-blue-50 text-blue-700 border border-blue-100'
+                          : editingTask.status === 'IN_PROGRESS'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-100'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                      }`}
+                    >
+                      {editingTask.status === 'TODO'
+                        ? 'To Do'
+                        : editingTask.status === 'IN_PROGRESS'
+                          ? 'In Progress'
+                          : 'Done'}
+                    </span>
+                  </div>
+
+                  {/* Labels */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Labels
+                    </span>
+                    {isCampaignAdmin && canEditSelectedTask ? (
+                      <LabelSelector
+                        selectedIds={editLabelIds}
+                        onChange={setEditLabelIds}
+                        isOpen={activePicker === 'edit-labels'}
+                        onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-labels' : null)}
+                        boardLabels={boardLabels}
+                        isColorblindMode={isColorblindMode}
+                        onUpdateBoardLabel={handleUpdateBoardLabel}
+                        onDeleteBoardLabel={handleDeleteBoardLabel}
+                        onCreateBoardLabel={handleCreateBoardLabel}
                       />
-                    ) : (
-                      <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
-                        {lastViewingTask.createdBy?.fullName.charAt(0).toUpperCase() ?? '?'}
+                    ) : editingTask.labels.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {editingTask.labels.map((labelId) => {
+                          const lbl = boardLabels.find((l) => l.id === labelId);
+                          if (!lbl) return null;
+                          return (
+                            <TaskLabel
+                              key={labelId}
+                              label={lbl}
+                              isColorblindMode={isColorblindMode}
+                            />
+                          );
+                        })}
                       </div>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 italic">No labels</span>
                     )}
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-slate-700 leading-none">
-                        {lastViewingTask.createdBy?.fullName ?? 'Unknown'}
-                      </span>
-                      <span className="text-[8px] text-slate-400 font-medium uppercase mt-0.5">
-                        Reporter
-                      </span>
+                  </div>
+
+                  {/* Due date */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Due date
+                    </span>
+                    {canEditSelectedTask ? (
+                      <>
+                        <input
+                          id="edit-due-date"
+                          type="date"
+                          min={minimumDueDate}
+                          max={campaignEndDay || undefined}
+                          value={editDueDate}
+                          onChange={(event) => setEditDueDate(event.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                        />
+                        {getDueDateError(editDueDate) && (
+                          <p className="text-[10px] font-medium text-rose-600">
+                            {getDueDateError(editDueDate)}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      (() => {
+                        const d = dueDateDisplay(editingTask.dueDate);
+                        return (
+                          <div
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${d.color}`}
+                          >
+                            <Calendar className="h-3.5 w-3.5 shrink-0" />
+                            <span>{d.text}</span>
+                          </div>
+                        );
+                      })()
+                    )}
+                  </div>
+
+                  {/* Assignees */}
+                  <div className="space-y-2">
+                    <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Assignees
+                    </span>
+                    {isCampaignAdmin && canEditSelectedTask && (
+                      <MemberSelector
+                        selectedIds={editAssigneeIds}
+                        onChange={setEditAssigneeIds}
+                        members={membersQuery.data ?? []}
+                        isOpen={activePicker === 'edit-members'}
+                        onOpenChange={(isOpen) => setActivePicker(isOpen ? 'edit-members' : null)}
+                      />
+                    )}
+                    {editingTask.assignees.length > 0 ? (
+                      <div className="flex flex-col gap-2">
+                        {editingTask.assignees.map((user) => (
+                          <div key={user.id} className="flex items-center gap-2">
+                            {user.avatarUrl ? (
+                              <img
+                                src={getAvatarUrl(user.avatarUrl) ?? undefined}
+                                alt={user.fullName}
+                                className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
+                              />
+                            ) : (
+                              <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                                {user.fullName.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="flex flex-col">
+                              <span className="text-xs font-bold text-slate-700 leading-none">
+                                {user.fullName}
+                              </span>
+                              <span className="text-[8px] text-slate-400 font-medium tracking-wide uppercase mt-0.5">
+                                {user.role}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 italic">Unassigned</span>
+                    )}
+                  </div>
+
+                  {/* Reporter */}
+                  <div className="space-y-1.5 pt-3.5 border-t border-slate-150/40">
+                    <span className="text-[9px] font-extrabold text-slate-450 tracking-wider uppercase block">
+                      Reporter
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {editingTask.createdBy?.avatarUrl ? (
+                        <img
+                          src={getAvatarUrl(editingTask.createdBy.avatarUrl) ?? undefined}
+                          alt={editingTask.createdBy.fullName}
+                          className="h-6.5 w-6.5 rounded-full object-cover shadow-2xs border border-white"
+                        />
+                      ) : (
+                        <div className="h-6.5 w-6.5 rounded-full bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
+                          {editingTask.createdBy?.fullName.charAt(0).toUpperCase() ?? '?'}
+                        </div>
+                      )}
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-slate-700 leading-none">
+                          {editingTask.createdBy?.fullName ?? 'Unknown'}
+                        </span>
+                        <span className="text-[8px] text-slate-400 font-medium uppercase mt-0.5">
+                          Reporter
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
+
+              <TaskActivityPanel key={editingTask.id} taskId={editingTask.id} />
             </div>
 
             {/* Footer actions */}
@@ -1960,25 +1936,24 @@ export function TaskBoard({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setViewingTask(null)}
+                onClick={() => {
+                  setEditingTask(null);
+                  setActivePicker(null);
+                }}
                 className="text-xs px-5 py-2.5 rounded-xl border-slate-250 font-bold cursor-pointer active:scale-95"
               >
-                Close
+                {canEditSelectedTask ? 'Cancel' : 'Close'}
               </Button>
-              {canEditViewingTask && (
+              {canEditSelectedTask && (
                 <button
-                  type="button"
-                  onClick={() => {
-                    setViewingTask(null);
-                    handleEditClick(lastViewingTask);
-                  }}
+                  type="submit"
                   className="text-xs px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white font-bold cursor-pointer transition-all active:scale-95 shadow-md shadow-primary/10 flex items-center gap-1.5"
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Edit Task
+                  Save Changes
                 </button>
               )}
             </div>
-          </div>
+          </form>
         )}
       </Dialog>
     </div>

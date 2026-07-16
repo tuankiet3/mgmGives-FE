@@ -222,8 +222,8 @@ export function TaskLabel({ label, isColorblindMode = false }: TaskLabelProps) {
   return (
     <span
       style={{ backgroundColor: label.color }}
-      className={`inline-flex items-center gap-1 rounded-[4px] text-[9px] font-bold text-white uppercase tracking-wider select-none shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-all duration-150 shrink-0 overflow-hidden ${
-        hasTitle ? 'px-2 py-0.5' : 'w-10 h-2.5'
+      className={`inline-flex max-w-full min-w-0 items-center gap-1 overflow-hidden rounded-[4px] text-[9px] font-bold text-white uppercase tracking-wider select-none shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-all duration-150 ${
+        hasTitle ? 'px-2 py-0.5' : 'h-2.5 w-10 shrink-0'
       }`}
       title={label.title || 'Color label'}
     >
@@ -238,7 +238,7 @@ export function TaskLabel({ label, isColorblindMode = false }: TaskLabelProps) {
           {getColorblindPattern(label.color)}
         </span>
       )}
-      {hasTitle ? label.title : ''}
+      {hasTitle ? <span className="min-w-0 truncate">{label.title}</span> : ''}
     </span>
   );
 }

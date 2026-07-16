@@ -8,7 +8,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardLabel, Task, TaskUser, TaskView } from '../../types/campaignTask';
 import { TaskCard } from './TaskCard';
 import { getColorblindPattern } from './TaskLabel';
@@ -44,6 +44,7 @@ interface TaskColumnProps {
   isMenuOpen?: boolean;
   onMenuOpenChange?: (isOpen: boolean) => void;
   dragDisabled?: boolean;
+  pendingTaskId?: number;
   view?: TaskView;
   onArchive?: (taskId: number) => void;
   onUnarchive?: (taskId: number) => void;
@@ -67,6 +68,7 @@ export function TaskColumn({
   isMenuOpen = false,
   onMenuOpenChange,
   dragDisabled = false,
+  pendingTaskId,
   view = 'active',
   onArchive,
   onUnarchive,
@@ -77,6 +79,7 @@ export function TaskColumn({
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickAddTitle, setQuickAddTitle] = useState('');
   const [isQuickAdding, setIsQuickAdding] = useState(false);
+  const quickAddInputRef = useRef<HTMLTextAreaElement>(null);
   const [isAssigneeSortOpen, setIsAssigneeSortOpen] = useState(false);
   const [assigneeSortView, setAssigneeSortView] = useState<'sort' | 'sort-by-label'>('sort');
 
@@ -85,6 +88,10 @@ export function TaskColumn({
       setMenuView('main');
     }
   }, [isMenuOpen]);
+
+  useEffect(() => {
+    if (isQuickAddOpen) quickAddInputRef.current?.focus({ preventScroll: true });
+  }, [isQuickAddOpen]);
 
   // Build the list of valid target columns for "Move all cards"
   const getMoveTargets = () => {
@@ -134,9 +141,9 @@ export function TaskColumn({
     <div
       ref={setNodeRef}
       className={[
-        'flex flex-col w-full min-h-[500px] rounded-2xl p-4 border transition-all duration-300',
+        'flex flex-col w-full min-h-[500px] rounded-2xl p-4 border transition-[background-color,border-color,box-shadow] duration-200',
         isOver
-          ? 'bg-slate-200/50 border-slate-300 shadow-inner scale-[1.01]'
+          ? 'bg-slate-200/50 border-slate-300 shadow-inner'
           : 'bg-slate-100/80 border-slate-200/80 shadow-[0_4px_16px_rgba(0,0,0,0.015)]',
       ].join(' ')}
     >
@@ -340,7 +347,7 @@ export function TaskColumn({
                           <X className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="max-h-48 overflow-y-auto pr-0.5 custom-scrollbar flex flex-col gap-1.5">
+                      <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pr-0.5 custom-scrollbar">
                         {boardLabels.map((l) => (
                           <button
                             key={l.id}
@@ -350,14 +357,17 @@ export function TaskColumn({
                               onMenuOpenChange?.(false);
                             }}
                             style={{ backgroundColor: l.color }}
-                            className="w-full text-[10px] font-bold text-white uppercase tracking-wider py-2 px-3 rounded-[4px] shadow-2xs hover:brightness-95 flex items-center gap-1.5 cursor-pointer transition-all text-left"
+                            title={l.title || 'Untitled label'}
+                            className="flex w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] px-3 py-2 text-left text-[10px] font-bold text-white uppercase tracking-wider shadow-2xs transition-all hover:brightness-95"
                           >
                             {isColorblindMode && (
                               <span className="w-3.5 h-3.5 -ml-1 flex items-center justify-center scale-75 shrink-0 opacity-90 select-none">
                                 {getColorblindPattern(l.color)}
                               </span>
                             )}
-                            <span>{l.title || 'Untitled label'}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {l.title || 'Untitled label'}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -462,7 +472,7 @@ export function TaskColumn({
                           <X className="h-4 w-4" />
                         </button>
                       </div>
-                      <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto pr-0.5 custom-scrollbar">
+                      <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pr-0.5 custom-scrollbar">
                         {boardLabels.map((label) => (
                           <button
                             key={label.id}
@@ -472,14 +482,17 @@ export function TaskColumn({
                               setIsAssigneeSortOpen(false);
                             }}
                             style={{ backgroundColor: label.color }}
-                            className="flex w-full items-center gap-1.5 rounded-[4px] px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-white shadow-2xs transition-all hover:brightness-95"
+                            title={label.title || 'Untitled label'}
+                            className="flex w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[4px] px-3 py-2 text-left text-[10px] font-bold uppercase tracking-wider text-white shadow-2xs transition-all hover:brightness-95"
                           >
                             {isColorblindMode && (
                               <span className="-ml-1 flex h-3.5 w-3.5 shrink-0 scale-75 items-center justify-center opacity-90 select-none">
                                 {getColorblindPattern(label.color)}
                               </span>
                             )}
-                            <span>{label.title || 'Untitled label'}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {label.title || 'Untitled label'}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -507,6 +520,7 @@ export function TaskColumn({
               onDelete={onDelete}
               onClick={() => onCardClick?.(task)}
               dragDisabled={dragDisabled}
+              isPending={pendingTaskId === task.id}
               view={view}
               onArchive={onArchive}
               onUnarchive={onUnarchive}
@@ -532,6 +546,7 @@ export function TaskColumn({
           className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
         >
           <textarea
+            ref={quickAddInputRef}
             rows={3}
             value={quickAddTitle}
             onChange={(event) => setQuickAddTitle(event.target.value)}
