@@ -1,6 +1,6 @@
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { DonationResponseData } from '@/features/donations/types/types';
-import { formatProgressCurrency } from '@/shared/utils/currency';
+import { formatCurrency, formatProgressCurrency } from '@/shared/utils/currency';
 
 interface CampaignDetailProgressProps {
   campaign: CampaignResponse;
@@ -45,11 +45,16 @@ export function CampaignDetailProgress({ campaign, donations }: CampaignDetailPr
       <h2 className="mb-4 text-xl font-bold text-foreground">Progress</h2>
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
-          <span className="text-3xl font-bold text-primary tabular-nums">
+          <span
+            className="text-3xl font-bold text-primary tabular-nums"
+            title={formatCurrency(confirmedRaisedAmount)}
+          >
             {formatProgressCurrency(confirmedRaisedAmount)}
           </span>
           <p className="mt-1 text-sm text-muted-foreground">
-            raised of {formatProgressCurrency(goalAmount)} goal
+            raised of{' '}
+            <span title={formatCurrency(goalAmount)}>{formatProgressCurrency(goalAmount)}</span>{' '}
+            goal
           </p>
         </div>
         <div className="text-right">
@@ -78,13 +83,13 @@ export function CampaignHeroProgress({ campaign, donations }: CampaignDetailProg
         heightClass="h-2.5"
       />
       <div className="mt-3 flex items-center justify-between gap-3 text-sm text-[#102820]">
-        <span className="truncate">
+        <span className="truncate" title={`Raised ${formatCurrency(confirmedRaisedAmount)}`}>
           Raised{' '}
           <strong className="font-semibold text-[#102820]">
             {formatProgressCurrency(confirmedRaisedAmount)}
           </strong>
         </span>
-        <span className="truncate text-right">
+        <span className="truncate text-right" title={`Goal ${formatCurrency(goalAmount)}`}>
           Goal{' '}
           <strong className="font-semibold text-[#102820]">
             {formatProgressCurrency(goalAmount)}

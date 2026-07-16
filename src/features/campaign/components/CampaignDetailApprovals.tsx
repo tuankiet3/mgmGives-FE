@@ -240,12 +240,7 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
 
   const formatVND = (value: number | string) => {
     const num = typeof value === 'string' ? parseFloat(value) : value;
-    return new Intl.NumberFormat('vi-VN', {
-      style: 'currency',
-      currency: 'VND',
-    })
-      .format(Number.isNaN(num) ? 0 : num)
-      .replace(/\s₫/, ' VND');
+    return `${new Intl.NumberFormat('vi-VN').format(Number.isNaN(num) ? 0 : num)} VND`;
   };
 
   const formatDate = (dateStr: string) => {

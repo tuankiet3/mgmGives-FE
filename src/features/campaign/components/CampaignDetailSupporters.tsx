@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
-import { formatCurrency } from '@/shared/utils/currency';
+import { formatCurrency, formatProgressCurrency } from '@/shared/utils/currency';
 import { parseUTCDate } from '@/shared/utils/format';
 
 interface CampaignDetailSupportersProps {
@@ -172,8 +172,11 @@ function MessageCard({
                   <span className="text-slate-800 whitespace-nowrap">
                     Donated{' '}
                     {d.amount != null ? (
-                      <span className="text-emerald-700 font-extrabold whitespace-nowrap">
-                        {formatCurrency(Number(d.amount))}
+                      <span
+                        className="text-emerald-700 font-extrabold whitespace-nowrap"
+                        title={formatCurrency(Number(d.amount))}
+                      >
+                        {formatProgressCurrency(Number(d.amount))}
                       </span>
                     ) : (
                       <span className="font-bold text-gray-400 tracking-[0.2em] select-none whitespace-nowrap">

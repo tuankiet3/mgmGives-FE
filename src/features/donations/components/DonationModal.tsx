@@ -191,7 +191,7 @@ export function DonationModal({
                   onClick={() => setValue('amount', amt)}
                   className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-50 text-gray-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                 >
-                  {new Intl.NumberFormat('en-US').format(amt)} đ
+                  {new Intl.NumberFormat('en-US').format(amt)} VND
                 </button>
               ))}
             </div>

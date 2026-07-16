@@ -841,7 +841,7 @@ export default function CampaignDonationPage() {
                         Amount (VND)
                       </span>
                       <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                        <span>{new Intl.NumberFormat('en-US').format(payOSInfo.amount)} đ</span>
+                        <span>{new Intl.NumberFormat('en-US').format(payOSInfo.amount)} VND</span>
                         <button
                           type="button"
                           onClick={() => handleCopyText(String(payOSInfo.amount), 'Amount')}
@@ -952,7 +952,7 @@ export default function CampaignDonationPage() {
                             }}
                             className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                           >
-                            {new Intl.NumberFormat('en-US').format(amt)} đ
+                            {new Intl.NumberFormat('en-US').format(amt)} VND
                           </button>
                         ))}
                       </div>
@@ -1110,7 +1110,7 @@ export default function CampaignDonationPage() {
                           Amount (VND)
                         </span>
                         <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                          <span>{new Intl.NumberFormat('en-US').format(amount || 0)} đ</span>
+                          <span>{new Intl.NumberFormat('en-US').format(amount || 0)} VND</span>
                           <button
                             type="button"
                             onClick={() => handleCopyText(String(amount || 0), 'Amount')}
@@ -1250,7 +1250,7 @@ export default function CampaignDonationPage() {
                           }}
                           className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                         >
-                          {new Intl.NumberFormat('en-US').format(amt)} đ
+                          {new Intl.NumberFormat('en-US').format(amt)} VND
                         </button>
                       ))}
                     </div>

@@ -99,10 +99,7 @@ const getActivityIconAndStyle = (act: {
   };
 };
 
-const formatVND = (value: number): string =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
-    .format(value)
-    .replace(/\s₫/, ' VND');
+const formatVND = (value: number): string => `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
 
 const formatDate = (dateStr: string): string =>
   parseUTCDate(dateStr).toLocaleDateString('en-US', {

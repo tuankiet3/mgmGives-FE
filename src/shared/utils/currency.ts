@@ -1,15 +1,9 @@
 export const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
 };
 
 export const formatVND = (value: number): string =>
-  new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
-    .format(value)
-    .replace(/\s₫/, ' đ');
+  `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
 
 /**
  * Formats a raw number into a compact format using K, M, B, T suffixes.

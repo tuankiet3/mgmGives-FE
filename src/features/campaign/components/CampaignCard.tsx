@@ -18,7 +18,7 @@ import { campaignQueryKeys } from '@/features/campaign/constants/queryKeys';
 import { joinedCampaignsQueryKey } from '@/features/campaign_member/hooks/hooks';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
-import { formatCurrency } from '@/shared/utils/currency';
+import { formatCurrency, formatProgressCurrency } from '@/shared/utils/currency';
 import { getMediaUrl } from '@/shared/utils/media';
 import type { Campaign, CampaignPriority } from '../types';
 
@@ -324,14 +324,14 @@ export function CampaignCard({
               title={`Raised ${formatCurrency(currentRaised)}`}
             >
               <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{formatCurrency(currentRaised)}</span>
+              <span className="truncate">{formatProgressCurrency(currentRaised)}</span>
             </div>
             <div
               className="flex min-w-0 items-center justify-end gap-1.5 font-medium text-muted-foreground"
               title={`Target ${formatCurrency(targetGoal)}`}
             >
               <Target className="h-4 w-4 shrink-0" />
-              <span className="truncate">{formatCurrency(targetGoal)}</span>
+              <span className="truncate">{formatProgressCurrency(targetGoal)}</span>
             </div>
           </div>
         </div>
