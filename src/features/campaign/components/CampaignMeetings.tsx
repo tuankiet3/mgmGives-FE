@@ -246,12 +246,12 @@ const validateAttachmentFile = (file: File) => {
     return CAMPAIGN_MEDIA_TYPE_ERROR;
   }
 
-  if (isImage && file.size > 5 * 1024 * 1024) {
-    return 'Images must be 5MB or smaller.';
+  if (isImage && file.size > 15 * 1024 * 1024) {
+    return 'Images must be 15MB or smaller.';
   }
 
-  if (isVideo && file.size > 50 * 1024 * 1024) {
-    return 'Videos must be 50MB or smaller.';
+  if (isVideo && file.size > 200 * 1024 * 1024) {
+    return 'Videos must be 200MB or smaller.';
   }
 
   return null;
@@ -686,7 +686,7 @@ function AttachmentsTab({
           <span className="text-sm font-medium text-gray-900">
             {isUploading ? 'Uploading attachments...' : 'Upload images or videos'}
           </span>
-          <span className="mt-1 text-xs text-gray-500">Images up to 5MB. Videos up to 50MB.</span>
+          <span className="mt-1 text-xs text-gray-500">Images up to 15MB. Videos up to 200MB.</span>
         </label>
       )}
 

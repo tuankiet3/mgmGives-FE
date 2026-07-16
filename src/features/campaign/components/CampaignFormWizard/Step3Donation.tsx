@@ -535,7 +535,9 @@ export function Step3Donation({
 
   return (
     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-      <h2 className="text-base font-bold text-gray-900 border-b pb-2">Donation Setup</h2>
+      <h2 className="text-base font-bold text-gray-900 border-b pb-2">
+        Donation Setup <span className="text-red-500">*</span>
+      </h2>
 
       <div className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 rounded-xl p-4">
@@ -555,40 +557,6 @@ export function Step3Donation({
 
         {acceptsMoney && (
           <div className="space-y-4 animate-fadeIn">
-            <div className="space-y-1">
-              <Label htmlFor="target">
-                Goal amount (VND) <span className="text-red-500">*</span>
-              </Label>
-              <Controller
-                control={control}
-                name="target"
-                render={({ field }) => (
-                  <NumericFormat
-                    id="target"
-                    customInput={Input}
-                    getInputRef={field.ref}
-                    thousandSeparator=","
-                    decimalSeparator="."
-                    disabled={disabled}
-                    placeholder="e.g. 1,000,000"
-                    value={
-                      field.value !== undefined && field.value !== null && field.value !== ''
-                        ? field.value
-                        : ''
-                    }
-                    onValueChange={(values) => {
-                      field.onChange(values.value !== '' ? Number.parseInt(values.value, 10) : '');
-                    }}
-                    isAllowed={(values) => (values.value || '').length <= 12}
-                    onBlur={field.onBlur}
-                    className={errors.target ? 'border-red-500' : ''}
-                    error={!!errors.target}
-                  />
-                )}
-              />
-              {errors.target && <p className="text-xs text-red-500">{errors.target.message}</p>}
-            </div>
-
             <div className="space-y-2">
               <Label>
                 Donation Method <span className="text-red-500">*</span>
@@ -708,6 +676,40 @@ export function Step3Donation({
                 {showPanel === 'MANUAL_QR' && ManualQRPanel}
                 {showPanel === 'PAYOS' && PayOSPanel}
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="target">
+                Goal amount (VND) <span className="text-red-500">*</span>
+              </Label>
+              <Controller
+                control={control}
+                name="target"
+                render={({ field }) => (
+                  <NumericFormat
+                    id="target"
+                    customInput={Input}
+                    getInputRef={field.ref}
+                    thousandSeparator=","
+                    decimalSeparator="."
+                    disabled={disabled}
+                    placeholder="e.g. 1,000,000"
+                    value={
+                      field.value !== undefined && field.value !== null && field.value !== ''
+                        ? field.value
+                        : ''
+                    }
+                    onValueChange={(values) => {
+                      field.onChange(values.value !== '' ? Number.parseInt(values.value, 10) : '');
+                    }}
+                    isAllowed={(values) => (values.value || '').length <= 12}
+                    onBlur={field.onBlur}
+                    className={errors.target ? 'border-red-500' : ''}
+                    error={!!errors.target}
+                  />
+                )}
+              />
+              {errors.target && <p className="text-xs text-red-500">{errors.target.message}</p>}
             </div>
           </div>
         )}

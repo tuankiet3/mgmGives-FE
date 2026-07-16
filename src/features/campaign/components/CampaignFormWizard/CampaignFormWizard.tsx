@@ -1,12 +1,11 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Save, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { type NavigateFunction, useBlocker, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
-import { UnsavedChangesBanner } from '@/features/campaign';
+
 import { Button } from '@/shared/components/ui/Button';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
 import { ROUTES } from '@/shared/constants/routes';
-import { cn } from '@/shared/utils/cn';
 import { useCampaignForm } from '../../hooks/useCampaignForm';
 import type { CampaignResponse } from '../../types';
 // Subcomponents
@@ -43,6 +42,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     submittingType,
     handleToggleCategory,
     handleAction,
+    handleSavePending,
     getValues,
     watch,
     setValue,
@@ -140,7 +140,7 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
   const dirtySteps = getDirtySteps(dirtyFields);
 
   const stepStates = getStepStates({
-    values: getValues(),
+    values: watch(),
     errors,
     uploadedMedia,
     payOSConnected,
@@ -212,10 +212,13 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     await handleAction(false); // saves draft without submitting/closing
   };
 
-  // Manual save as draft on review page (step 4) with redirect
+  // Manual save as draft on review page (step 4)
   const handleSaveDraftStep4 = async () => {
-    bypassExitGuardRef.current = true;
-    await handleAction(false, true); // saves draft and closes/redirects
+    const shouldClose = !isEditMode || isPending; // close for new drafts or unsubmitting pending campaigns
+    if (shouldClose) {
+      bypassExitGuardRef.current = true;
+    }
+    await handleAction(false, shouldClose);
   };
 
   // Final submission handler
@@ -278,7 +281,8 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     await handleAction(true); // PENDING submit
   };
 
-  const isPending = campaign?.status === 'PENDING';
+  const [initialStatus] = useState(campaign?.status);
+  const isPending = initialStatus === 'PENDING';
 
   const footerState = getFooterState({
     isEditMode,
@@ -348,15 +352,6 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
         stepStates={stepStates}
         dirtySteps={dirtySteps}
       />
-
-      {/* Unsaved Changes Banner (Shows inline Save button for Edit mode) */}
-      {isEditMode && isEditable && (
-        <UnsavedChangesBanner
-          isDirty={isDirty}
-          onSave={handleSaveEdit}
-          isSaving={isSubmitting && submittingType === 'DRAFT'}
-        />
-      )}
 
       {/* Step Components */}
       <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
@@ -434,35 +429,45 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
             )}
           </div>
 
-          {/* Right Buttons: Next / Save / Submit / Back */}
-          <div className="flex items-center">
-            <div
-              className={cn(
-                'flex items-center transition-all duration-300 ease-in-out overflow-hidden',
-                footerState.secondary?.isVisible
-                  ? 'max-w-xs opacity-100 mr-3'
-                  : 'max-w-0 opacity-0 pointer-events-none mr-0',
-              )}
-            >
-              {footerState.secondary && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={footerState.secondary.disabled}
-                  onClick={
-                    footerState.secondary.type === 'save_draft'
-                      ? handleSaveEdit
-                      : handleSaveDraftStep4
-                  }
-                  className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                >
-                  {footerState.secondary.isLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-                  ) : null}
-                  {footerState.secondary.label}
-                </Button>
-              )}
-            </div>
+          {/* Right Buttons: Save changes (pending) / Unsubmit / Next / Save / Submit / Back */}
+          <div className="flex items-center gap-2">
+            {/* Tertiary: Save changes (keeps PENDING status) */}
+            {footerState.tertiary?.isVisible && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={footerState.tertiary.disabled}
+                onClick={handleSavePending}
+                className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {footerState.tertiary.isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                {footerState.tertiary.label}
+              </Button>
+            )}
+
+            {/* Secondary: Unsubmit (pending) / Save changes (non-pending, step 4) */}
+            {footerState.secondary?.isVisible && footerState.secondary && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={footerState.secondary.disabled}
+                onClick={
+                  footerState.secondary.type === 'save_draft'
+                    ? handleSaveEdit
+                    : handleSaveDraftStep4
+                }
+                className="flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                {footerState.secondary.isLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+                ) : null}
+                {footerState.secondary.label}
+              </Button>
+            )}
 
             {footerState.primary.type === 'next' ? (
               <Button

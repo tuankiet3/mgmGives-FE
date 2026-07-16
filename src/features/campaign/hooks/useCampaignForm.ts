@@ -191,9 +191,32 @@ interface UseCampaignFormProps {
 }
 
 export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCampaignFormProps) {
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const [activeId, setActiveId] = useState<number | null>(campaign ? campaign.id : null);
   const [submittingType, setSubmittingType] = useState<'DRAFT' | 'PENDING' | null>(null);
-  const [uploadedMedia, setUploadedMedia] = useState<CampaignMedia[]>([]);
+  const [uploadedMedia, setUploadedMedia] = useState<CampaignMedia[]>(() => {
+    if (campaign) {
+      const mediaList = campaign.media || campaign.medias;
+      if (mediaList) {
+        return mediaList.map(
+          (m: {
+            id: number;
+            url?: string;
+            mediaUrl?: string;
+            mediaType?: string;
+            type?: string;
+            isCover?: boolean;
+            cover?: boolean;
+          }) => ({
+            id: m.id,
+            url: m.url || m.mediaUrl || '',
+            mediaType: m.mediaType || m.type || 'IMAGE',
+            isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
+          }),
+        );
+      }
+    }
+    return [];
+  });
   const [isUploading, setIsUploading] = useState(false);
   const [hasAttemptedNext, setHasAttemptedNext] = useState(false);
   const lastOpenedRef = useRef<boolean>(false);
@@ -218,25 +241,27 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
   } = useForm<CampaignFormValues>({
     resolver: zodResolver(campaignSchema),
     mode: 'onBlur',
-    defaultValues: {
-      title: '',
-      description: '',
-      categories: [],
-      acceptsMoney: true,
-      acceptsGoods: true,
-      target: '',
-      startDate: '',
-      endDate: '',
-      priority: 'NORMAL',
-      donationMethod: 'MANUAL_QR',
-      qrImageUrl: null,
-      qrBankInfo: '',
-      bankName: '',
-      bankCode: '',
-      bankBin: '',
-      bankAccountNumber: '',
-      bankAccountHolderName: '',
-    },
+    defaultValues: campaign
+      ? getFormValuesFromResponse(campaign)
+      : {
+          title: '',
+          description: '',
+          categories: [],
+          acceptsMoney: true,
+          acceptsGoods: true,
+          target: '',
+          startDate: '',
+          endDate: '',
+          priority: 'NORMAL',
+          donationMethod: 'MANUAL_QR',
+          qrImageUrl: null,
+          qrBankInfo: '',
+          bankName: '',
+          bankCode: '',
+          bankBin: '',
+          bankAccountNumber: '',
+          bankAccountHolderName: '',
+        },
   });
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -249,6 +274,29 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
       setActiveId(campaignData.id);
       lastCampaignIdRef.current = campaignData.id;
       reset(getFormValuesFromResponse(campaignData));
+
+      const mediaList = campaignData.media || campaignData.medias;
+      if (mediaList) {
+        const mapped = mediaList.map(
+          (m: {
+            id: number;
+            url?: string;
+            mediaUrl?: string;
+            mediaType?: string;
+            type?: string;
+            isCover?: boolean;
+            cover?: boolean;
+          }) => ({
+            id: m.id,
+            url: m.url || m.mediaUrl || '',
+            mediaType: m.mediaType || m.type || 'IMAGE',
+            isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
+          }),
+        );
+        setUploadedMedia(mapped);
+      } else {
+        setUploadedMedia([]);
+      }
     },
     [reset],
   );
@@ -296,43 +344,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     }
   }, [isOpen, campaign, reset, syncCampaignToForm]);
 
-  // Fetch campaign details to get media list when activeId changes
-  useEffect(() => {
-    if (activeId) {
-      campaignApi
-        .getCampaignById(activeId)
-        .then((detail) => {
-          const mediaList = detail.media || detail.medias;
-          if (mediaList) {
-            const mapped = mediaList.map(
-              (m: {
-                id: number;
-                url?: string;
-                mediaUrl?: string;
-                mediaType?: string;
-                type?: string;
-                isCover?: boolean;
-                cover?: boolean;
-              }) => ({
-                id: m.id,
-                url: m.url || m.mediaUrl || '',
-                mediaType: m.mediaType || m.type || 'IMAGE',
-                isCover: typeof m.isCover === 'boolean' ? m.isCover : m.cover || false,
-              }),
-            );
-            setUploadedMedia(mapped);
-          } else {
-            setUploadedMedia([]);
-          }
-        })
-        .catch((err) => {
-          console.error('Failed to fetch campaign details for media:', err);
-        });
-    } else {
-      setUploadedMedia([]);
-    }
-  }, [activeId]);
-
   const handleToggleCategory = (id: number) => {
     if (selectedCategoryIds.includes(id)) {
       setValue(
@@ -347,15 +358,15 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
   };
 
   const handleMediaUpload = async (file: File, mediaType: 'image' | 'video' | 'gallery-image') => {
-    const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-    const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50MB
+    const MAX_IMAGE_SIZE = 15 * 1024 * 1024; // 15MB
+    const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200MB
 
     if (mediaType !== 'video' && file.size > MAX_IMAGE_SIZE) {
-      toast.error('Image size must be less than 5MB');
+      toast.error('Image size must be less than 15MB');
       return;
     }
     if (mediaType === 'video' && file.size > MAX_VIDEO_SIZE) {
-      toast.error('Video size must be less than 50MB');
+      toast.error('Video size must be less than 200MB');
       return;
     }
 
@@ -391,7 +402,6 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     try {
       await campaignApi.deleteCampaignMedia(mediaId);
       setUploadedMedia((prev) => prev.filter((m) => m.id !== mediaId));
-      toast.success('Media removed successfully!');
       onSuccess?.();
     } catch (err: unknown) {
       const error = err as { message?: string };
@@ -528,6 +538,31 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     )();
   };
 
+  // Save campaign data while keeping PENDING status (no unsubmit)
+  const handleSavePending = async () => {
+    setSubmittingType('DRAFT'); // reuse DRAFT loading indicator
+    const values = getValues();
+    if (!values.title?.trim()) {
+      toast.error('Title is required to save.');
+      setSubmittingType(null);
+      return;
+    }
+    const payload = buildCampaignPayload(values, 'PENDING');
+    try {
+      if (activeId) {
+        const updated = await updateCampaignMutation.mutateAsync({ id: activeId, data: payload });
+        toast.success('Changes saved!');
+        syncCampaignToForm(updated);
+        onSuccess?.();
+      }
+    } catch (err: unknown) {
+      const error = err as { message?: string };
+      toast.error(error.message || 'Failed to save changes');
+    } finally {
+      setSubmittingType(null);
+    }
+  };
+
   const allCategories = approvedCategories;
 
   return {
@@ -541,6 +576,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     selectedCategoryIds,
     handleToggleCategory,
     handleAction,
+    handleSavePending,
     watch,
     getValues,
     setValue,

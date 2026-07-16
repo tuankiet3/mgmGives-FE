@@ -1,16 +1,17 @@
 import DOMPurify from 'dompurify';
+import useEmblaCarousel from 'embla-carousel-react';
 import {
-  AlertTriangle,
   Check,
-  CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   CreditCard,
   Edit2,
-  Eye,
   FileText,
   Image as ImageIcon,
+  Video as VideoIcon,
   XCircle,
 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import type { UseFormWatch } from 'react-hook-form';
 import type { Category } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
@@ -44,6 +45,16 @@ const getPriorityBadgeClass = (priority?: string) => {
   }
 };
 
+// Inline red "missing field" indicator
+function MissingField({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-500">
+      <XCircle className="h-3 w-3 shrink-0" />
+      {label} is required
+    </span>
+  );
+}
+
 export function Step4Review({
   watch,
   uploadedMedia,
@@ -56,21 +67,83 @@ export function Step4Review({
   const coverImage = uploadedMedia.find((m) => m.isCover);
   const galleryItems = uploadedMedia.filter((m) => !m.isCover);
 
+  // Embla carousel for gallery preview
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: 'start',
+    containScroll: 'trimSnaps',
+    dragFree: true,
+  });
+  const [prevBtnEnabled, setPrevBtnEnabled] = useState(false);
+  const [nextBtnEnabled, setNextBtnEnabled] = useState(false);
+  const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
+  const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
+  const onSelect = useCallback((api: ReturnType<typeof useEmblaCarousel>[1]) => {
+    if (!api) return;
+    setPrevBtnEnabled(api.canScrollPrev());
+    setNextBtnEnabled(api.canScrollNext());
+  }, []);
+  useEffect(() => {
+    if (!emblaApi) return;
+    onSelect(emblaApi);
+    emblaApi.on('reInit', onSelect);
+    emblaApi.on('select', onSelect);
+  }, [emblaApi, onSelect]);
+
   // Resolve Category Names
   const selectedCategoryNames = (values.categories || [])
     .map((id) => allCategories.find((c) => c.id === id)?.name)
     .filter(Boolean) as string[];
 
-  // Validation status
+  // Per-field validation
+  const missingTitle = !values.title?.trim();
+  const missingCategories = !values.categories || values.categories.length === 0;
+  const missingStartDate = !values.startDate;
+  const missingEndDate = !values.endDate;
+  const missingDescription = !values.description || isEmptyHtml(values.description);
+
+  const requiresBankDetails =
+    values.acceptsMoney &&
+    (values.donationMethod === 'MANUAL_QR' || values.donationMethod === 'HYBRID');
+  const missingBankCode = requiresBankDetails && !values.bankCode;
+  const missingBankAccountNumber = requiresBankDetails && !values.bankAccountNumber;
+  const missingBankHolderName = requiresBankDetails && !values.bankAccountHolderName;
+
+  const rawTarget =
+    typeof values.target === 'string' ? values.target.replace(/\D/g, '') : values.target;
+  const parsedTarget =
+    rawTarget !== null && rawTarget !== undefined && rawTarget !== ''
+      ? Number.parseInt(rawTarget.toString(), 10)
+      : null;
+  const missingTarget = values.acceptsMoney && (parsedTarget === null || parsedTarget < 500000);
+  const missingAcceptance = !values.acceptsMoney && !values.acceptsGoods;
+
+  const requiresPayOS =
+    values.acceptsMoney &&
+    (values.donationMethod === 'PAYOS' || values.donationMethod === 'HYBRID');
+  const missingPayOS = requiresPayOS && !payOSConnected;
+
+  // Section-level validation
   const isBasicValid = isStep1Valid(values);
   const isMediaValid = isStep2Valid(values, uploadedMedia);
   const isDonationValid = isStep3Valid(values, payOSConnected);
   const isReady = isBasicValid && isMediaValid && isDonationValid;
 
+  const sectionCardClass = (valid: boolean) =>
+    cn(
+      'bg-white p-6 rounded-2xl border shadow-sm relative group/card',
+      valid ? 'border-gray-100' : 'border-red-200',
+    );
+
+  const incompleteChip = (
+    <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600 border border-red-200">
+      <XCircle className="h-3 w-3" /> Incomplete
+    </span>
+  );
+
   return (
     <div className="space-y-6">
-      {/* Banner / Checklist */}
-      {isReady ? (
+      {/* Banner */}
+      {isReady && (
         <div className="bg-emerald-50 border border-emerald-100 text-emerald-800 rounded-2xl p-4 text-sm flex items-start gap-3 shadow-xs">
           <div className="bg-emerald-500 rounded-full p-1 text-white shrink-0">
             <Check className="h-4 w-4" />
@@ -83,81 +156,16 @@ export function Step4Review({
             </p>
           </div>
         </div>
-      ) : (
-        <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-5 shadow-sm space-y-4">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-amber-950 text-base">Almost ready to submit</p>
-              <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-                Please complete the required wizard sections highlighted below before submitting for
-                approval.
-              </p>
-            </div>
-          </div>
-
-          <div className="border-t border-amber-200/60 pt-3 space-y-2 text-xs">
-            <div className="flex items-center gap-2">
-              {isBasicValid ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <XCircle className="h-4 w-4 text-amber-600 shrink-0" />
-              )}
-              <span
-                className={
-                  isBasicValid ? 'text-emerald-800 font-medium' : 'text-amber-800 font-medium'
-                }
-              >
-                Basic Info {isBasicValid ? 'Complete' : 'Incomplete (Title and category required)'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isMediaValid ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <XCircle className="h-4 w-4 text-amber-600 shrink-0" />
-              )}
-              <span
-                className={
-                  isMediaValid ? 'text-emerald-800 font-medium' : 'text-amber-800 font-medium'
-                }
-              >
-                Media & Story{' '}
-                {isMediaValid
-                  ? 'Complete'
-                  : 'Incomplete (Cover image and story description are required)'}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isDonationValid ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <XCircle className="h-4 w-4 text-amber-600 shrink-0" />
-              )}
-              <span
-                className={
-                  isDonationValid ? 'text-emerald-800 font-medium' : 'text-amber-800 font-medium'
-                }
-              >
-                Donation Setup{' '}
-                {isDonationValid
-                  ? 'Complete'
-                  : 'Incomplete (Select monetary, goods, or both, and specify target amount)'}
-              </span>
-            </div>
-          </div>
-        </div>
       )}
 
       <div className="grid grid-cols-1 gap-6">
         {/* Section 1: Basic Info Review */}
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm relative group/card">
+        <div className={sectionCardClass(isBasicValid)}>
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <FileText className="h-4 w-4 text-primary" />
               <span>Basic Information</span>
+              {!isBasicValid && incompleteChip}
             </div>
             {!disabled && (
               <Button
@@ -173,15 +181,19 @@ export function Step4Review({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+            {/* Title */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Title
               </span>
-              <p className="text-gray-800 font-medium text-base">
-                {values.title || 'Untitled Campaign'}
-              </p>
+              {missingTitle ? (
+                <MissingField label="Title" />
+              ) : (
+                <p className="text-gray-800 font-medium text-base">{values.title}</p>
+              )}
             </div>
 
+            {/* Priority */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Priority
@@ -196,11 +208,14 @@ export function Step4Review({
               </span>
             </div>
 
+            {/* Categories */}
             <div className="md:col-span-2 space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Categories
               </span>
-              {selectedCategoryNames.length > 0 ? (
+              {missingCategories ? (
+                <MissingField label="At least one category" />
+              ) : (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {selectedCategoryNames.map((name) => (
                     <span
@@ -211,41 +226,36 @@ export function Step4Review({
                     </span>
                   ))}
                 </div>
-              ) : (
-                <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>At least one category is required before submitting for approval.</span>
-                </div>
               )}
             </div>
 
+            {/* Duration */}
             <div className="md:col-span-2 space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Duration
               </span>
-              <div className="text-gray-800 font-medium">
-                {values.startDate && values.endDate ? (
-                  <p>
-                    {values.startDate} <ChevronRight className="inline h-3 w-3 text-gray-400" />{' '}
-                    {values.endDate}
-                  </p>
-                ) : (
-                  <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
-                    <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                    <span>Start and end dates are required before submitting for approval.</span>
-                  </div>
-                )}
-              </div>
+              {missingStartDate || missingEndDate ? (
+                <div className="flex flex-col gap-1 mt-1">
+                  {missingStartDate && <MissingField label="Start date" />}
+                  {missingEndDate && <MissingField label="End date" />}
+                </div>
+              ) : (
+                <p className="text-gray-800 font-medium">
+                  {values.startDate} <ChevronRight className="inline h-3 w-3 text-gray-400" />{' '}
+                  {values.endDate}
+                </p>
+              )}
             </div>
           </div>
         </div>
 
         {/* Section 2: Media & Story Review */}
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm relative group/card">
+        <div className={sectionCardClass(isMediaValid)}>
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <ImageIcon className="h-4 w-4 text-primary" />
-              <span>Media & Campaign Story</span>
+              <span>Media &amp; Campaign Story</span>
+              {!isMediaValid && incompleteChip}
             </div>
             {!disabled && (
               <Button
@@ -260,14 +270,15 @@ export function Step4Review({
             )}
           </div>
 
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">
-                  Cover Image
-                </span>
+          <div className="space-y-6">
+            {/* Cover Image — centred, same as Step 2 */}
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-gray-500 block">
+                Cover Image (Required for submission)
+              </span>
+              <div className="max-w-md mx-auto w-full">
                 {coverImage ? (
-                  <div className="relative rounded-xl border overflow-hidden aspect-video bg-gray-50 shadow-xs border-gray-200 w-full max-w-sm">
+                  <div className="relative rounded-xl border overflow-hidden aspect-video bg-gray-50 shadow-sm border-gray-200">
                     <img
                       src={getMediaUrl(coverImage.url)}
                       alt="Campaign Cover"
@@ -275,89 +286,136 @@ export function Step4Review({
                     />
                   </div>
                 ) : (
-                  <div className="relative rounded-xl border border-dashed border-amber-200 aspect-video bg-amber-50/10 flex flex-col items-center justify-center p-4 text-center w-full max-w-sm">
-                    <div className="rounded-full bg-amber-50 p-2 text-amber-600 mb-2">
-                      <AlertTriangle className="h-5 w-5" />
-                    </div>
-                    <p className="text-xs font-semibold text-gray-900">No Cover Image Uploaded</p>
-                    <p className="text-[11px] text-gray-500 mt-1 max-w-[240px]">
-                      A cover image is required before submitting your campaign for approval.
+                  <div className="relative rounded-xl border-2 border-dashed border-red-200 aspect-video bg-red-50/20 flex flex-col items-center justify-center p-4 text-center">
+                    <XCircle className="h-8 w-8 text-red-400 mb-2" />
+                    <p className="text-sm font-semibold text-red-600">No Cover Image</p>
+                    <p className="text-xs text-red-400 mt-1 max-w-[240px]">
+                      Required before submitting for approval.
                     </p>
                   </div>
                 )}
               </div>
-
-              {galleryItems.length > 0 && (
-                <div>
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">
-                    Gallery Items ({galleryItems.length})
-                  </span>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                    {galleryItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="relative aspect-video rounded-lg overflow-hidden bg-gray-100 border border-gray-200"
-                      >
-                        {item.mediaType === 'VIDEO' ? (
-                          <div className="w-full h-full flex items-center justify-center bg-black relative">
-                            <video
-                              src={getMediaUrl(item.url)}
-                              className="w-full h-full object-contain"
-                            >
-                              <track kind="captions" />
-                            </video>
-                            <Eye className="absolute h-5 w-5 text-white/80" />
-                          </div>
-                        ) : (
-                          <img
-                            src={getMediaUrl(item.url)}
-                            alt="Gallery item preview"
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
+            {/* Campaign Gallery — carousel like Step 2 */}
+            <div className="flex flex-col space-y-2 w-full">
+              <div className="flex items-center justify-between border-b pb-2 border-gray-100">
+                <span className="text-xs font-semibold text-gray-500 block">
+                  Campaign Gallery ({galleryItems.length} item{galleryItems.length !== 1 ? 's' : ''}
+                  )
+                </span>
+              </div>
+
+              <div className="flex-1 flex flex-col justify-center min-h-[175px] relative">
+                {galleryItems.length > 0 ? (
+                  <div className="relative group/carousel w-full py-1">
+                    <div className="overflow-hidden w-full" ref={emblaRef}>
+                      <div className="flex gap-4">
+                        {galleryItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex-[0_0_calc(50%-8px)] sm:flex-[0_0_calc(33.333%-11px)] md:flex-[0_0_calc(25%-12px)] min-w-0 relative aspect-video rounded-xl overflow-hidden bg-gray-100 border border-gray-200 shadow-sm"
+                          >
+                            {item.mediaType === 'VIDEO' ? (
+                              <div className="w-full h-full flex items-center justify-center bg-black relative">
+                                <video
+                                  src={getMediaUrl(item.url)}
+                                  className="w-full h-full object-contain"
+                                >
+                                  <track kind="captions" />
+                                </video>
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none">
+                                  <VideoIcon className="h-8 w-8 text-white opacity-85" />
+                                </div>
+                              </div>
+                            ) : (
+                              <img
+                                src={getMediaUrl(item.url)}
+                                alt="Gallery item"
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                            {/* Media type tag */}
+                            <span className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-xs text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 font-medium pointer-events-none">
+                              {item.mediaType === 'VIDEO' ? (
+                                <>
+                                  <VideoIcon className="h-3 w-3" /> Video
+                                </>
+                              ) : (
+                                <>
+                                  <ImageIcon className="h-3 w-3" /> Image
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {prevBtnEnabled && (
+                      <button
+                        type="button"
+                        onClick={scrollPrev}
+                        className="absolute left-[-16px] top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-gray-200 bg-white shadow-md flex items-center justify-center text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all cursor-pointer focus:outline-none"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                    )}
+                    {nextBtnEnabled && (
+                      <button
+                        type="button"
+                        onClick={scrollNext}
+                        className="absolute right-[-16px] top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full border border-gray-200 bg-white shadow-md flex items-center justify-center text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-all cursor-pointer focus:outline-none"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-6 px-4 border-2 border-dashed border-gray-150 rounded-xl bg-gray-50/50 text-center gap-1.5 w-full">
+                    <ImageIcon className="h-8 w-8 text-gray-300" />
+                    <span className="text-xs font-semibold text-gray-500">No gallery items</span>
+                    <span className="text-[10px] text-gray-400">
+                      Go to Step 2 to add photos/videos
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Story Description */}
             <div className="space-y-1 border-t border-gray-100 pt-3">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Story Description
               </span>
-              {values.description && !isEmptyHtml(values.description) ? (
+              {missingDescription ? (
+                <div className="border border-dashed border-red-200 rounded-xl bg-red-50/20 p-5 flex flex-col items-center justify-center text-center mt-1">
+                  <XCircle className="h-6 w-6 text-red-400 mb-2" />
+                  <p className="text-xs font-semibold text-red-600">No Story Description</p>
+                  <p className="text-[11px] text-red-400 mt-1 max-w-md">
+                    Required before submitting for approval. Add one in Step 2.
+                  </p>
+                </div>
+              ) : (
                 <div
                   className="prose prose-sm max-w-none text-gray-700 bg-gray-50 rounded-xl p-3.5 border border-gray-100 max-h-48 overflow-y-auto mt-1"
                   // biome-ignore lint/security/noDangerouslySetInnerHtml: description is HTML from rich text editor, sanitized with DOMPurify
                   dangerouslySetInnerHTML={{
-                    __html: DOMPurify.sanitize(values.description),
+                    __html: DOMPurify.sanitize(values.description ?? ''),
                   }}
                 />
-              ) : (
-                <div className="border border-dashed border-amber-200 rounded-xl bg-amber-50/10 p-6 flex flex-col items-center justify-center text-center mt-1">
-                  <div className="rounded-full bg-amber-50 p-2.5 text-amber-600 mb-2">
-                    <FileText className="h-5 w-5" />
-                  </div>
-                  <p className="text-xs font-semibold text-gray-900">
-                    No Story Description Provided
-                  </p>
-                  <p className="text-[11px] text-gray-500 mt-1 max-w-md">
-                    A detailed story description is required to help supporters understand your
-                    campaign's mission. Please add one in Step 2.
-                  </p>
-                </div>
               )}
             </div>
           </div>
         </div>
 
         {/* Section 3: Donation Review */}
-        <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm relative group/card">
+        <div className={sectionCardClass(isDonationValid)}>
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <CreditCard className="h-4 w-4 text-primary" />
               <span>Donation Setup</span>
+              {!isDonationValid && incompleteChip}
             </div>
             {!disabled && (
               <Button
@@ -373,93 +431,123 @@ export function Step4Review({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            {/* Acceptance Methods */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
                 Acceptance Methods
               </span>
-              <div className="flex gap-4 pt-1">
-                <span
-                  className={cn(
-                    'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
-                    values.acceptsMoney
-                      ? 'bg-green-50 text-green-700 border border-green-100'
-                      : 'bg-gray-100 text-gray-400',
-                  )}
-                >
-                  Monetary
-                </span>
-                <span
-                  className={cn(
-                    'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
-                    values.acceptsGoods
-                      ? 'bg-green-50 text-green-700 border border-green-100'
-                      : 'bg-gray-100 text-gray-400',
-                  )}
-                >
-                  Goods
-                </span>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Goal Amount
-              </span>
-              <div className="text-gray-800 font-bold text-base mt-1">
-                {values.acceptsMoney ? (
-                  values.target ? (
-                    `${formatNumberWithCommas(values.target)} VND`
-                  ) : (
-                    <div className="flex items-center gap-2 text-amber-700 font-medium text-xs bg-amber-50/10 p-2.5 rounded-lg border border-dashed border-amber-200 w-fit mt-1">
-                      <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>Target amount is required before submitting for approval.</span>
-                    </div>
-                  )
-                ) : (
-                  <span className="text-gray-400 italic">Not accepting monetary donations</span>
-                )}
-              </div>
-            </div>
-
-            {values.acceptsMoney && (
-              <>
-                <div className="space-y-1">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                    Payment Method
+              {missingAcceptance ? (
+                <MissingField label="At least one acceptance method (Monetary or Goods)" />
+              ) : (
+                <div className="flex gap-4 pt-1">
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
+                      values.acceptsMoney
+                        ? 'bg-green-50 text-green-700 border border-green-100'
+                        : 'bg-gray-100 text-gray-400',
+                    )}
+                  >
+                    Monetary
                   </span>
-                  <p className="text-gray-850 font-medium mt-1">
-                    {values.donationMethod === 'PAYOS' && 'PayOS Gateway'}
-                    {values.donationMethod === 'MANUAL_QR' && 'Manual QR Code'}
-                    {values.donationMethod === 'HYBRID' && 'Hybrid (PayOS + Manual QR)'}
-                  </p>
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold',
+                      values.acceptsGoods
+                        ? 'bg-green-50 text-green-700 border border-green-100'
+                        : 'bg-gray-100 text-gray-400',
+                    )}
+                  >
+                    Goods
+                  </span>
                 </div>
+              )}
+            </div>
 
-                {(values.donationMethod === 'MANUAL_QR' || values.donationMethod === 'HYBRID') && (
-                  <div className="space-y-1 border-t border-gray-100 pt-3">
-                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                      Bank Details
+            {/* Goal Amount */}
+            {values.acceptsMoney && (
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
+                  Goal Amount
+                </span>
+                <div className="mt-1">
+                  {missingTarget ? (
+                    <MissingField label="Goal amount (min. 500,000 VND)" />
+                  ) : (
+                    <span className="text-gray-800 font-bold text-base">
+                      {formatNumberWithCommas(values.target)} VND
                     </span>
-                    <div className="text-sm font-medium text-gray-800 space-y-1 mt-1">
-                      <div>
-                        <span className="text-gray-500 mr-2">Bank:</span>
-                        <span className="font-semibold">
-                          {values.bankName} ({values.bankCode})
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500 mr-2">Account Number:</span>
-                        <span className="font-semibold font-mono">{values.bankAccountNumber}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-500 mr-2">Account Holder Name:</span>
-                        <span className="font-semibold uppercase">
-                          {values.bankAccountHolderName}
-                        </span>
-                      </div>
-                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Payment Method */}
+            {values.acceptsMoney && (
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
+                  Payment Method
+                </span>
+                <p className="text-gray-800 font-medium mt-1">
+                  {values.donationMethod === 'PAYOS' && 'PayOS Gateway'}
+                  {values.donationMethod === 'MANUAL_QR' && 'Manual QR Code'}
+                  {values.donationMethod === 'HYBRID' && 'Hybrid (PayOS + Manual QR)'}
+                </p>
+                {missingPayOS && <MissingField label="PayOS account connection" />}
+              </div>
+            )}
+
+            {/* Bank Details */}
+            {requiresBankDetails && (
+              <div className="space-y-2 md:col-span-2 border-t border-gray-100 pt-3">
+                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
+                  Bank Details
+                </span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm mt-1">
+                  {/* Bank */}
+                  <div>
+                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
+                      Bank
+                    </span>
+                    {missingBankCode ? (
+                      <MissingField label="Bank" />
+                    ) : (
+                      <span className="text-sm font-medium text-gray-800">
+                        {values.bankName}
+                        {values.bankCode ? ` (${values.bankCode})` : ''}
+                      </span>
+                    )}
                   </div>
-                )}
-              </>
+
+                  {/* Account Number */}
+                  <div>
+                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
+                      Account Number
+                    </span>
+                    {missingBankAccountNumber ? (
+                      <MissingField label="Account number" />
+                    ) : (
+                      <span className="text-sm font-medium text-gray-800">
+                        {values.bankAccountNumber}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Account Holder Name */}
+                  <div>
+                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
+                      Account Holder Name
+                    </span>
+                    {missingBankHolderName ? (
+                      <MissingField label="Account holder name" />
+                    ) : (
+                      <span className="text-sm font-medium uppercase text-gray-800">
+                        {values.bankAccountHolderName}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         </div>

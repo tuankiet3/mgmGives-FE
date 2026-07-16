@@ -22,7 +22,7 @@ function getInitials(name?: string): string {
   return (first.charAt(0) + (last?.charAt(0) ?? '')).toUpperCase();
 }
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
 
 export default function ProfilePictureCard({
@@ -52,7 +52,7 @@ export default function ProfilePictureCard({
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      toast.error('File size must be less than 5MB.');
+      toast.error('File size must be less than 15MB.');
       return;
     }
 
@@ -69,7 +69,7 @@ export default function ProfilePictureCard({
       {/* Section title */}
       <div className="w-full mb-6">
         <h2 className="text-base font-semibold text-foreground">Profile picture</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">PNG, JPG or WEBP, max 5MB.</p>
+        <p className="text-sm text-muted-foreground mt-0.5">PNG, JPG or WEBP, max 15MB.</p>
       </div>
 
       {/* Hidden file input */}

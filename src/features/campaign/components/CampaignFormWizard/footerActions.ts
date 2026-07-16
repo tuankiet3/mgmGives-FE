@@ -1,5 +1,6 @@
 export type LeftActionType = 'cancel' | 'previous';
 export type SecondaryActionType = 'save_draft' | 'save_draft_step4';
+export type TertiaryActionType = 'save_changes';
 export type PrimaryActionType = 'next' | 'submit' | 'back_to_campaigns';
 
 export interface FooterActionState<T> {
@@ -12,6 +13,7 @@ export interface FooterActionState<T> {
 
 export interface FooterState {
   left: FooterActionState<LeftActionType>;
+  tertiary?: FooterActionState<TertiaryActionType>;
   secondary?: FooterActionState<SecondaryActionType>;
   primary: FooterActionState<PrimaryActionType>;
 }
@@ -53,14 +55,26 @@ export function getFooterState({
           isLoading: false,
         };
 
-  // 2. Secondary Action (Optional)
+  // 2. Tertiary Action: "Save changes" for PENDING campaigns (steps 1-3)
+  let tertiary: FooterActionState<TertiaryActionType> | undefined;
+  if (isEditMode && isEditable && isPending && currentStep < 4) {
+    tertiary = {
+      type: 'save_changes',
+      label: 'Save changes',
+      isVisible: true,
+      disabled: isSubmitting,
+      isLoading: isSubmitting && submittingType === 'DRAFT',
+    };
+  }
+
+  // 3. Secondary Action (Optional)
   let secondary: FooterActionState<SecondaryActionType> | undefined;
 
   if (isEditMode && isEditable && currentStep < 4) {
     secondary = {
       type: 'save_draft',
-      label: isPending ? 'Unsubmit and save draft' : 'Save draft',
-      isVisible: isDirty,
+      label: isPending ? 'Unsubmit and save draft' : 'Save changes',
+      isVisible: isPending ? isDirty : true,
       disabled: isSubmitting,
       isLoading: isSubmitting && submittingType === 'DRAFT',
     };
@@ -78,7 +92,7 @@ export function getFooterState({
     };
   }
 
-  // 3. Primary Action
+  // 4. Primary Action
   let primary: FooterActionState<PrimaryActionType>;
 
   if (currentStep < 4) {
@@ -109,6 +123,7 @@ export function getFooterState({
 
   return {
     left,
+    tertiary,
     secondary,
     primary,
   };

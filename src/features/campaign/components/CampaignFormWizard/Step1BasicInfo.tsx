@@ -54,7 +54,9 @@ export function Step1BasicInfo({
       <div className="space-y-4">
         {/* Title */}
         <div className="space-y-1">
-          <Label htmlFor="title">Campaign title</Label>
+          <Label htmlFor="title" required>
+            Campaign title
+          </Label>
           <Input
             id="title"
             disabled={disabled}
@@ -74,7 +76,9 @@ export function Step1BasicInfo({
 
         {/* Category selection */}
         <div className="space-y-1">
-          <Label htmlFor="categories">Category</Label>
+          <Label htmlFor="categories" required>
+            Category
+          </Label>
           <Controller
             control={control}
             name="categories"
@@ -102,7 +106,9 @@ export function Step1BasicInfo({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
           {/* Date range picker */}
           <div className="md:col-span-2 space-y-1">
-            <Label htmlFor="dateRange">Campaign duration</Label>
+            <Label htmlFor="dateRange" required>
+              Campaign duration
+            </Label>
             <Controller
               control={control}
               name="startDate"
@@ -148,7 +154,9 @@ export function Step1BasicInfo({
 
           {/* Priority selection */}
           <div className="md:col-span-1 space-y-1">
-            <Label htmlFor="priority">Priority</Label>
+            <Label htmlFor="priority" required>
+              Priority
+            </Label>
             <Controller
               control={control}
               name="priority"

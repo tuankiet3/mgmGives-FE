@@ -310,7 +310,7 @@ export default function DashboardPage() {
                 whileHover={{ scale: 1.02, y: -1 }}
                 whileTap={{ scale: 0.98 }}
                 type="button"
-                onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+                onClick={() => navigate(ROUTES.CREATE_CAMPAIGN)}
                 className="h-12 rounded-xl border border-white/28 bg-white/14 px-5 text-sm font-extrabold text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/22 cursor-pointer"
               >
                 Start a campaign

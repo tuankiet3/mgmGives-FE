@@ -115,7 +115,7 @@ export default function Sidebar() {
           <button
             id="sidebar-new-campaign-btn"
             type="button"
-            onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
+            onClick={() => navigate(ROUTES.CREATE_CAMPAIGN)}
             className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white text-blue-600 text-sm font-semibold hover:bg-blue-50 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 shadow-sm"
             aria-label="Create new campaign"
           >

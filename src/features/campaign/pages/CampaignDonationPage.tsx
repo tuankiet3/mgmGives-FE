@@ -1153,7 +1153,7 @@ export default function CampaignDonationPage() {
                                   Upload receipt image
                                 </span>
                                 <span className="text-[10px] text-gray-400">
-                                  JPEG, PNG, WebP (max 5MB)
+                                  JPEG, PNG, WebP (max 15MB)
                                 </span>
                               </div>
                             )}

@@ -1792,7 +1792,7 @@ export function TaskBoard({
                     <p className="text-xs italic text-slate-400">No attachments</p>
                   )}
                   <p className="text-[9px] text-slate-400">
-                    Images 5 MB, documents 10 MB, videos 50 MB maximum.
+                    Images 15 MB, documents 10 MB, videos 200 MB maximum.
                   </p>
                 </div>
               </div>
