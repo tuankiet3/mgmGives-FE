@@ -126,7 +126,7 @@ export function CampaignFilters({
 
       <div className="w-full sm:w-[140px]">
         <Select value={status} onValueChange={onStatusChange}>
-          <SelectTrigger>
+          <SelectTrigger className="h-10 bg-background">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Status" />
@@ -134,8 +134,11 @@ export function CampaignFilters({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All statuses</SelectItem>
+            <SelectItem value="DRAFT">Draft</SelectItem>
+            <SelectItem value="PENDING">Pending</SelectItem>
             <SelectItem value="APPROVED">Approved</SelectItem>
             <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+            <SelectItem value="REJECTED">Rejected</SelectItem>
             <SelectItem value="COMPLETED">Completed</SelectItem>
           </SelectContent>
         </Select>
@@ -143,7 +146,7 @@ export function CampaignFilters({
 
       <div className="w-full sm:w-[140px]">
         <Select value={priority} onValueChange={onPriorityChange}>
-          <SelectTrigger>
+          <SelectTrigger className="h-10 bg-background">
             <div className="flex items-center gap-2">
               <Flag className="h-4 w-4 text-muted-foreground shrink-0" />
               <SelectValue placeholder="Priority" />

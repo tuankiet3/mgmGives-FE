@@ -171,10 +171,16 @@ export function CampaignCard({
     const baseClasses =
       'inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-white shadow-md backdrop-blur-md';
     switch (status) {
+      case 'DRAFT':
+        return <span className={`${baseClasses} bg-slate-600`}>Draft</span>;
+      case 'PENDING':
+        return <span className={`${baseClasses} bg-amber-600`}>Pending</span>;
       case 'APPROVED':
-        return <span className={`${baseClasses} bg-amber-500`}>Approved</span>;
+        return <span className={`${baseClasses} bg-emerald-600`}>Approved</span>;
       case 'IN_PROGRESS':
         return <span className={`${baseClasses} bg-[#2563eb]`}>In progress</span>;
+      case 'REJECTED':
+        return <span className={`${baseClasses} bg-red-600`}>Rejected</span>;
       case 'COMPLETED':
         return <span className={`${baseClasses} bg-emerald-500`}>Completed</span>;
       default:

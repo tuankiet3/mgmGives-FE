@@ -1,71 +1,216 @@
-import DOMPurify from 'dompurify';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertCircle,
   AlertTriangle,
+  ArrowUp,
   Calendar,
   Edit3,
   ExternalLink,
   FileText,
-  PiggyBank,
+  Flag,
   Plus,
+  RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { Badge } from '@/shared/components/ui/Badge';
+import {
+  CampaignCard,
+  CampaignEmptyState,
+  CampaignFilters,
+  CampaignSearch,
+} from '@/features/campaign/components';
+import { useCategories } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
-import { filterCardDescription } from '@/shared/utils/html';
+import { formatDate } from '@/shared/utils/format';
+import { campaignApi, type GetCampaignsParams } from '../api/campaignApi';
 import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
-import { useCampaignsQuery, useDeleteCampaignMutation } from '../hooks/useCampaigns';
-import type { CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
+import { useDeleteCampaignMutation, useEndCampaignMutation } from '../hooks/useCampaigns';
+import type { Campaign, CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
 
-const STATUS_CONFIG: Record<
-  CampaignStatus,
-  {
-    label: string;
-    variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning';
-  }
-> = {
-  DRAFT: { label: 'Draft', variant: 'secondary' },
-  PENDING: { label: 'Pending Review', variant: 'warning' },
-  APPROVED: { label: 'Approved', variant: 'success' },
-  IN_PROGRESS: { label: 'In Progress', variant: 'default' },
-  REJECTED: { label: 'Rejected', variant: 'destructive' },
-  COMPLETED: { label: 'Completed', variant: 'success' },
-};
+const PAGE_SIZE = 9;
 
-const PRIORITY_CONFIG: Record<
-  CampaignPriority,
-  {
-    label: string;
-    variant: 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning';
-  }
-> = {
-  LOW: { label: 'Low', variant: 'secondary' },
-  NORMAL: { label: 'Normal', variant: 'outline' },
-  HIGH: { label: 'High', variant: 'warning' },
-  URGENT: { label: 'Urgent', variant: 'destructive' },
-};
+const skeletonItems = [
+  'my-campaign-skeleton-1',
+  'my-campaign-skeleton-2',
+  'my-campaign-skeleton-3',
+  'my-campaign-skeleton-4',
+  'my-campaign-skeleton-5',
+  'my-campaign-skeleton-6',
+];
+
+function ScrollToTopButton({ topRef }: { topRef: React.RefObject<HTMLDivElement | null> }) {
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    if (!topRef.current) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const firstEntry = entries[0];
+        if (firstEntry) {
+          setIsVisible(!firstEntry.isIntersecting);
+        }
+      },
+      { rootMargin: '100px 0px 0px 0px' },
+    );
+
+    observer.observe(topRef.current);
+    return () => observer.disconnect();
+  }, [topRef]);
+
+  const scrollToTop = () => {
+    topRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  return (
+    <AnimatePresence>
+      {isVisible && (
+        <motion.button
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.8 }}
+          onClick={scrollToTop}
+          className="fixed bottom-8 right-8 z-50 p-3 rounded-full shadow-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
+          aria-label="Scroll to top"
+        >
+          <ArrowUp className="w-5 h-5" />
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
 
 export default function MyCampaignsPage() {
   const navigate = useNavigate();
   const { data: user } = useAuthUser();
 
+  const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
+
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  const { data: categories = [] } = useCategories();
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedKeyword(keyword);
+    }, 400);
+
+    return () => clearTimeout(handler);
+  }, [keyword]);
+
+  const queryParams = useMemo<GetCampaignsParams>(() => {
+    const params: GetCampaignsParams = {
+      userId: user?.id,
+      size: PAGE_SIZE,
+    };
+
+    if (debouncedKeyword.trim()) {
+      params.keyword = debouncedKeyword.trim();
+    }
+
+    if (statusFilter !== 'ALL') {
+      params.status = statusFilter as CampaignStatus;
+    }
+
+    if (priorityFilter !== 'ALL') {
+      params.priority = priorityFilter as CampaignPriority;
+    }
+
+    if (selectedCategoryIds.length > 0) {
+      params.categoryId = selectedCategoryIds[0];
+    }
+
+    return params;
+  }, [user?.id, debouncedKeyword, statusFilter, priorityFilter, selectedCategoryIds]);
+
   const {
-    data: pageData,
+    data,
     isLoading,
     isError,
     error,
     refetch,
-  } = useCampaignsQuery({ userId: user?.id }, { enabled: !!user?.id });
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ['my-campaigns', 'infinite', queryParams],
+    queryFn: async ({ pageParam = 0 }) => {
+      const res = await campaignApi.getCampaigns({ ...queryParams, page: pageParam });
+      return res.result;
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => {
+      if (lastPage.last) return undefined;
+      const pageNum =
+        'number' in lastPage
+          ? (lastPage as { number: number }).number
+          : (lastPage as { page: number }).page;
+      return pageNum + 1;
+    },
+    enabled: !!user?.id,
+    placeholderData: keepPreviousData,
+  });
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const firstEntry = entries[0];
+        if (firstEntry?.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { rootMargin: '400px' },
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   const deleteCampaignMutation = useDeleteCampaignMutation();
+  const endCampaignMutation = useEndCampaignMutation();
   const [campaignToDelete, setCampaignToDelete] = useState<CampaignResponse | null>(null);
+  const [campaignToEnd, setCampaignToEnd] = useState<CampaignResponse | null>(null);
   const [finalReportCampaign, setFinalReportCampaign] = useState<CampaignResponse | null>(null);
 
-  const campaigns = pageData?.content || [];
+  const campaigns = useMemo(() => {
+    if (!data?.pages) return [];
+    return data.pages.flatMap((page) => page.content || []);
+  }, [data?.pages]);
+
+  const totalElements = data?.pages[0]?.totalElements ?? 0;
+  const hasActiveFilters =
+    debouncedKeyword.trim() !== '' ||
+    statusFilter !== 'ALL' ||
+    priorityFilter !== 'ALL' ||
+    selectedCategoryIds.length > 0;
+
+  function handleStatusChange(value: string) {
+    setStatusFilter(value);
+  }
+
+  function handlePriorityChange(value: string) {
+    setPriorityFilter(value);
+  }
+
+  function handleCategoryChange(ids: number[]) {
+    setSelectedCategoryIds(ids);
+  }
 
   const handleOpenCreateModal = () => {
     navigate(ROUTES.CREATE_CAMPAIGN);
@@ -90,258 +235,323 @@ export default function MyCampaignsPage() {
     }
   };
 
-  const formatCurrency = (value?: number | null) => {
-    if (value === undefined || value === null) return 'Not set';
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+  const handleEndConfirm = () => {
+    if (campaignToEnd) {
+      endCampaignMutation.mutate(campaignToEnd.id, {
+        onSuccess: () => {
+          toast.success('Campaign ended successfully!');
+          setCampaignToEnd(null);
+          refetch();
+        },
+        onError: (err) => {
+          toast.error(err.message || 'Failed to end campaign');
+        },
+      });
+    }
   };
 
-  const formatDate = (dateStr?: string | null) => {
-    if (!dateStr) return 'Not set';
-    return new Date(dateStr).toLocaleDateString('vi-VN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
+  const formatDateSafe = (dateStr?: string | null) => {
+    if (!dateStr) return 'N/A';
+    return formatDate(dateStr);
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header Area */}
-      <div className="flex items-center justify-between">
+  // ── Loading skeleton ─────────────────────────────────────────────────────────
+  if (isLoading && campaigns.length === 0) {
+    return (
+      <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)]">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">My Campaigns</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <div className="h-8 w-64 animate-pulse rounded-md bg-muted" />
+          <div className="mt-2 h-4 w-80 animate-pulse rounded-md bg-muted/60" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:grid-cols-4 min-[1600px]:gap-5">
+          {skeletonItems.map((item) => (
+            <div key={item} className="h-[420px] bg-muted animate-pulse rounded-xl" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Error state ───────────────────────────────────────────────────────────────
+  if (isError) {
+    return (
+      <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 min-h-[calc(100vh-200px)]">
+        <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
+          <div className="flex items-start gap-3">
+            <div className="rounded-full bg-red-100 p-2">
+              <AlertCircle className="h-5 w-5 text-red-600" />
+            </div>
+
+            <div>
+              <h2 className="text-lg font-semibold text-red-900">Failed to load campaigns</h2>
+              <p className="mt-1 text-sm text-red-700">
+                {error?.message || 'Something went wrong while fetching your campaigns.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 cursor-pointer"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Try again
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Main content ──────────────────────────────────────────────────────────────
+  return (
+    <div className="w-full max-w-[1060px] min-[1600px]:max-w-[1400px] mx-auto px-2 py-2 space-y-6 min-h-[calc(100vh-200px)] relative">
+      <div ref={topRef} className="absolute top-0 left-0 w-full h-1 pointer-events-none" />
+
+      {/* Header Area */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">My Campaigns</h1>
+          <p className="mt-1 text-muted-foreground">
             Manage your campaign ideas, view draft states, and submit proposals for review.
           </p>
         </div>
-        <Button
-          onClick={handleOpenCreateModal}
-          className="flex items-center gap-1.5 cursor-pointer"
-        >
-          <Plus className="h-4.5 w-4.5" />
-          Create Campaign Idea
-        </Button>
-      </div>
 
-      {/* Campaign Listing */}
-      {isLoading ? (
-        <div className="flex items-center justify-center h-64">
-          <p className="text-gray-400">Loading your campaigns...</p>
-        </div>
-      ) : isError ? (
-        <div className="flex flex-col items-center justify-center h-80 bg-red-50/50 border border-red-100 rounded-2xl p-8 text-center space-y-4">
-          <AlertTriangle className="h-12 w-12 text-red-500" />
-          <h2 className="text-lg font-semibold text-red-900">Failed to load campaigns</h2>
-          <p className="text-sm text-red-600 max-w-sm leading-relaxed">
-            {error?.message || 'Something went wrong while fetching your campaigns.'}
+        <div className="flex items-center gap-4">
+          <p className="text-sm text-muted-foreground hidden sm:block">
+            {totalElements} campaign{totalElements === 1 ? '' : 's'}
           </p>
-          <Button onClick={() => refetch()} variant="outline" className="cursor-pointer">
-            Retry
+
+          <Button
+            onClick={handleOpenCreateModal}
+            className="flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="h-4.5 w-4.5" />
+            Create Campaign Idea
           </Button>
         </div>
-      ) : campaigns.length === 0 ? (
-        <div className="flex flex-col items-center justify-center h-80 bg-white border border-dashed border-gray-200 rounded-2xl p-8 text-center">
-          <CompassIcon className="h-12 w-12 text-gray-400 mb-4" />
-          <h2 className="text-lg font-semibold text-gray-900">No campaigns found</h2>
-          <p className="text-sm text-gray-500 max-w-sm mt-1 mb-6">
-            You haven't submitted any campaign ideas yet. Propose a cause you care about to start
-            making a real impact.
-          </p>
-          <Button onClick={handleOpenCreateModal}>Propose a Campaign</Button>
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex-1">
+          <CampaignSearch value={keyword} onChange={setKeyword} />
         </div>
+        <CampaignFilters
+          categories={categories}
+          selectedCategoryIds={selectedCategoryIds}
+          onCategoryChange={handleCategoryChange}
+          status={statusFilter}
+          onStatusChange={handleStatusChange}
+          priority={priorityFilter}
+          onPriorityChange={handlePriorityChange}
+        />
+      </div>
+
+      {/* Content Grid or Empty State */}
+      {campaigns.length === 0 ? (
+        <CampaignEmptyState
+          title={
+            hasActiveFilters
+              ? 'No campaigns match your filters'
+              : "You haven't created any campaigns yet"
+          }
+          message={
+            hasActiveFilters
+              ? 'Try adjusting your search or filters.'
+              : 'Propose a cause you care about to start making a real impact.'
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {campaigns.map((c) => {
-            const cfg = STATUS_CONFIG[c.status];
-            return (
-              <div
-                key={c.id}
-                className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col h-full"
-              >
-                {c.coverImageUrl && (
-                  <div className="h-40 w-full overflow-hidden border-b border-gray-50 bg-gray-50">
-                    <img
-                      src={`${import.meta.env.VITE_API_URL}/media/${c.coverImageUrl}`}
-                      alt={c.title}
-                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                    />
-                  </div>
-                )}
-                {/* Header Info */}
-                <div className="p-4 flex-1 space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <h3
-                      className="font-bold text-gray-900 text-base leading-snug line-clamp-1"
-                      title={c.title}
-                    >
-                      {c.title}
-                    </h3>
-                    <div className="flex flex-col items-end gap-1.5 shrink-0">
-                      <Badge variant={cfg.variant}>{cfg.label}</Badge>
-                      <Badge
-                        variant={PRIORITY_CONFIG[c.priority || 'NORMAL']?.variant || 'secondary'}
-                      >
-                        {PRIORITY_CONFIG[c.priority || 'NORMAL']?.label || 'Normal'}
-                      </Badge>
-                    </div>
-                  </div>
+        <>
+          {/* Card Grid */}
+          <motion.div
+            layout
+            className="grid grid-cols-1 gap-5 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:grid-cols-4 min-[1600px]:gap-5"
+          >
+            <AnimatePresence mode="popLayout">
+              {campaigns.map((c) => {
+                const mappedCampaign: Campaign = {
+                  id: String(c.id),
+                  title: c.title,
+                  description: c.description || '',
+                  coverImage: c.coverImageUrl || '',
+                  categories: c.categories || [],
+                  status: c.status,
+                  priority: c.priority,
+                  target: c.target || 0,
+                  currentRaised: c.currentRaised || 0,
+                  createdAt: c.createdAt || c.startDate || '',
+                  endDate: c.endDate || '',
+                  donorsCount: c.donorsCount || 0,
+                  volunteersCount: c.volunteersCount || 0,
+                  creatorId: c.creatorId,
+                  creatorName: c.creatorName,
+                  creatorAvatarUrl: c.creatorAvatarUrl,
+                  isFollowed: c.isFollowed,
+                  isJoined: c.isJoined,
+                  roleInCampaign: c.roleInCampaign,
+                };
 
-                  {c.description && (
-                    <div
-                      className="text-sm text-gray-500 line-clamp-2 leading-relaxed prose prose-sm max-w-none break-words w-full [&>*]:m-0"
-                      // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
-                      dangerouslySetInnerHTML={{
-                        __html: filterCardDescription(DOMPurify.sanitize(c.description)),
-                      }}
-                    />
-                  )}
-
-                  {/* Details Grid */}
-                  <div className="space-y-2 pt-2 text-xs text-gray-600 border-t border-gray-50">
-                    <div className="flex items-center gap-1.5">
-                      <PiggyBank className="h-4 w-4 text-gray-400 shrink-0" />
-                      <span>{formatCurrency(c.target)}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4 text-gray-400 shrink-0" />
-                      <span>
-                        {formatDate(c.startDate)} - {formatDate(c.endDate)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Categories Row */}
-                  {c.categories && c.categories.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {c.categories.map((cat) => (
-                        <span
-                          key={cat.id}
-                          className="bg-gray-100 text-gray-700 text-[10px] font-medium px-2 py-0.5 rounded"
-                        >
-                          {cat.name}
+                const metaSlot = (
+                  <div className="flex flex-col gap-1.5 text-xs text-white/90 font-medium pt-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                        <span>
+                          {formatDateSafe(c.startDate)} – {formatDateSafe(c.endDate)}
                         </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Rejection Alert Banner */}
-                  {c.status === 'REJECTED' && c.rejectionReason && (
-                    <div className="flex items-start gap-2 bg-red-50/50 border border-red-100 rounded-xl p-3 text-xs text-red-700 mt-2">
-                      <AlertTriangle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-                      <div className="space-y-0.5">
-                        <p className="font-semibold">Rejection Feedback:</p>
-                        <p className="leading-relaxed italic">"{c.rejectionReason}"</p>
+                      </div>
+                      <div className="flex items-center gap-1 text-white/80">
+                        <span>Created {formatDateSafe(c.createdAt)}</span>
                       </div>
                     </div>
-                  )}
-                </div>
+                    {c.status === 'REJECTED' && c.rejectionReason && (
+                      <div className="flex items-start gap-1.5 bg-red-950/80 border border-red-500/30 rounded-lg p-2 text-[11px] text-red-200 mt-1">
+                        <AlertTriangle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5 min-w-0">
+                          <p className="font-semibold text-red-300">Rejection Feedback:</p>
+                          <p className="leading-tight italic line-clamp-2">"{c.rejectionReason}"</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
 
-                {/* Footer Controls */}
-                <div className="px-4 py-3 bg-gray-50/50 border-t border-gray-100 flex flex-col gap-2 shrink-0">
-                  <div className="text-xs text-gray-400">Created {formatDate(c.createdAt)}</div>
-                  {c.status === 'COMPLETED' ? (
-                    <div className="flex items-center justify-between gap-2 flex-wrap w-full">
-                      <div className="flex items-center gap-2">
-                        {/* Edit button (based on isEditable for admins) */}
+                const actionSlot = (
+                  <div className="flex items-center justify-start gap-2 flex-wrap w-full">
+                    {c.status === 'COMPLETED' ? (
+                      <>
                         {c.isEditable && (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleOpenEditModal(c)}
-                            className="flex items-center gap-1 cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditModal(c);
+                            }}
+                            className="flex items-center gap-1 cursor-pointer bg-white/20 border-white/30 text-white hover:bg-white/30"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                             Edit / Submit
                           </Button>
                         )}
 
-                        {/* View Details button */}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            navigate(`/campaigns/${c.id}`, { state: { from: 'my-campaigns' } })
-                          }
-                          className="flex items-center gap-1 cursor-pointer"
-                        >
-                          View Details
-                        </Button>
-                      </div>
+                        {c.resultPosted ? (
+                          <Button
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(ROUTES.CAMPAIGN_RESULT.replace(':id', String(c.id)));
+                            }}
+                            className="flex items-center justify-center gap-1 cursor-pointer bg-white text-gray-900 hover:bg-white/90"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                            View Report
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFinalReportCampaign(c);
+                            }}
+                            className="flex items-center justify-center gap-1 cursor-pointer bg-white text-gray-900 hover:bg-white/90"
+                          >
+                            <FileText className="h-3.5 w-3.5 shrink-0" />
+                            Post Report
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {c.status === 'IN_PROGRESS' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCampaignToEnd(c);
+                            }}
+                            disabled={endCampaignMutation.isPending}
+                            className="flex items-center gap-1 cursor-pointer bg-orange-600 hover:bg-orange-700 text-white border-0"
+                            title="End Campaign"
+                          >
+                            <Flag className="h-3.5 w-3.5" />
+                            End Campaign
+                          </Button>
+                        )}
 
-                      {c.resultPosted ? (
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            navigate(ROUTES.CAMPAIGN_RESULT.replace(':id', String(c.id)))
-                          }
-                          className="flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                          View Report
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          onClick={() => setFinalReportCampaign(c)}
-                          className="flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <FileText className="h-3.5 w-3.5 shrink-0" />
-                          Post Report
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-start gap-2 flex-wrap w-full">
-                      {/* Delete button (DRAFT or REJECTED status) */}
-                      {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setCampaignToDelete(c);
-                          }}
-                          disabled={deleteCampaignMutation.isPending}
-                          className="flex items-center gap-1 cursor-pointer text-red-500 border-red-200 hover:text-red-700 hover:bg-red-50 transition-colors"
-                          title="Delete Campaign"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </Button>
-                      )}
+                        {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setCampaignToDelete(c);
+                            }}
+                            disabled={deleteCampaignMutation.isPending}
+                            className="flex items-center gap-1 cursor-pointer"
+                            title="Delete Campaign"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </Button>
+                        )}
 
-                      {/* Edit button (based on isEditable) */}
-                      {c.isEditable && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleOpenEditModal(c)}
-                          className="flex items-center gap-1 cursor-pointer"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit / Submit
-                        </Button>
-                      )}
+                        {c.isEditable && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditModal(c);
+                            }}
+                            className="flex items-center gap-1 cursor-pointer bg-white/20 border-white/30 text-white hover:bg-white/30"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" />
+                            Edit / Submit
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
 
-                      {/* View Details button */}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          navigate(`/campaigns/${c.id}`, { state: { from: 'my-campaigns' } })
-                        }
-                        className="flex items-center gap-1 cursor-pointer"
-                      >
-                        View Details
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                return (
+                  <motion.div
+                    key={c.id}
+                    layout
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <CampaignCard
+                      campaign={mappedCampaign}
+                      metaSlot={metaSlot}
+                      actionSlot={actionSlot}
+                      navigationState={{ from: 'my-campaigns' }}
+                    />
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
+
+          {/* Infinite Loading Skeleton Trigger */}
+          {isFetchingNextPage && (
+            <div className="grid grid-cols-1 gap-5 pt-4 min-[641px]:grid-cols-2 min-[1008px]:grid-cols-3 min-[1008px]:gap-4 min-[1600px]:grid-cols-4 min-[1600px]:gap-5">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-[420px] bg-muted animate-pulse rounded-xl" />
+              ))}
+            </div>
+          )}
+
+          <div ref={loadMoreRef} className="h-10 w-full" />
+          <ScrollToTopButton topRef={topRef} />
+        </>
       )}
 
       {/* Final Report Editor Dialog */}
@@ -352,6 +562,35 @@ export default function MyCampaignsPage() {
           campaign={finalReportCampaign}
         />
       )}
+
+      {/* End Campaign Confirmation Modal */}
+      <Dialog
+        isOpen={campaignToEnd !== null}
+        onClose={() => setCampaignToEnd(null)}
+        title="End Campaign"
+      >
+        <div className="mt-2">
+          <p className="text-sm text-gray-500 leading-relaxed">
+            Are you sure you want to end the campaign{' '}
+            <span className="font-semibold text-gray-900">"{campaignToEnd?.title}"</span> now? It
+            will be marked as completed, and volunteer/donation sign-ups will stop.
+          </p>
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+          <Button type="button" variant="outline" onClick={() => setCampaignToEnd(null)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            className="bg-orange-600 hover:bg-orange-700 text-white cursor-pointer"
+            onClick={handleEndConfirm}
+            disabled={endCampaignMutation.isPending}
+          >
+            {endCampaignMutation.isPending ? 'Ending...' : 'End Campaign'}
+          </Button>
+        </div>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <Dialog
@@ -382,26 +621,5 @@ export default function MyCampaignsPage() {
         </div>
       </Dialog>
     </div>
-  );
-}
-
-function CompassIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <title>Compass</title>
-      <circle cx="12" cy="12" r="10" />
-      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-    </svg>
   );
 }
