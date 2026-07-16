@@ -140,6 +140,17 @@ export async function submitManualProof(
   return response.data;
 }
 
+export async function editCampaignDonation(
+  id: number,
+  payload: { amount?: number; transactionDescription?: string; reason?: string },
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/edit`,
+    payload,
+  );
+  return response.data;
+}
+
 export type {
   DonationAdminResponseData,
   DonationResponseData,

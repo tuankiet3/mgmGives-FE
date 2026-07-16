@@ -87,6 +87,7 @@ export function Step3Donation({
 
   // Fetch banks from API on mount
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingBanks(true);
     fetch('https://api.vietqr.io/v2/banks')
       .then((res) => res.json())
@@ -98,6 +99,12 @@ export function Step3Donation({
       .catch((err) => console.error('Failed to load banks:', err))
       .finally(() => setLoadingBanks(false));
   }, []);
+
+  useEffect(() => {
+    if (acceptsMoney && method === 'PAYOS') {
+      setValue('donationMethod', 'HYBRID', { shouldDirty: true });
+    }
+  }, [acceptsMoney, method, setValue]);
 
   const bankCode = watch('bankCode');
   const bankBin = watch('bankBin');
@@ -124,17 +131,8 @@ export function Step3Donation({
   // Toggle a payment method on/off; at least one must remain selected
   const handleMethodToggle = (toggled: 'MANUAL_QR' | 'PAYOS') => {
     if (toggled === 'MANUAL_QR') {
-      if (hasManualQR) {
-        // Deselect Manual QR — only when HYBRID (both on), leaving PAYOS only
-        if (method === 'HYBRID') {
-          setValue('donationMethod', 'PAYOS', { shouldDirty: true });
-          setActivePanel('PAYOS');
-        }
-      } else {
-        // Add Manual QR — was PAYOS only, become HYBRID
-        setValue('donationMethod', 'HYBRID', { shouldDirty: true });
-        setActivePanel('MANUAL_QR');
-      }
+      // Manual QR is mandatory and cannot be toggled off.
+      return;
     } else {
       if (hasPayOS) {
         // Deselect PayOS — only when HYBRID (both on), leaving MANUAL_QR only
@@ -569,7 +567,7 @@ export function Step3Donation({
                       label: 'Manual QR',
                       icon: Coins,
                       desc: 'Upload a custom bank transfer QR code.',
-                      badge: null,
+                      badge: 'Required',
                     },
                     {
                       value: 'PAYOS' as const,
@@ -582,7 +580,8 @@ export function Step3Donation({
                 ).map((item) => {
                   const Icon = item.icon;
                   const isSelected = item.value === 'MANUAL_QR' ? hasManualQR : hasPayOS;
-                  const canDeselect = isSelected && method === 'HYBRID';
+                  const canDeselect =
+                    isSelected && method === 'HYBRID' && item.value !== 'MANUAL_QR';
 
                   return (
                     <div

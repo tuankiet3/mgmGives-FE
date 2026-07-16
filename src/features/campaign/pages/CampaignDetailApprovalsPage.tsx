@@ -6,9 +6,9 @@ import {
   ChevronRight,
   Clipboard,
   Coins,
-  Eye,
   EyeOff,
   Loader2,
+  Pencil,
   Search,
   ShieldAlert,
   Sparkles,
@@ -23,6 +23,7 @@ import { useCampaignDetails } from '@/features/campaign/hooks';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
   confirmCampaignDonation,
+  editCampaignDonation,
   getCampaignDonationsForAdmin,
   rejectCampaignDonation,
 } from '@/features/donations/api';
@@ -49,6 +50,12 @@ const REJECT_REASON_TEMPLATES = [
   'Transaction details do not match the submitted donation.',
   'Transaction proof is unclear or incomplete.',
   'Duplicate donation transaction detected.',
+];
+
+const EDIT_REASON_TEMPLATES = [
+  'Correction: receipt verified manually.',
+  'Payment confirmed via alternative bank statement.',
+  'Update notes to detail the validation process.',
 ];
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
@@ -106,6 +113,16 @@ export default function CampaignDetailApprovalsPage() {
   >('ALL');
   const [detailDonation, setDetailDonation] = useState<DonationResponseData | null>(null);
   const [showRejectForm, setShowRejectForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editReason, setEditReason] = useState('');
+  const [editReasonError, setEditReasonError] = useState(false);
+
+  const handleStartEdit = () => {
+    setEditReason(detailDonation?.rejectReason || '');
+    setEditReasonError(false);
+    setShowEditForm(true);
+  };
+
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   // Fetch campaign donations (contains PENDING, SUCCESSFUL, and FAILED)
@@ -219,6 +236,48 @@ export default function CampaignDetailApprovalsPage() {
       };
       const fieldError = error.result ? Object.values(error.result)[0] : undefined;
       toast.error(fieldError || error.message || 'Failed to reject donation.');
+    },
+  });
+
+  const editMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
+      editCampaignDonation(id, { reason }),
+    onSuccess: (data) => {
+      toast.success('Donation edited successfully!');
+      const result = data.result;
+      if (data.success && result) {
+        queryClient.setQueryData(
+          ['campaignAdminDonations', campaignId],
+          (old: DonationResponseData[] | undefined) =>
+            old?.map((d) => (d.id === result.id ? result : d)) ?? [],
+        );
+      }
+      queryClient.invalidateQueries({
+        queryKey: ['campaignAdminDonations', campaignId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['campaignPendingCount', campaignId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: donationQueryKeys.campaignDonations(campaignId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['campaign', String(campaignId)],
+      });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      if (data.success && data.result) {
+        setDetailDonation(data.result);
+      }
+      setShowEditForm(false);
+      setEditReason('');
+    },
+    onError: (err: unknown) => {
+      const error = err as {
+        message?: string;
+        result?: Record<string, string>;
+      };
+      const fieldError = error.result ? Object.values(error.result)[0] : undefined;
+      toast.error(fieldError || error.message || 'Failed to edit donation.');
     },
   });
 
@@ -538,18 +597,25 @@ export default function CampaignDetailApprovalsPage() {
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-right text-sm font-medium">
                             <div className="flex justify-end gap-1">
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenDetail(donation);
-                                }}
-                                className="h-8 w-8 hover:bg-gray-100 cursor-pointer"
-                                title="View Details"
-                              >
-                                <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600 transition-colors" />
-                              </Button>
+                              {(donation.status === 'PENDING' || donation.status === 'FAILED') && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenDetail(donation);
+                                    if (donation.status === 'FAILED') {
+                                      setEditReason(donation.rejectReason || '');
+                                      setEditReasonError(false);
+                                      setShowEditForm(true);
+                                    }
+                                  }}
+                                  className="h-8 w-8 hover:bg-gray-100 cursor-pointer"
+                                  title="Edit Donation"
+                                >
+                                  <Pencil className="h-4 w-4 text-gray-500 hover:text-blue-600 transition-colors" />
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -712,6 +778,16 @@ export default function CampaignDetailApprovalsPage() {
                 </div>
               )}
 
+              {detailDonation.updatedAt &&
+                detailDonation.updatedAt !== detailDonation.createdAt && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-gray-500 font-medium">Edited At:</span>
+                    <span className="text-blue-700 text-xs font-semibold">
+                      {formatDate(detailDonation.updatedAt)}
+                    </span>
+                  </div>
+                )}
+
               {detailDonation.message && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-200/50">
                   <span className="text-gray-500 font-medium">Donor Message:</span>
@@ -721,10 +797,22 @@ export default function CampaignDetailApprovalsPage() {
                 </div>
               )}
 
-              {detailDonation.status === 'REJECTED' && detailDonation.rejectReason && (
-                <div className="flex flex-col gap-1 pt-2 border-t border-red-200/50">
-                  <span className="text-red-650 font-semibold">Rejection Reason:</span>
-                  <p className="text-red-705 bg-red-50/50 border border-red-105 rounded-xl p-3 text-xs leading-relaxed">
+              {detailDonation.rejectReason && (
+                <div
+                  className={`flex flex-col gap-1 pt-2 border-t ${detailDonation.status === 'REJECTED' ? 'border-red-200/50' : 'border-blue-200/50'}`}
+                >
+                  <span
+                    className={
+                      detailDonation.status === 'REJECTED'
+                        ? 'text-red-650 font-semibold'
+                        : 'text-blue-650 font-semibold'
+                    }
+                  >
+                    {detailDonation.status === 'REJECTED' ? 'Rejection Reason:' : 'Admin Note:'}
+                  </span>
+                  <p
+                    className={`${detailDonation.status === 'REJECTED' ? 'text-red-705 bg-red-50/50 border border-red-105' : 'text-blue-705 bg-blue-50/50 border border-blue-105'} rounded-xl p-3 text-xs leading-relaxed`}
+                  >
                     {detailDonation.rejectReason}
                   </p>
                 </div>
@@ -838,7 +926,96 @@ export default function CampaignDetailApprovalsPage() {
               </div>
             )}
 
-            {!showRejectForm && (
+            {/* Edit Form (Inline) */}
+            {showEditForm && (
+              <div className="space-y-4 pt-2 border-t border-slate-100 animate-fade-in">
+                <div className="space-y-2.5">
+                  <label
+                    htmlFor="modal-edit-reason"
+                    className={`block text-xs font-semibold uppercase tracking-wide ${
+                      editReasonError ? 'text-red-500 font-bold' : 'text-gray-650'
+                    }`}
+                  >
+                    Reason / Notes for Edit <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    id="modal-edit-reason"
+                    rows={3}
+                    placeholder="Enter reason for edit (e.g. corrected transaction, updated bank reference)..."
+                    value={editReason}
+                    onChange={(e) => {
+                      setEditReason(e.target.value);
+                      if (e.target.value.trim()) {
+                        setEditReasonError(false);
+                      }
+                    }}
+                    className={`w-full text-sm bg-slate-50 border rounded-xl p-3 focus:outline-none placeholder-gray-400 ${
+                      editReasonError
+                        ? 'border-red-500 focus:ring-2 focus:ring-red-500/20 focus:border-red-500'
+                        : 'border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                    }`}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-gray-500">Quick templates</p>
+                  <div className="flex flex-wrap gap-2">
+                    {EDIT_REASON_TEMPLATES.map((template) => (
+                      <button
+                        key={template}
+                        type="button"
+                        onClick={() => {
+                          setEditReason(template);
+                          setEditReasonError(false);
+                        }}
+                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                      >
+                        {template}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setShowEditForm(false);
+                      setEditReason('');
+                      setEditReasonError(false);
+                    }}
+                    className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={editMutation.isPending}
+                    onClick={async () => {
+                      if (!editReason.trim()) {
+                        setEditReasonError(true);
+                        return;
+                      }
+                      await editMutation.mutateAsync({
+                        id: detailDonation.id,
+                        reason: editReason,
+                      });
+                    }}
+                    className={`text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5 ${
+                      detailDonation.status === 'PENDING'
+                        ? 'bg-rose-600 hover:bg-rose-700'
+                        : 'bg-emerald-600 hover:bg-emerald-700'
+                    }`}
+                  >
+                    {editMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {detailDonation.status === 'PENDING'
+                      ? 'Confirm Rejection'
+                      : 'Confirm & Approve'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {!showRejectForm && !showEditForm && (
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <Button
                   variant="outline"
@@ -847,6 +1024,34 @@ export default function CampaignDetailApprovalsPage() {
                 >
                   Close
                 </Button>
+                {detailDonation.status === 'FAILED' && (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        confirmMutation.isPending ||
+                        rejectMutation.isPending ||
+                        editMutation.isPending
+                      }
+                      onClick={handleStartEdit}
+                      className="bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 hover:text-blue-800 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        confirmMutation.isPending ||
+                        rejectMutation.isPending ||
+                        editMutation.isPending
+                      }
+                      onClick={() => setShowRejectForm(true)}
+                      className="bg-red-50 border border-red-200 text-red-700 hover:bg-red-100 hover:text-red-800 text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
+                    >
+                      Reject
+                    </Button>
+                  </>
+                )}
                 {detailDonation.status === 'PENDING' && (
                   <>
                     <Button

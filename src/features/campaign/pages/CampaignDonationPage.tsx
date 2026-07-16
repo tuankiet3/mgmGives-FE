@@ -297,11 +297,26 @@ export default function CampaignDonationPage() {
     const donationIdParam = searchParams.get('donationId');
 
     if (paymentStatus === 'cancel' && donationIdParam) {
-      cancelPayOSDonation(Number(donationIdParam))
-        .then(() => {
-          toast.error('You have cancelled the donation.');
+      const donationId = Number(donationIdParam);
+      verifyPayOSDonation(donationId)
+        .then((res) => {
+          if (res.success && res.result?.status === 'SUCCESSFUL') {
+            toast.success('Your donation has already been processed successfully! Thank you!');
+          } else {
+            cancelPayOSDonation(donationId)
+              .then(() => {
+                toast.error('You have cancelled the donation.');
+              })
+              .catch(console.error);
+          }
         })
-        .catch(console.error);
+        .catch(() => {
+          cancelPayOSDonation(donationId)
+            .then(() => {
+              toast.error('You have cancelled the donation.');
+            })
+            .catch(console.error);
+        });
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -474,11 +489,23 @@ export default function CampaignDonationPage() {
   const handleCancelPayment = async () => {
     if (!payOSInfo) return;
     try {
-      await cancelPayOSDonation(payOSInfo.donationId);
-      toast.error('You have cancelled the donation.');
-      setPayOSInfo(null);
+      const res = await verifyPayOSDonation(payOSInfo.donationId);
+      if (res.success && res.result?.status === 'SUCCESSFUL') {
+        setPaymentSuccess(true);
+        toast.success('Donation processed successfully! Thank you!');
+      } else {
+        await cancelPayOSDonation(payOSInfo.donationId);
+        toast.error('You have cancelled the donation.');
+        setPayOSInfo(null);
+      }
     } catch (err) {
       console.error(err);
+      try {
+        await cancelPayOSDonation(payOSInfo.donationId);
+        toast.error('You have cancelled the donation.');
+      } catch (cancelErr) {
+        console.error(cancelErr);
+      }
       setPayOSInfo(null);
     }
   };
