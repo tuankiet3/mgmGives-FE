@@ -14,5 +14,6 @@ export * from './CampaignFinalReportStats';
 export * from './CampaignFormWizard';
 export * from './CampaignMeetings';
 export * from './CampaignSearch';
+export * from './CampaignSpendingTab';
 export * from './FinalPostEditorDialog';
 export * from './tasks/TaskBoard';

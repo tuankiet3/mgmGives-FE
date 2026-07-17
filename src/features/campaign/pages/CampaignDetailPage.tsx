@@ -12,6 +12,7 @@ import {
   Megaphone,
   Pencil,
   Users,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -37,10 +38,11 @@ import {
   CampaignDetailSidebar,
   CampaignDetailSupporters,
   CampaignMeetings,
+  CampaignSpendingTab,
 } from '../components';
 import { useCampaignDetails, useCampaignDonations, useCampaignQuery } from '../hooks';
 
-type CampaignDetailTab = 'details' | 'announcements' | 'meetings' | 'supporters';
+type CampaignDetailTab = 'details' | 'announcements' | 'meetings' | 'supporters' | 'spending';
 
 const PUBLIC_CAMPAIGN_STATUSES = new Set(['APPROVED', 'IN_PROGRESS', 'COMPLETED']);
 
@@ -78,6 +80,7 @@ export default function CampaignDetailPage() {
     { id: 'announcements', label: 'Announcement', icon: Megaphone },
     { id: 'meetings', label: 'Meeting', icon: CalendarRange },
     { id: 'supporters', label: 'Supporters', icon: Users },
+    { id: 'spending', label: 'Spending', icon: Wallet },
   ];
 
   const isCompleted = campaign?.status === 'COMPLETED';
@@ -477,6 +480,14 @@ export default function CampaignDetailPage() {
                   {...donationsProps}
                   isCampaignAdmin={isCampaignAdmin}
                   hideTabSelector={true}
+                />
+              )}
+              {activeTab === 'spending' && (
+                <CampaignSpendingTab
+                  campaignId={campaign.id}
+                  campaignStatus={campaign.status}
+                  campaignStartDate={campaign.startDate}
+                  isCampaignAdmin={isCampaignAdmin}
                 />
               )}
             </div>

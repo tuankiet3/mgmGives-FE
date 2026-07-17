@@ -1,3 +1,4 @@
+import type { CampaignSpendingResponse } from './campaignSpending';
 import type { CampaignMedia } from './index';
 
 export interface CampaignResult {
@@ -16,6 +17,9 @@ export interface CampaignResult {
   goalPercent: number;
   taskCount: number;
   completedTaskCount: number;
+  spendingItems: CampaignSpendingResponse[];
+  totalSpent: number;
+  remainingFunds: number;
 }
 
 export interface CampaignResultRequest {
