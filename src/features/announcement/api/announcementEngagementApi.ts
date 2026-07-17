@@ -4,6 +4,8 @@ import type { ApiResponse } from '@/shared/types';
 import type {
   AnnouncementReplyResponse,
   CreateReplyPayload,
+  ReplyContextDirection,
+  ReplyContextResponse,
   ReplyPageResponse,
   ReplySort,
   UpdateReplyPayload,
@@ -60,6 +62,25 @@ export const createReply = async (
   return response.data.result;
 };
 
+export const getReplyContext = async (
+  campaignId: number,
+  announcementId: number,
+  replyId: number,
+  limit = 15,
+  sort: ReplySort = 'desc',
+  cursor?: number,
+  direction?: ReplyContextDirection,
+): Promise<ReplyContextResponse> => {
+  const params = new URLSearchParams({ limit: limit.toString(), sort });
+  if (cursor !== undefined) params.append('cursor', cursor.toString());
+  if (direction) params.append('direction', direction);
+
+  const response = await apiClient.get<ApiResponse<ReplyContextResponse>>(
+    `${API_ENDPOINTS.ANNOUNCEMENTS.REPLY_DETAIL(campaignId, announcementId, replyId)}/context?${params.toString()}`,
+  );
+  return response.data.result;
+};
+
 export const updateReply = async (
   campaignId: number,
   announcementId: number,
@@ -87,6 +108,7 @@ export const announcementEngagementApi = {
   likeAnnouncement,
   unlikeAnnouncement,
   getReplies,
+  getReplyContext,
   createReply,
   updateReply,
   deleteReply,

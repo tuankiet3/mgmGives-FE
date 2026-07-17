@@ -3,6 +3,7 @@ import {
   type QueryKey,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import type { ErrorResponse } from '@/shared/types';
@@ -12,6 +13,8 @@ import type {
   AnnouncementPage,
   AnnouncementReplyResponse,
   CreateReplyPayload,
+  ReplyContextDirection,
+  ReplyContextResponse,
   ReplyPageResponse,
   ReplySort,
   UpdateReplyPayload,
@@ -24,7 +27,16 @@ export const announcementReplyQueryKeys = {
     ['announcement-replies', campaignId, announcementId] as const,
   list: (campaignId: number, announcementId: number, sort: ReplySort, limit: number) =>
     ['announcement-replies', campaignId, announcementId, sort, limit] as const,
+  context: (
+    campaignId: number,
+    announcementId: number,
+    replyId: number,
+    sort: ReplySort,
+    limit: number,
+  ) => ['announcement-reply-context', campaignId, announcementId, replyId, sort, limit] as const,
 };
+
+export const REPLY_NOT_FOUND_ERROR_CODE = 2019;
 
 // Single hook for like/unlike toggling with Optimistic Updates
 export function useToggleLikeMutation(campaignId: number, announcementId: number) {
@@ -133,6 +145,7 @@ export function useAnnouncementRepliesQuery(
   announcementId: number,
   sort: ReplySort = 'desc',
   limit = 15,
+  enabled = true,
 ) {
   return useInfiniteQuery<
     ReplyPageResponse<AnnouncementReplyResponse>,
@@ -146,8 +159,65 @@ export function useAnnouncementRepliesQuery(
       announcementEngagementApi.getReplies(campaignId, announcementId, pageParam, limit, sort),
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: !!campaignId && !!announcementId,
+    enabled: enabled && !!campaignId && !!announcementId,
   });
+}
+
+export function useAnnouncementReplyContextQuery(
+  campaignId: number,
+  announcementId: number,
+  replyId: number | null,
+  sort: ReplySort,
+  limit: number,
+) {
+  const initialQuery = useQuery<
+    ReplyContextResponse,
+    ErrorResponse,
+    ReplyContextResponse,
+    ReturnType<typeof announcementReplyQueryKeys.context>
+  >({
+    queryKey: announcementReplyQueryKeys.context(
+      campaignId,
+      announcementId,
+      replyId ?? 0,
+      sort,
+      limit,
+    ),
+    queryFn: () =>
+      announcementEngagementApi.getReplyContext(
+        campaignId,
+        announcementId,
+        replyId ?? 0,
+        limit,
+        sort,
+      ),
+    enabled: !!campaignId && !!announcementId && replyId !== null,
+    refetchOnWindowFocus: false,
+    retry: (failureCount, error) => error.code !== REPLY_NOT_FOUND_ERROR_CODE && failureCount < 3,
+  });
+
+  const pageMutation = useMutation<
+    ReplyContextResponse,
+    ErrorResponse,
+    { cursor: number; direction: ReplyContextDirection }
+  >({
+    mutationFn: ({ cursor, direction }) =>
+      announcementEngagementApi.getReplyContext(
+        campaignId,
+        announcementId,
+        replyId ?? 0,
+        limit,
+        sort,
+        cursor,
+        direction,
+      ),
+  });
+
+  return {
+    ...initialQuery,
+    loadPage: pageMutation.mutateAsync,
+    isLoadingPage: pageMutation.isPending,
+  };
 }
 
 // Create Reply

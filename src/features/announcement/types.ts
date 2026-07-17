@@ -57,6 +57,14 @@ export interface AnnouncementReplyResponse {
   isEdited: boolean;
   createdAt: string;
   updatedAt: string;
+  inReplyTo: AnnouncementReplyReference | null;
+}
+
+export interface AnnouncementReplyReference {
+  id: number;
+  createdBy: AnnouncementUserSummary | null;
+  content: string | null;
+  isDeleted: boolean;
 }
 
 export interface ReplyPageResponse<T> {
@@ -64,10 +72,22 @@ export interface ReplyPageResponse<T> {
   nextCursor: number | null;
 }
 
+export interface ReplyContextResponse {
+  content: AnnouncementReplyResponse[];
+  anchorReplyId: number;
+  newerCursor: number | null;
+  olderCursor: number | null;
+  hasNewer: boolean;
+  hasOlder: boolean;
+}
+
+export type ReplyContextDirection = 'newer' | 'older';
+
 export type ReplySort = 'asc' | 'desc';
 
 export interface CreateReplyPayload {
   content: string;
+  inReplyToReplyId?: number;
 }
 
 export interface UpdateReplyPayload {

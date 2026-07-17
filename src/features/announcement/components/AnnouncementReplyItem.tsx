@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from 'date-fns';
-import { Check, Loader2, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { Check, Loader2, MoreHorizontal, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
@@ -18,6 +18,8 @@ interface AnnouncementReplyItemProps {
   currentUser: { id: number; role?: string } | null | undefined;
   canManageCampaign: boolean;
   isHighlighted?: boolean;
+  onReply?: (reply: AnnouncementReplyResponse) => void;
+  onNavigateToReply?: (replyId: number) => void;
   onUpdated?: (reply: AnnouncementReplyResponse) => void;
   onDeleted?: (replyId: number) => void;
 }
@@ -29,6 +31,8 @@ export function AnnouncementReplyItem({
   currentUser,
   canManageCampaign,
   isHighlighted = false,
+  onReply,
+  onNavigateToReply,
   onUpdated,
   onDeleted,
 }: AnnouncementReplyItemProps) {
@@ -151,9 +155,55 @@ export function AnnouncementReplyItem({
             </div>
           </div>
         ) : (
-          <p className="mt-1 text-foreground/80 break-words whitespace-pre-wrap leading-relaxed">
-            {reply.content}
-          </p>
+          <>
+            {reply.inReplyTo && (
+              <div className="mt-2">
+                {reply.inReplyTo.isDeleted ? (
+                  <div className="rounded-lg border border-border/60 bg-muted/35 px-3 py-2 text-xs text-muted-foreground">
+                    Replying to a deleted comment
+                  </div>
+                ) : onNavigateToReply ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToReply(reply.inReplyTo?.id ?? reply.id)}
+                    className="w-full rounded-lg border border-border/70 bg-muted/35 px-3 py-2 text-left text-xs transition-colors hover:border-primary/40 hover:bg-primary/5 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    aria-label={`View original comment by ${reply.inReplyTo.createdBy?.name || 'a deleted user'}`}
+                  >
+                    <span className="font-medium text-foreground">
+                      In reply to {reply.inReplyTo.createdBy?.name || 'Deleted user'}
+                    </span>
+                    <span className="mt-1 block line-clamp-2 break-words text-muted-foreground">
+                      {reply.inReplyTo.content}
+                    </span>
+                  </button>
+                ) : (
+                  <div className="rounded-lg border border-border/70 bg-muted/35 px-3 py-2 text-xs">
+                    <span className="font-medium text-foreground">
+                      In reply to {reply.inReplyTo.createdBy?.name || 'Deleted user'}
+                    </span>
+                    <span className="mt-1 block line-clamp-2 break-words text-muted-foreground">
+                      {reply.inReplyTo.content}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            <p className="mt-1 text-foreground/80 break-words whitespace-pre-wrap leading-relaxed">
+              {reply.content}
+            </p>
+            {onReply && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onReply(reply)}
+                className="mt-1 h-6 px-1.5 text-xs font-medium text-muted-foreground hover:text-primary"
+              >
+                <Reply className="h-3.5 w-3.5" />
+                Reply
+              </Button>
+            )}
+          </>
         )}
       </div>
 
