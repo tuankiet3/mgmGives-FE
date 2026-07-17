@@ -27,6 +27,8 @@ function getNotificationIcon(type: string): string {
       return '📣';
     case 'CAMPAIGN_STATUS_CHANGED':
       return '🔔';
+    case 'TASK_ASSIGNED':
+      return '📋';
     default:
       return '🔔';
   }
