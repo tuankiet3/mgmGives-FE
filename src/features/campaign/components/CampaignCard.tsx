@@ -18,7 +18,7 @@ import { campaignQueryKeys } from '@/features/campaign/constants/queryKeys';
 import { joinedCampaignsQueryKey } from '@/features/campaign_member/hooks/hooks';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
-import { formatCurrency, formatProgressCurrency } from '@/shared/utils/currency';
+import { formatCurrency, formatProgressCurrencyParts } from '@/shared/utils/currency';
 import { getMediaUrl } from '@/shared/utils/media';
 import type { Campaign, CampaignPriority } from '../types';
 
@@ -174,11 +174,11 @@ export function CampaignCard({
       case 'DRAFT':
         return <span className={`${baseClasses} bg-slate-600`}>Draft</span>;
       case 'PENDING':
-        return <span className={`${baseClasses} bg-amber-600`}>Pending</span>;
+        return <span className={`${baseClasses} bg-orange-500`}>Pending</span>;
       case 'APPROVED':
-        return <span className={`${baseClasses} bg-emerald-600`}>Approved</span>;
+        return <span className={`${baseClasses} bg-amber-500`}>Approved</span>;
       case 'IN_PROGRESS':
-        return <span className={`${baseClasses} bg-[#2563eb]`}>In progress</span>;
+        return <span className={`${baseClasses} bg-sky-500`}>In progress</span>;
       case 'REJECTED':
         return <span className={`${baseClasses} bg-red-600`}>Rejected</span>;
       case 'COMPLETED':
@@ -324,14 +324,40 @@ export function CampaignCard({
               title={`Raised ${formatCurrency(currentRaised)}`}
             >
               <TrendingUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <span className="truncate">{formatProgressCurrency(currentRaised)}</span>
+              <span className="truncate">
+                {(() => {
+                  const { number, unit } = formatProgressCurrencyParts(currentRaised);
+                  return (
+                    <>
+                      {number}
+                      {unit && (
+                        <span className="ml-0.5 text-[0.78em] font-semibold opacity-80">
+                          {unit}
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
+              </span>
             </div>
             <div
               className="flex min-w-0 items-center justify-end gap-1.5 font-medium text-muted-foreground"
               title={`Target ${formatCurrency(targetGoal)}`}
             >
               <Target className="h-4 w-4 shrink-0" />
-              <span className="truncate">{formatProgressCurrency(targetGoal)}</span>
+              <span className="truncate">
+                {(() => {
+                  const { number, unit } = formatProgressCurrencyParts(targetGoal);
+                  return (
+                    <>
+                      {number}
+                      {unit && (
+                        <span className="ml-0.5 text-[0.78em] font-normal opacity-80">{unit}</span>
+                      )}
+                    </>
+                  );
+                })()}
+              </span>
             </div>
           </div>
         </div>

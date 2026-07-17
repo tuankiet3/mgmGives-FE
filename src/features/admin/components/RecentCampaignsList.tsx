@@ -5,25 +5,29 @@ import { ROUTES } from '@/shared/constants/routes';
 import type { RecentCampaignItem } from '../types';
 
 const CAMPAIGN_STATUS_MAP: Record<string, { label: string; className: string }> = {
+  DRAFT: {
+    label: 'Draft',
+    className: 'bg-slate-100 text-slate-700 border border-slate-200/60 hover:bg-slate-100',
+  },
   PENDING: {
     label: 'Pending',
-    className: 'bg-amber-50 text-amber-700 border border-amber-200/60 hover:bg-amber-50',
+    className: 'bg-orange-50 text-orange-700 border border-orange-200/60 hover:bg-orange-50',
   },
   APPROVED: {
     label: 'Approved',
-    className: 'bg-green-50 text-green-700 border border-green-200/60 hover:bg-green-50',
+    className: 'bg-yellow-50 text-yellow-700 border border-yellow-200/60 hover:bg-yellow-50',
   },
   IN_PROGRESS: {
     label: 'In Progress',
-    className: 'bg-blue-50 text-blue-700 border border-blue-200/60 hover:bg-blue-50',
+    className: 'bg-sky-50 text-sky-700 border border-sky-200/60 hover:bg-sky-50',
+  },
+  COMPLETED: {
+    label: 'Completed',
+    className: 'bg-green-50 text-green-700 border border-green-200/60 hover:bg-green-50',
   },
   REJECTED: {
     label: 'Rejected',
     className: 'bg-red-50 text-red-700 border border-red-200/60 hover:bg-red-50',
-  },
-  COMPLETED: {
-    label: 'Completed',
-    className: 'bg-gray-50 text-gray-700 border border-gray-200/60 hover:bg-gray-50',
   },
 };
 

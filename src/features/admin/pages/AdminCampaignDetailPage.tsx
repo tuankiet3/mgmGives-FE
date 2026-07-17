@@ -34,20 +34,20 @@ const STATUS_LABELS: Record<CampaignStatus, string> = {
   COMPLETED: 'Completed',
 };
 
-const getStatusBadgeVariant = (status: CampaignStatus) => {
+const getStatusBadgeClassName = (status: CampaignStatus) => {
   switch (status) {
     case 'APPROVED':
-      return 'success';
+      return 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-50';
     case 'PENDING':
-      return 'warning';
+      return 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-50';
     case 'REJECTED':
-      return 'destructive';
+      return 'bg-red-50 text-red-700 border-red-200 hover:bg-red-50';
     case 'IN_PROGRESS':
-      return 'default';
+      return 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-50';
     case 'COMPLETED':
-      return 'secondary';
+      return 'bg-green-50 text-green-700 border-green-200 hover:bg-green-50';
     default:
-      return 'default';
+      return 'bg-gray-100 text-gray-700 border-gray-200 hover:bg-gray-100';
   }
 };
 
@@ -145,10 +145,7 @@ export default function AdminCampaignDetailPage() {
           </Link>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{campaign.title}</h1>
-            <Badge
-              variant={getStatusBadgeVariant(campaign.status)}
-              className="text-xs px-2.5 py-0.5"
-            >
+            <Badge className={`text-xs px-2.5 py-0.5 ${getStatusBadgeClassName(campaign.status)}`}>
               {STATUS_LABELS[campaign.status]}
             </Badge>
           </div>

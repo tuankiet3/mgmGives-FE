@@ -41,15 +41,15 @@ export function CampaignDetailHeader({ campaign }: CampaignDetailHeaderProps) {
       'inline-flex items-center rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-md pointer-events-none';
     switch (campaign.status) {
       case 'APPROVED':
-        return <span className={`${baseClasses} bg-yellow-500`}>Approved</span>;
+        return <span className={`${baseClasses} bg-amber-500`}>Approved</span>;
       case 'IN_PROGRESS':
-        return <span className={`${baseClasses} bg-primary`}>In Progress</span>;
+        return <span className={`${baseClasses} bg-sky-500`}>In Progress</span>;
       case 'COMPLETED':
-        return <span className={`${baseClasses} bg-green-500`}>Completed</span>;
+        return <span className={`${baseClasses} bg-emerald-500`}>Completed</span>;
       case 'REJECTED':
-        return <span className={`${baseClasses} bg-red-500`}>Rejected</span>;
+        return <span className={`${baseClasses} bg-red-600`}>Rejected</span>;
       case 'DRAFT':
-        return <span className={`${baseClasses} bg-gray-500`}>Draft</span>;
+        return <span className={`${baseClasses} bg-slate-600`}>Draft</span>;
       case 'PENDING':
         return <span className={`${baseClasses} bg-orange-500`}>Pending Approval</span>;
       default:

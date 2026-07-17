@@ -97,7 +97,7 @@ export default function CampaignDetailPage() {
     if (scrollRef.current) {
       const { current } = scrollRef;
       if (direction === 'left') {
-        if (current.scrollLeft <= 0) {
+        if (current.scrollLeft <= 10) {
           current.scrollTo({ left: current.scrollWidth, behavior: 'smooth' });
         } else {
           current.scrollBy({ left: -current.offsetWidth, behavior: 'smooth' });

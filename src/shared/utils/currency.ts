@@ -55,5 +55,22 @@ export const formatProgressCurrency = (amount: number): string => {
     const formattedVal = parseFloat(val.toFixed(2));
     return `${formattedVal}B VND`;
   }
+  if (absAmount >= 100_000_000) {
+    const val = amount / 1e6;
+    const formattedVal = parseFloat(val.toFixed(2));
+    return `${formattedVal}M VND`;
+  }
   return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
+};
+
+export const formatProgressCurrencyParts = (amount: number): { number: string; unit: string } => {
+  const formatted = formatProgressCurrency(amount);
+  const index = formatted.lastIndexOf(' VND');
+  if (index !== -1) {
+    return {
+      number: formatted.substring(0, index),
+      unit: 'VND',
+    };
+  }
+  return { number: formatted, unit: '' };
 };

@@ -175,6 +175,7 @@ export function JoinedCampaignsPage() {
           onStatusChange={handleStatusChange}
           priority={priorityFilter}
           onPriorityChange={handlePriorityChange}
+          allowedStatuses={['IN_PROGRESS', 'COMPLETED']}
         />
       </div>
 
