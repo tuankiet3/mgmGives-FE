@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Compass, Gift, LayoutDashboard, LogOut, Settings, Star, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -14,7 +15,7 @@ interface HeaderProps {
   isScrolled?: boolean;
 }
 
-export default function Header({ isAdmin = false }: HeaderProps) {
+export default function Header({ isAdmin = false, isScrolled = true }: HeaderProps) {
   const { data: user } = useAuthUser();
   const logoutMutation = useLogoutMutation();
   const { pathname } = useLocation();
@@ -55,7 +56,7 @@ export default function Header({ isAdmin = false }: HeaderProps) {
   const appNavItems = [
     { label: 'Dashboard', to: ROUTES.DASHBOARD },
     { label: 'Campaigns', to: ROUTES.CAMPAIGNS },
-    { label: 'Joined', to: ROUTES.JOINED_CAMPAIGNS },
+    { label: 'Join', to: ROUTES.JOINED_CAMPAIGNS },
   ];
 
   const isAppNavActive = (to: string) => {
@@ -76,7 +77,7 @@ export default function Header({ isAdmin = false }: HeaderProps) {
 
   if (isAdmin) {
     return (
-      <header className="h-16 flex items-center justify-end px-8 border-b bg-white shrink-0 z-30">
+      <header className="h-16 flex items-center justify-end px-8 border-b bg-white shrink-0 z-50 relative">
         <div className="flex items-center gap-6">
           {!isInactive && (
             <div className="relative" ref={notificationRef}>
@@ -133,54 +134,66 @@ export default function Header({ isAdmin = false }: HeaderProps) {
               </div>
             </button>
 
-            {isDropdownOpen && (
-              <div className="absolute right-0 mt-3 w-64 bg-white rounded-xl border border-blue-100 shadow-xl shadow-blue-950/10 py-2 z-50">
-                <div className="px-4 py-2 border-b border-gray-100">
-                  <div className="text-sm font-semibold text-gray-900">{user?.fullName}</div>
-                  <div className="text-xs text-gray-500 truncate mt-0.5">{user?.email}</div>
-                </div>
+            <AnimatePresence>
+              {isDropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute right-0 mt-2 w-64 origin-top-right bg-white rounded-xl border border-slate-100 shadow-xl shadow-blue-950/5 p-1 z-50"
+                >
+                  <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/50 rounded-t-xl mb-1 text-left">
+                    <div className="text-sm font-bold text-slate-800 leading-none">
+                      {user?.fullName}
+                    </div>
+                    <div className="text-xs text-slate-400 truncate mt-1.5 font-medium">
+                      {user?.email}
+                    </div>
+                  </div>
 
-                <div className="mt-1">
-                  {!isInactive ? (
-                    <>
-                      {(user?.role === ROLES.ADMIN || user?.role === ROLES.CAMPAIGN_ADMIN) && (
-                        <>
-                          <Link
-                            to={ROUTES.DASHBOARD}
-                            onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer text-blue-600 hover:bg-blue-50"
-                          >
-                            <Compass className="h-4 w-4 text-blue-500" />
-                            User Portal
-                          </Link>
-                          <div className="border-t border-gray-100 my-1"></div>
-                        </>
-                      )}
+                  <div className="space-y-0.5">
+                    {!isInactive ? (
+                      <>
+                        {(user?.role === ROLES.ADMIN || user?.role === ROLES.CAMPAIGN_ADMIN) && (
+                          <>
+                            <Link
+                              to={ROUTES.DASHBOARD}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold transition-colors cursor-pointer text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                            >
+                              <Compass className="h-4 w-4 text-blue-500 group-hover:text-blue-600 transition-colors" />
+                              User Portal
+                            </Link>
+                            <div className="border-t border-slate-100 my-1 mx-2"></div>
+                          </>
+                        )}
 
-                      <Link
-                        to={ROUTES.ADMIN_PROFILE}
-                        onClick={() => setIsDropdownOpen(false)}
-                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                      >
-                        <User className="h-4 w-4 text-gray-400" />
-                        Profile
-                      </Link>
-                      <div className="border-t border-gray-100 my-1"></div>
-                    </>
-                  ) : null}
+                        <Link
+                          to={ROUTES.ADMIN_PROFILE}
+                          onClick={() => setIsDropdownOpen(false)}
+                          className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
+                        >
+                          <User className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                          Profile
+                        </Link>
+                        <div className="border-t border-slate-100 my-1 mx-2"></div>
+                      </>
+                    ) : null}
 
-                  <button
-                    type="button"
-                    onClick={() => logoutMutation.mutate()}
-                    disabled={logoutMutation.isPending}
-                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    <LogOut className="h-4 w-4 text-red-500" />
-                    {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
-                  </button>
-                </div>
-              </div>
-            )}
+                    <button
+                      type="button"
+                      onClick={() => logoutMutation.mutate()}
+                      disabled={logoutMutation.isPending}
+                      className="group w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors cursor-pointer disabled:opacity-50 rounded-lg"
+                    >
+                      <LogOut className="h-4 w-4 text-red-500 group-hover:text-red-600 transition-colors" />
+                      {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </header>
@@ -188,7 +201,13 @@ export default function Header({ isAdmin = false }: HeaderProps) {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm backdrop-blur transition-all duration-300">
+    <header
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-all duration-300 ${
+        isScrolled
+          ? 'border-slate-100 bg-white/95 shadow-sm backdrop-blur'
+          : 'border-transparent bg-transparent'
+      }`}
+    >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <Link
           to={isAdmin ? ROUTES.ADMIN : ROUTES.DASHBOARD}
@@ -268,103 +287,115 @@ export default function Header({ isAdmin = false }: HeaderProps) {
             </button>
 
             {/* Dropdown Menu */}
-            {isDropdownOpen && (
-              <div className="absolute right-0 mt-3 w-64 bg-white rounded-xl border border-blue-100 shadow-xl shadow-blue-950/10 py-2 z-50">
-                {/* User Identity Section */}
-                <div className="px-4 py-2 border-b border-gray-100">
-                  <div className="text-sm font-semibold text-gray-900">{user?.fullName}</div>
-                  <div className="text-xs text-gray-500 truncate mt-0.5">{user?.email}</div>
-                </div>
+            <AnimatePresence>
+              {isDropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95, y: -8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                  transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute right-0 mt-3 w-64 origin-top-right bg-white rounded-xl border border-slate-100 shadow-xl shadow-blue-950/5 p-1 z-50"
+                >
+                  {/* User Identity Section */}
+                  <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/50 rounded-t-xl mb-1 text-left">
+                    <div className="text-sm font-bold text-slate-800 leading-none">
+                      {user?.fullName}
+                    </div>
+                    <div className="text-xs text-slate-400 truncate mt-1.5 font-medium">
+                      {user?.email}
+                    </div>
+                  </div>
 
-                {/* Navigation Options */}
-                <div className="mt-1">
-                  {!isInactive ? (
-                    <>
-                      {/* Portal Switch Option in Dropdown */}
-                      {(user?.role === ROLES.ADMIN || user?.role === ROLES.CAMPAIGN_ADMIN) && (
-                        <>
-                          <Link
-                            to={isAdmin ? ROUTES.DASHBOARD : ROUTES.ADMIN}
-                            onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 cursor-pointer text-blue-600 hover:bg-blue-50"
-                          >
-                            {isAdmin ? (
-                              <>
-                                <Compass className="h-4 w-4 text-blue-500" />
-                                User Portal
-                              </>
-                            ) : (
-                              <>
-                                <LayoutDashboard className="h-4 w-4 text-blue-500" />
-                                Admin Portal
-                              </>
-                            )}
-                          </Link>
-                          <div className="border-t border-gray-100 my-1"></div>
-                        </>
-                      )}
+                  {/* Navigation Options */}
+                  <div className="space-y-0.5">
+                    {!isInactive ? (
+                      <>
+                        {/* Portal Switch Option in Dropdown */}
+                        {(user?.role === ROLES.ADMIN || user?.role === ROLES.CAMPAIGN_ADMIN) && (
+                          <>
+                            <Link
+                              to={isAdmin ? ROUTES.DASHBOARD : ROUTES.ADMIN}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold transition-colors cursor-pointer text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                            >
+                              {isAdmin ? (
+                                <>
+                                  <Compass className="h-4 w-4 text-blue-500 group-hover:text-blue-600 transition-colors" />
+                                  User Portal
+                                </>
+                              ) : (
+                                <>
+                                  <LayoutDashboard className="h-4 w-4 text-blue-500 group-hover:text-blue-600 transition-colors" />
+                                  Admin Portal
+                                </>
+                              )}
+                            </Link>
+                            <div className="border-t border-slate-100 my-1 mx-2"></div>
+                          </>
+                        )}
 
-                      {isAdmin ? (
-                        <Link
-                          to={ROUTES.ADMIN_PROFILE}
-                          onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                        >
-                          <User className="h-4 w-4 text-gray-400" />
-                          Profile
-                        </Link>
-                      ) : (
-                        <>
+                        {isAdmin ? (
                           <Link
-                            to={ROUTES.PROFILE}
+                            to={ROUTES.ADMIN_PROFILE}
                             onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
                           >
-                            <User className="h-4 w-4 text-gray-400" />
+                            <User className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
                             Profile
                           </Link>
-                          <Link
-                            to={ROUTES.MY_CAMPAIGNS}
-                            onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <Star className="h-4 w-4 text-gray-400" />
-                            My Campaigns
-                          </Link>
-                          <Link
-                            to={ROUTES.MY_DONATIONS}
-                            onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <Gift className="h-4 w-4 text-gray-400" />
-                            My Donations
-                          </Link>
-                          <Link
-                            to={ROUTES.SETTINGS}
-                            onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
-                          >
-                            <Settings className="h-4 w-4 text-gray-400" />
-                            Settings
-                          </Link>
-                        </>
-                      )}
-                      <div className="border-t border-gray-100 my-1"></div>
-                    </>
-                  ) : null}
+                        ) : (
+                          <>
+                            <Link
+                              to={ROUTES.PROFILE}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
+                            >
+                              <User className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                              Profile
+                            </Link>
+                            <Link
+                              to={ROUTES.MY_CAMPAIGNS}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
+                            >
+                              <Star className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                              My Campaigns
+                            </Link>
+                            <Link
+                              to={ROUTES.MY_DONATIONS}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
+                            >
+                              <Gift className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                              My Donations
+                            </Link>
+                            <Link
+                              to={ROUTES.SETTINGS}
+                              onClick={() => setIsDropdownOpen(false)}
+                              className="group flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-slate-600 hover:text-primary hover:bg-slate-50 transition-colors cursor-pointer rounded-lg"
+                            >
+                              <Settings className="h-4 w-4 text-slate-400 group-hover:text-primary transition-colors" />
+                              Settings
+                            </Link>
+                          </>
+                        )}
+                        <div className="border-t border-slate-100 my-1 mx-2"></div>
+                      </>
+                    ) : null}
 
-                  <button
-                    type="button"
-                    onClick={() => logoutMutation.mutate()}
-                    disabled={logoutMutation.isPending}
-                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    <LogOut className="h-4 w-4 text-red-500" />
-                    {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
-                  </button>
-                </div>
-              </div>
-            )}
+                    <button
+                      type="button"
+                      onClick={() => logoutMutation.mutate()}
+                      disabled={logoutMutation.isPending}
+                      className="group w-full flex items-center gap-2.5 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors cursor-pointer disabled:opacity-50 rounded-lg"
+                    >
+                      <LogOut className="h-4 w-4 text-red-500 group-hover:text-red-600 transition-colors" />
+                      {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

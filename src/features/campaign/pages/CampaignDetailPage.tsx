@@ -193,11 +193,11 @@ export default function CampaignDetailPage() {
 
   const { data: myDonationsResp } = useQuery({
     queryKey: ['myDonations'],
-    queryFn: getMyDonations,
+    queryFn: () => getMyDonations({ size: 100 }),
     enabled: !!user && !!rejectedDonationId,
   });
 
-  const rejectedDonation = myDonationsResp?.result?.find(
+  const rejectedDonation = myDonationsResp?.result?.content?.find(
     (d) => d.id === Number(rejectedDonationId) && d.status === 'REJECTED',
   );
 

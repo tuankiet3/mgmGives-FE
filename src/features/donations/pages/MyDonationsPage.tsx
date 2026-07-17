@@ -13,7 +13,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { getMyDonations } from '@/features/donations/api';
 import DonationRejectReason from '@/features/donations/components/DonationRejectReason';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
@@ -37,6 +37,7 @@ import {
   TableRow,
 } from '@/shared/components/ui/Table';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
+import { useDebounce } from '@/shared/hooks';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
 import { parseUTCDate } from '@/shared/utils/format';
 
@@ -57,12 +58,14 @@ const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
 const PAGE_SIZE = 10;
 
 export default function MyDonationsPage() {
-  // ── Search & filter state (client-side only) ───────────────────────────────
+  // ── Search & filter state ──────────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<DonationType | ''>('');
   const [filterStatus, setFilterStatus] = useState<DonationStatus | ''>('');
   const [filterAnonymous, setFilterAnonymous] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const debouncedSearch = useDebounce(searchQuery, 500);
 
   // ── Retrieve user's donations list ────────────────────────────────────────
   const {
@@ -71,43 +74,41 @@ export default function MyDonationsPage() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: donationQueryKeys.myDonations,
-    queryFn: getMyDonations,
+    queryKey: [
+      ...donationQueryKeys.myDonations,
+      filterType,
+      filterStatus,
+      filterAnonymous,
+      debouncedSearch,
+      currentPage,
+    ],
+    queryFn: () =>
+      getMyDonations({
+        type: filterType || undefined,
+        status: filterStatus || undefined,
+        anonymous: filterAnonymous || undefined,
+        search: debouncedSearch || undefined,
+        page: currentPage - 1, // backend is 0-indexed
+        size: PAGE_SIZE,
+      }),
     staleTime: 5000,
   });
 
-  const donations = response?.result || [];
+  const donations = response?.result?.content || [];
+  const totalElements = response?.result?.totalElements ?? 0;
+  const totalPages = response?.result?.totalPages ?? 1;
 
-  // ── Client-side filtering ──────────────────────────────────────────────────
-  const filteredDonations = useMemo(() => {
-    return donations.filter((d) => {
-      const matchesSearch =
-        searchQuery.trim() === '' ||
-        d.campaignName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        d.transactionId?.toLowerCase().includes(searchQuery.toLowerCase());
+  const hasActiveFilters =
+    searchQuery.trim() !== '' || filterType !== '' || filterStatus !== '' || filterAnonymous;
 
-      const matchesType = filterType === '' || d.type === filterType;
-      const matchesStatus = filterStatus === '' || d.status === filterStatus;
-      const matchesAnonymous = !filterAnonymous || d.isAnonymous;
+  const showNoDonationsAtAll = !hasActiveFilters && totalElements === 0;
+  const showNoResultsFound = hasActiveFilters && totalElements === 0;
 
-      return matchesSearch && matchesType && matchesStatus && matchesAnonymous;
-    });
-  }, [donations, searchQuery, filterType, filterStatus, filterAnonymous]);
-
-  // ── Pagination ─────────────────────────────────────────────────────────────
-  const totalPages = Math.max(1, Math.ceil(filteredDonations.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
-  const paginatedDonations = filteredDonations.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE,
-  );
 
   const goToPage = (page: number) => {
     setCurrentPage(Math.max(1, Math.min(page, totalPages)));
   };
-
-  const hasActiveFilters =
-    searchQuery.trim() !== '' || filterType !== '' || filterStatus !== '' || filterAnonymous;
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -320,7 +321,7 @@ export default function MyDonationsPage() {
       )}
 
       {/* ── SEARCH & FILTER BAR ─────────────────────────────────────────────── */}
-      {!isLoading && !isError && donations.length > 0 && (
+      {!isLoading && !isError && !showNoDonationsAtAll && (
         <section aria-label="Search and filter donations">
           <div className="flex flex-col lg:flex-row gap-4 items-center bg-white p-5 rounded-2xl border border-slate-200/60 shadow-[0_2px_8px_rgba(0,0,0,0.015)] hover:border-slate-300/80 transition-all duration-300">
             {/* Search input */}
@@ -426,9 +427,8 @@ export default function MyDonationsPage() {
           {/* Active filter chips + result count */}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <span className="text-xs text-slate-400">
-              {filteredDonations.length === donations.length
-                ? `${donations.length} donation${donations.length !== 1 ? 's' : ''}`
-                : `${filteredDonations.length} of ${donations.length} donations`}
+              Found <span className="font-semibold text-slate-600">{totalElements}</span> donation
+              {totalElements !== 1 ? 's' : ''}
             </span>
 
             {filterType !== '' && (
@@ -520,7 +520,7 @@ export default function MyDonationsPage() {
             Try again
           </Button>
         </div>
-      ) : donations.length === 0 ? (
+      ) : showNoDonationsAtAll ? (
         /* Empty state — no donations at all */
         <div className="flex flex-col items-center justify-center py-28 rounded-2xl border-2 border-dashed border-slate-200 bg-white text-center px-6 space-y-4">
           <div className="relative" aria-hidden="true">
@@ -539,7 +539,7 @@ export default function MyDonationsPage() {
             </p>
           </div>
         </div>
-      ) : filteredDonations.length === 0 ? (
+      ) : showNoResultsFound ? (
         /* Empty state — no results matching filters */
         <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-dashed border-slate-200 bg-white text-center px-6 space-y-4">
           <div className="rounded-full bg-slate-100 p-4" aria-hidden="true">
@@ -590,7 +590,7 @@ export default function MyDonationsPage() {
               </TableHeader>
 
               <TableBody>
-                {paginatedDonations.map((donation) => (
+                {donations.map((donation) => (
                   <TableRow
                     key={donation.id}
                     className="group border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors duration-150"
@@ -694,15 +694,14 @@ export default function MyDonationsPage() {
 
           {/* ── PAGINATION ──────────────────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 px-1">
-            {/* Record count info */}
-            <p className="text-xs text-slate-400 order-2 sm:order-1">
+            {/* Range info */}
+            <p className="text-sm text-slate-450 order-2 sm:order-1 font-medium">
               Showing{' '}
               <span className="font-medium text-slate-600">
-                {(safePage - 1) * PAGE_SIZE + 1}–
-                {Math.min(safePage * PAGE_SIZE, filteredDonations.length)}
+                {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, totalElements)}
               </span>{' '}
-              of <span className="font-medium text-slate-600">{filteredDonations.length}</span>{' '}
-              donation{filteredDonations.length !== 1 ? 's' : ''}
+              of <span className="font-medium text-slate-600">{totalElements}</span> donation
+              {totalElements !== 1 ? 's' : ''}
             </p>
 
             {/* Page controls */}

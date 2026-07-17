@@ -3,6 +3,8 @@ import type {
   DonationAdminResponseData,
   DonationPayload,
   DonationResponseData,
+  DonationStatus,
+  DonationType,
   PaginatedResponse,
   PayOSPayload,
   PayOSResponseData,
@@ -21,9 +23,17 @@ export async function createDonation(
   return response.data;
 }
 
-export async function getMyDonations(): Promise<StandardApiResponse<DonationResponseData[]>> {
-  const response =
-    await apiClient.get<StandardApiResponse<DonationResponseData[]>>('/donations/me');
+export async function getMyDonations(params?: {
+  status?: DonationStatus | '';
+  type?: DonationType | '';
+  anonymous?: boolean;
+  search?: string;
+  page?: number;
+  size?: number;
+}): Promise<PaginatedResponse<DonationResponseData>> {
+  const response = await apiClient.get<PaginatedResponse<DonationResponseData>>('/donations/me', {
+    params,
+  });
   return response.data;
 }
 
