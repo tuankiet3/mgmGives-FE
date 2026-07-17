@@ -21,6 +21,7 @@ interface CampaignFiltersProps {
   onStatusChange: (status: string) => void;
   priority?: string;
   onPriorityChange?: (priority: string) => void;
+  allowedStatuses?: string[];
 }
 
 export function CampaignFilters({
@@ -31,12 +32,27 @@ export function CampaignFilters({
   onStatusChange,
   priority,
   onPriorityChange,
+  allowedStatuses,
 }: CampaignFiltersProps) {
   const [categorySearch, setCategorySearch] = useState('');
 
   const filteredCategories = categories.filter((c) =>
     c.name.toLowerCase().includes(categorySearch.toLowerCase()),
   );
+
+  const allStatusOptions = [
+    { value: 'ALL', label: 'All statuses' },
+    { value: 'DRAFT', label: 'Draft' },
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'APPROVED', label: 'Approved' },
+    { value: 'IN_PROGRESS', label: 'In Progress' },
+    { value: 'REJECTED', label: 'Rejected' },
+    { value: 'COMPLETED', label: 'Completed' },
+  ];
+
+  const statusOptions = allowedStatuses
+    ? allStatusOptions.filter((opt) => opt.value === 'ALL' || allowedStatuses.includes(opt.value))
+    : allStatusOptions;
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center w-full sm:w-auto">
@@ -133,13 +149,11 @@ export function CampaignFilters({
             </div>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All statuses</SelectItem>
-            <SelectItem value="DRAFT">Draft</SelectItem>
-            <SelectItem value="PENDING">Pending</SelectItem>
-            <SelectItem value="APPROVED">Approved</SelectItem>
-            <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-            <SelectItem value="REJECTED">Rejected</SelectItem>
-            <SelectItem value="COMPLETED">Completed</SelectItem>
+            {statusOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

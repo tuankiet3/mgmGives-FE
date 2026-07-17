@@ -8,8 +8,8 @@ export default function AppLayout() {
   const { data: user } = useAuthUser();
   const { pathname } = useLocation();
   const isInactive = user?.status === 'INACTIVE';
-  const [isHeaderScrolled, setIsHeaderScrolled] = React.useState(false);
   const isCampaignDetailRoute = /^\/campaigns\/[^/]+/.test(pathname);
+  const mainRef = React.useRef<HTMLElement>(null);
 
   React.useEffect(() => {
     // Dynamically lock document root to prevent double outer scrollbars in the app dashboard
@@ -22,22 +22,22 @@ export default function AppLayout() {
     };
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trigger scroll reset on route change
   React.useEffect(() => {
-    void pathname;
-    setIsHeaderScrolled(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [pathname]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#eef5ff] text-slate-950">
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Fixed Top Header */}
-        <Header isAdmin={false} isScrolled={isHeaderScrolled} />
+        <Header isAdmin={false} />
 
         {/* Scrollable Content Area */}
         <main
-          onScroll={(event) => {
-            setIsHeaderScrolled(event.currentTarget.scrollTop > 8);
-          }}
+          ref={mainRef}
           className={
             isCampaignDetailRoute
               ? 'flex-1 overflow-auto bg-[#eef5ff] px-5 pb-5 pt-28 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8'

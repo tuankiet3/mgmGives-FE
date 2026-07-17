@@ -1,14 +1,4 @@
-import {
-  Bell,
-  Compass,
-  Gift,
-  LayoutDashboard,
-  LogOut,
-  Search,
-  Settings,
-  Star,
-  User,
-} from 'lucide-react';
+import { Bell, Compass, Gift, LayoutDashboard, LogOut, Settings, Star, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
@@ -17,7 +7,6 @@ import { useUnreadNotificationsCountQuery } from '@/features/notification/hooks'
 import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
 import { getAvatarUrl } from '@/shared/utils/media';
-import { Input } from './Input';
 import { Logo } from './Logo';
 
 interface HeaderProps {
@@ -25,7 +14,7 @@ interface HeaderProps {
   isScrolled?: boolean;
 }
 
-export default function Header({ isAdmin = false, isScrolled = true }: HeaderProps) {
+export default function Header({ isAdmin = false }: HeaderProps) {
   const { data: user } = useAuthUser();
   const logoutMutation = useLogoutMutation();
   const { pathname } = useLocation();
@@ -66,7 +55,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
   const appNavItems = [
     { label: 'Dashboard', to: ROUTES.DASHBOARD },
     { label: 'Campaigns', to: ROUTES.CAMPAIGNS },
-    { label: 'Join', to: ROUTES.JOINED_CAMPAIGNS },
+    { label: 'Joined', to: ROUTES.JOINED_CAMPAIGNS },
   ];
 
   const isAppNavActive = (to: string) => {
@@ -87,19 +76,8 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
 
   if (isAdmin) {
     return (
-      <header className="h-16 flex items-center justify-between px-8 border-b bg-white shrink-0 z-30">
-        {!isInactive && (
-          <div className="max-w-md w-full relative">
-            <Input
-              type="text"
-              placeholder="Search users, campaigns, donations..."
-              startAdornment={<Search className="h-4 w-4 text-gray-400" />}
-              className="w-full bg-gray-50 border-gray-200 rounded-full h-10"
-            />
-          </div>
-        )}
-
-        <div className={`flex items-center gap-6 ${isInactive ? 'ml-auto' : 'ml-4'}`}>
+      <header className="h-16 flex items-center justify-end px-8 border-b bg-white shrink-0 z-30">
+        <div className="flex items-center gap-6">
           {!isInactive && (
             <div className="relative" ref={notificationRef}>
               <button
@@ -156,7 +134,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl border border-gray-100 shadow-lg py-2 z-50">
+              <div className="absolute right-0 mt-3 w-64 bg-white rounded-xl border border-blue-100 shadow-xl shadow-blue-950/10 py-2 z-50">
                 <div className="px-4 py-2 border-b border-gray-100">
                   <div className="text-sm font-semibold text-gray-900">{user?.fullName}</div>
                   <div className="text-xs text-gray-500 truncate mt-0.5">{user?.email}</div>
@@ -182,7 +160,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                       <Link
                         to={ROUTES.ADMIN_PROFILE}
                         onClick={() => setIsDropdownOpen(false)}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                       >
                         <User className="h-4 w-4 text-gray-400" />
                         Profile
@@ -195,7 +173,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                     type="button"
                     onClick={() => logoutMutation.mutate()}
                     disabled={logoutMutation.isPending}
-                    className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4 text-red-500" />
                     {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}
@@ -210,13 +188,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
   }
 
   return (
-    <header
-      className={`fixed inset-x-0 top-0 z-40 border-b transition-all duration-300 ${
-        isScrolled
-          ? 'border-slate-100 bg-white/95 shadow-sm backdrop-blur'
-          : 'border-transparent bg-transparent'
-      }`}
-    >
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-slate-100 bg-white/95 shadow-sm backdrop-blur transition-all duration-300">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <Link
           to={isAdmin ? ROUTES.ADMIN : ROUTES.DASHBOARD}
@@ -336,7 +308,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                         <Link
                           to={ROUTES.ADMIN_PROFILE}
                           onClick={() => setIsDropdownOpen(false)}
-                          className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                          className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                         >
                           <User className="h-4 w-4 text-gray-400" />
                           Profile
@@ -346,7 +318,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                           <Link
                             to={ROUTES.PROFILE}
                             onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                           >
                             <User className="h-4 w-4 text-gray-400" />
                             Profile
@@ -354,7 +326,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                           <Link
                             to={ROUTES.MY_CAMPAIGNS}
                             onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                           >
                             <Star className="h-4 w-4 text-gray-400" />
                             My Campaigns
@@ -362,7 +334,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                           <Link
                             to={ROUTES.MY_DONATIONS}
                             onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                           >
                             <Gift className="h-4 w-4 text-gray-400" />
                             My Donations
@@ -370,7 +342,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                           <Link
                             to={ROUTES.SETTINGS}
                             onClick={() => setIsDropdownOpen(false)}
-                            className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
+                            className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer"
                           >
                             <Settings className="h-4 w-4 text-gray-400" />
                             Settings
@@ -385,7 +357,7 @@ export default function Header({ isAdmin = false, isScrolled = true }: HeaderPro
                     type="button"
                     onClick={() => logoutMutation.mutate()}
                     disabled={logoutMutation.isPending}
-                    className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50/50 hover:text-red-700 transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4 text-red-500" />
                     {logoutMutation.isPending ? 'Signing out...' : 'Sign out'}

@@ -106,6 +106,7 @@ function FloatingSearchBar({
             onStatusChange={handleStatusChange}
             priority={priorityFilter}
             onPriorityChange={handlePriorityChange}
+            allowedStatuses={['APPROVED', 'IN_PROGRESS', 'COMPLETED']}
           />
         </div>
       </div>

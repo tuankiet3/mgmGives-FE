@@ -1,4 +1,5 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import * as React from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Header } from '@/shared/components/ui';
@@ -8,6 +9,15 @@ import AdminSidebar from './AdminSidebar';
 
 export default function AdminAppLayout() {
   const { data: user, isLoading } = useAuthUser();
+  const { pathname } = useLocation();
+  const mainRef = React.useRef<HTMLElement>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trigger scroll reset on route change
+  React.useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [pathname]);
 
   if (isLoading) {
     return (
@@ -33,7 +43,7 @@ export default function AdminAppLayout() {
         <Header isAdmin={true} />
 
         {/* Scrollable Content Area */}
-        <main className="flex-1 overflow-auto p-6 lg:p-8">
+        <main ref={mainRef} className="flex-1 overflow-auto p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
