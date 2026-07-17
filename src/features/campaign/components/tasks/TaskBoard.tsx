@@ -668,7 +668,7 @@ export function TaskBoard({
   const [activeId, setActiveId] = useState<number | null>(null);
   const [createTaskStatus, setCreateTaskStatus] = useState<TaskStatus>('TODO');
   const [activeMenuColumnId, setActiveMenuColumnId] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [isMovingAll, setIsMovingAll] = useState(false);
   const [attachmentMenuId, setAttachmentMenuId] = useState<number | null>(null);
   const colorblindStorageKey = getColorblindStorageKey(currentUser?.id);
@@ -966,17 +966,42 @@ export function TaskBoard({
     }
   };
 
-  const handleAttachmentUpload = async (task: Task, file?: File) => {
-    if (!file) return;
+  const handleAttachmentUpload = async (task: Task, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const fileArray = Array.from(files);
+    let successCount = 0;
+    let failCount = 0;
     try {
-      setUploadProgress(0);
-      await uploadTaskAttachment(task.id, file, (event) => {
-        if (event.total) setUploadProgress(Math.round((event.loaded * 100) / event.total));
-      });
+      for (let i = 0; i < fileArray.length; i++) {
+        const file = fileArray[i];
+        if (!file) continue;
+        setUploadProgress(`${i + 1}/${fileArray.length} (0%)`);
+        try {
+          await uploadTaskAttachment(task.id, file, (event) => {
+            if (event.total) {
+              const percent = Math.round((event.loaded * 100) / event.total);
+              setUploadProgress(`${i + 1}/${fileArray.length} (${percent}%)`);
+            }
+          });
+          successCount++;
+        } catch {
+          failCount++;
+        }
+      }
       await refreshTasks();
-      toast.success('Attachment uploaded.');
-    } catch {
-      toast.error('Attachment upload failed. Check its type and size.');
+      if (successCount > 0 && failCount === 0) {
+        toast.success(
+          successCount === 1
+            ? 'Attachment uploaded.'
+            : `Successfully uploaded ${successCount} attachments.`,
+        );
+      } else if (successCount > 0 && failCount > 0) {
+        toast.warning(
+          `Uploaded ${successCount} attachments, but ${failCount} failed. Check types/sizes.`,
+        );
+      } else if (failCount > 0) {
+        toast.error('All attachment uploads failed. Check file types and sizes.');
+      }
     } finally {
       setUploadProgress(null);
     }
@@ -1689,14 +1714,15 @@ export function TaskBoard({
                       (isCampaignAdmin ||
                         lastViewingTask.assignees.some((user) => user.id === currentUser?.id)) && (
                         <label className="cursor-pointer rounded-lg bg-primary/10 px-3 py-1.5 text-[10px] font-bold text-primary hover:bg-primary/15">
-                          {uploadProgress === null ? 'Upload file' : `Uploading ${uploadProgress}%`}
+                          {uploadProgress === null ? 'Upload file' : `Uploading ${uploadProgress}`}
                           <input
                             type="file"
+                            multiple
                             className="hidden"
                             disabled={uploadProgress !== null}
                             accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain"
                             onChange={(event) => {
-                              void handleAttachmentUpload(lastViewingTask, event.target.files?.[0]);
+                              void handleAttachmentUpload(lastViewingTask, event.target.files);
                               event.currentTarget.value = '';
                             }}
                           />
