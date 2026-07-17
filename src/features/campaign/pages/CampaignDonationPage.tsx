@@ -174,6 +174,9 @@ export default function CampaignDonationPage() {
 
   const [isUploadingProof, setIsUploadingProof] = useState(false);
 
+  const [manualIdempotencyKey, setManualIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [goodsIdempotencyKey, setGoodsIdempotencyKey] = useState(() => crypto.randomUUID());
+
   const handleProofImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -425,19 +428,23 @@ export default function CampaignDonationPage() {
 
     try {
       setIsSubmittingManualQR(true);
-      const res = await createDonation({
-        campaignId,
-        donationType: 'MONEY',
-        amount,
-        transactionDescription,
-        anonymous,
-        message: message.trim() || undefined,
-      });
+      const res = await createDonation(
+        {
+          campaignId,
+          donationType: 'MONEY',
+          amount,
+          transactionDescription,
+          anonymous,
+          message: message.trim() || undefined,
+        },
+        manualIdempotencyKey,
+      );
 
       if (res.success && res.result) {
         setCreatedDonationId(res.result.id);
         setTransactionDescription(res.result.transactionDescription || '');
         setManualStep(2);
+        setManualIdempotencyKey(crypto.randomUUID());
         toast.success('Donation initiated! Please complete your transfer.');
       } else {
         toast.error(res.message || 'Failed to initiate donation.');
@@ -513,6 +520,7 @@ export default function CampaignDonationPage() {
   };
 
   const handleCancelManualTransfer = async () => {
+    setManualIdempotencyKey(crypto.randomUUID());
     if (!createdDonationId) {
       setManualStep(1);
       return;
@@ -575,9 +583,10 @@ export default function CampaignDonationPage() {
         deliveryMethod,
       };
 
-      const res = await createDonation(payload);
+      const res = await createDonation(payload, goodsIdempotencyKey);
 
       if (res.success) {
+        setGoodsIdempotencyKey(crypto.randomUUID());
         refreshAfterConfirmedDonation();
         navigate(`/campaigns/${campaignId}`);
         return;
@@ -590,6 +599,19 @@ export default function CampaignDonationPage() {
     } finally {
       setIsSubmittingGoods(false);
     }
+  };
+
+  const handleBackToDetail = async () => {
+    const donationIdToCancel = createdDonationId || payOSInfo?.donationId;
+    if (donationIdToCancel) {
+      try {
+        await cancelPayOSDonation(donationIdToCancel);
+        toast.error('You have cancelled the donation.');
+      } catch (err) {
+        console.error('Failed to cancel donation on back navigation:', err);
+      }
+    }
+    navigate(`/campaigns/${campaignId}`);
   };
 
   if (loading) {
@@ -637,13 +659,20 @@ export default function CampaignDonationPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
-        <Link
-          to={`/campaigns/${campaignId}`}
-          className="h-9 w-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+        <button
+          type="button"
+          onClick={handleBackToDetail}
+          className="h-9 w-9 rounded-lg border border-gray-200 bg-white flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <span className="text-xs font-semibold text-gray-400">Back to Campaign Detail</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleBackToDetail}
+          className="text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors cursor-pointer bg-transparent border-none p-0"
+        >
+          Back to Campaign Detail
+        </button>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white shadow-lg overflow-hidden">
@@ -1305,10 +1334,10 @@ export default function CampaignDonationPage() {
                   <div className="pt-2">
                     <Button
                       type="submit"
-                      disabled={!amount || amount <= 0}
+                      disabled={isSubmittingManualQR || !amount || amount <= 0}
                       className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Proceed to Transfer
+                      {isSubmittingManualQR ? 'Initiating Transfer...' : 'Proceed to Transfer'}
                     </Button>
                   </div>
                 </form>

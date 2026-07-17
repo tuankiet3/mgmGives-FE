@@ -15,10 +15,13 @@ import apiClient from '@/lib/apiClient';
 // User Actions
 export async function createDonation(
   payload: DonationPayload,
+  idempotencyKey?: string,
 ): Promise<StandardApiResponse<DonationResponseData>> {
+  const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
   const response = await apiClient.post<StandardApiResponse<DonationResponseData>>(
     '/donations',
     payload,
+    { headers },
   );
   return response.data;
 }

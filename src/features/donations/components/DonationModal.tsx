@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { NumericFormat } from 'react-number-format';
 import { toast } from 'sonner';
@@ -42,6 +43,8 @@ export function DonationModal({
   onSuccess,
   prefillMoneyOnly = false,
 }: DonationModalProps) {
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+
   const {
     register,
     handleSubmit,
@@ -63,6 +66,12 @@ export function DonationModal({
   const queryClient = useQueryClient();
   const donationType = watch('donationType');
   const amount = watch('amount');
+
+  useEffect(() => {
+    if (isOpen) {
+      setIdempotencyKey(crypto.randomUUID());
+    }
+  }, [isOpen]);
 
   const onSubmit = async (data: DonationFormValues) => {
     if (data.donationType === 'MONEY' && !data.amount) {
@@ -87,7 +96,7 @@ export function DonationModal({
         transactionId: data.transactionId,
       };
 
-      const res = await createDonation(payload);
+      const res = await createDonation(payload, idempotencyKey);
 
       if (res.success) {
         toast.success(res.message || 'Donation submitted successfully!');
@@ -97,6 +106,7 @@ export function DonationModal({
         queryClient.invalidateQueries({ queryKey: ['campaigns'] });
 
         reset();
+        setIdempotencyKey(crypto.randomUUID());
 
         if (onSuccess) {
           onSuccess(data.amount);
