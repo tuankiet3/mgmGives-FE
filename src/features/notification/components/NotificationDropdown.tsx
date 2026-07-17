@@ -19,6 +19,8 @@ function getNotificationIcon(type: string): string {
   switch (type) {
     case 'CAMPAIGN_ANNOUNCEMENT':
       return '📢';
+    case 'ANNOUNCEMENT_REPLY':
+      return '💬';
     case 'DONATION_CONFIRMED':
       return '💖';
     case 'CAMPAIGN_DONATION_CONFIRMED':

@@ -52,6 +52,9 @@ function getNotificationToastContent(notification: NotificationPayload) {
         description: `"${notification.message}"`,
       };
 
+    case 'ANNOUNCEMENT_REPLY':
+      return { title: `💬 ${notification.title}`, description: notification.message };
+
     case 'TASK_ASSIGNED':
       return { title: `📋 ${notification.title}`, description: notification.message };
 
@@ -93,6 +96,12 @@ function invalidateRelatedQueries(notification: NotificationPayload, queryClient
     case 'CAMPAIGN_ANNOUNCEMENT':
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
       queryClient.invalidateQueries({ queryKey: ['campaign'] });
+      break;
+
+    case 'ANNOUNCEMENT_REPLY':
+      queryClient.invalidateQueries({ queryKey: ['announcement-replies'] });
+      queryClient.invalidateQueries({ queryKey: ['announcement-reply-context'] });
+      queryClient.invalidateQueries({ queryKey: ['announcements'] });
       break;
 
     case 'TASK_ASSIGNED':
