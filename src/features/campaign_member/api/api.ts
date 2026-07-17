@@ -1,4 +1,7 @@
-import type { JoinedCampaignResponse } from '@/features/campaign_member/types/types';
+import type {
+  JoinedCampaignResponse,
+  UnjoinRequestResponse,
+} from '@/features/campaign_member/types/types';
 import { apiClient } from '@/lib/apiClient';
 import type { ApiResponse, PageResponse } from '@/shared/types';
 
@@ -33,4 +36,30 @@ export async function getJoinedCampaigns({
     },
   );
   return response.data.result;
+}
+
+export async function getUnjoinRequests(
+  campaignId: number,
+  page = 0,
+  size = 10,
+): Promise<PageResponse<UnjoinRequestResponse>> {
+  const response = await apiClient.get<ApiResponse<PageResponse<UnjoinRequestResponse>>>(
+    `campaigns/${campaignId}/members/unjoin-requests`,
+    { params: { page, size } },
+  );
+  return response.data.result;
+}
+
+export async function approveUnjoinRequest(campaignId: number, userId: number): Promise<void> {
+  await apiClient.put(`campaigns/${campaignId}/members/${userId}/unjoin-request/approve`);
+}
+
+export async function rejectUnjoinRequest(
+  campaignId: number,
+  userId: number,
+  reason: string,
+): Promise<void> {
+  await apiClient.put(`campaigns/${campaignId}/members/${userId}/unjoin-request/reject`, {
+    reason,
+  });
 }

@@ -29,6 +29,12 @@ function getNotificationIcon(type: string): string {
       return '🔔';
     case 'TASK_ASSIGNED':
       return '📋';
+    case 'CAMPAIGN_UNJOIN_REQUESTED':
+      return '⏳';
+    case 'CAMPAIGN_UNJOIN_APPROVED':
+      return '👋';
+    case 'CAMPAIGN_UNJOIN_REJECTED':
+      return '🙅';
     default:
       return '🔔';
   }

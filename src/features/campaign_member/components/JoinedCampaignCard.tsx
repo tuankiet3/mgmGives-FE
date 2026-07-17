@@ -1,10 +1,13 @@
-import { CalendarDays, Loader2, LogOut, UserCheck } from 'lucide-react';
+import { CalendarDays, Hourglass, Loader2, LogOut, UserCheck } from 'lucide-react';
+import type React from 'react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { CampaignCard, type CampaignPriority, type CampaignStatus } from '@/features/campaign';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { formatDate, formatLabel } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
+import { useCancelUnjoinRequest } from '../hooks/hooks';
 import type { JoinedCampaignResponse } from '../types/types';
 
 interface JoinedCampaignCardProps {
@@ -15,6 +18,7 @@ interface JoinedCampaignCardProps {
 
 export function JoinedCampaignCard({ campaign, onLeave, isLeaving }: JoinedCampaignCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const cancelUnjoinMutation = useCancelUnjoinRequest();
 
   const {
     campaignId,
@@ -32,10 +36,19 @@ export function JoinedCampaignCard({ campaign, onLeave, isLeaving }: JoinedCampa
     role,
     coverImageUrl,
     categories,
+    hasPendingUnjoinRequest,
   } = campaign;
 
   const isEnded = status === 'COMPLETED';
   const isCampaignAdmin = role === 'CAMPAIGN_ADMIN';
+
+  const handleCancelUnjoin = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    cancelUnjoinMutation.mutate(campaignId, {
+      onSuccess: () => toast.success('Unjoin request cancelled'),
+      onError: () => toast.error('Failed to cancel unjoin request'),
+    });
+  };
 
   // Map JoinedCampaignResponse → Campaign shape expected by CampaignCard.
   // coverImage must be a fully-resolved URL (same as mapCampaignResponseToCampaign).
@@ -91,6 +104,25 @@ export function JoinedCampaignCard({ campaign, onLeave, isLeaving }: JoinedCampa
   // rather than shown disabled — `false` also prevents CampaignCard's Donate-button fallback.
   const actionSlot = isCampaignAdmin ? (
     false
+  ) : hasPendingUnjoinRequest ? (
+    <Button
+      variant="outline"
+      className="flex-1 border-amber-400 bg-amber-50/70 text-amber-700 hover:bg-amber-100"
+      disabled={cancelUnjoinMutation.isPending}
+      onClick={handleCancelUnjoin}
+    >
+      {cancelUnjoinMutation.isPending ? (
+        <>
+          <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
+          Cancelling…
+        </>
+      ) : (
+        <>
+          <Hourglass className="h-4 w-4 mr-1.5" />
+          Pending approval · Cancel
+        </>
+      )}
+    </Button>
   ) : (
     <>
       <Button

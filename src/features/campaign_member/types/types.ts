@@ -1,5 +1,13 @@
 import type { Category } from '@/features/category';
 
+export interface UnjoinRequestResponse {
+  userId: number;
+  userName: string;
+  userAvatarUrl: string | null;
+  requestedAt: string;
+  activeTaskCount: number;
+}
+
 export interface JoinedCampaignResponse {
   campaignId: number;
   title: string;
@@ -16,4 +24,5 @@ export interface JoinedCampaignResponse {
   joinedAt: string;
   coverImageUrl?: string | null;
   categories?: Category[];
+  hasPendingUnjoinRequest?: boolean;
 }

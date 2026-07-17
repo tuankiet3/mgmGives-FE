@@ -25,6 +25,7 @@ export const ROUTES = {
   CAMPAIGN_DONATE: '/campaigns/:id/donate',
   CAMPAIGN_RESULT: '/campaigns/:id/result',
   CAMPAIGN_APPROVALS: '/campaigns/:id/approvals',
+  CAMPAIGN_UNJOIN_REQUESTS: '/campaigns/:id/unjoin-requests',
   CAMPAIGN_ANNOUNCEMENT_DETAIL: '/campaigns/:campaignId/announcements/:announcementId',
   CAMPAIGN_TASKS: '/campaigns/:campaignId/tasks',
 

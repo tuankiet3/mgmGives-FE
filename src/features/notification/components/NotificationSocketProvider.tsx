@@ -55,6 +55,15 @@ function getNotificationToastContent(notification: NotificationPayload) {
     case 'TASK_ASSIGNED':
       return { title: `📋 ${notification.title}`, description: notification.message };
 
+    case 'CAMPAIGN_UNJOIN_REQUESTED':
+      return { title: `⏳ ${notification.title}`, description: notification.message };
+
+    case 'CAMPAIGN_UNJOIN_APPROVED':
+      return { title: `👋 ${notification.title}`, description: notification.message };
+
+    case 'CAMPAIGN_UNJOIN_REJECTED':
+      return { title: `🙅 ${notification.title}`, description: notification.message };
+
     default:
       return { title: notification.title, description: notification.message };
   }
@@ -88,6 +97,18 @@ function invalidateRelatedQueries(notification: NotificationPayload, queryClient
 
     case 'TASK_ASSIGNED':
       queryClient.invalidateQueries({ queryKey: ['campaign-tasks'] });
+      break;
+
+    case 'CAMPAIGN_UNJOIN_REQUESTED':
+      queryClient.invalidateQueries({ queryKey: ['unjoin-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign'] });
+      break;
+
+    case 'CAMPAIGN_UNJOIN_APPROVED':
+    case 'CAMPAIGN_UNJOIN_REJECTED':
+      queryClient.invalidateQueries({ queryKey: ['joined-campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
       break;
 
     default:

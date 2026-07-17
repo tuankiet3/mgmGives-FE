@@ -7,7 +7,10 @@ export type NotificationType =
   | 'CAMPAIGN_RESULT_POSTED'
   | 'CAMPAIGN_ANNOUNCEMENT'
   | 'TASK_ASSIGNED'
-  | 'CAMPAIGN_STATUS_CHANGED';
+  | 'CAMPAIGN_STATUS_CHANGED'
+  | 'CAMPAIGN_UNJOIN_REQUESTED'
+  | 'CAMPAIGN_UNJOIN_APPROVED'
+  | 'CAMPAIGN_UNJOIN_REJECTED';
 
 export interface NotificationPayload {
   notificationId: number;

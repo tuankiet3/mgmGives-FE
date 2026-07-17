@@ -7,6 +7,7 @@ import {
   FileText,
   Flag,
   Heart,
+  Hourglass,
   Pencil,
   Share2,
   ShieldCheck,
@@ -20,6 +21,7 @@ import { toast } from 'sonner';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import { useAuthUser } from '@/features/auth/hooks';
 import {
+  cancelUnjoinRequest,
   followCampaign,
   joinCampaign,
   unfollowCampaign,
@@ -31,6 +33,7 @@ import {
   useEndCampaignMutation,
 } from '@/features/campaign/hooks/useCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
+import { useUnjoinRequests } from '@/features/campaign_member/hooks/hooks';
 import { getCampaignDonations } from '@/features/donations/api';
 import type { DonationResponseData } from '@/features/donations/types/types';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
@@ -56,8 +59,10 @@ export function CampaignDetailSidebar({
   const { data: user } = useAuthUser();
   const [isFollowed, setIsFollowed] = useState(campaign.isFollowed || false);
   const [isJoined, setIsJoined] = useState(campaign.isJoined || false);
+  const [isUnjoinPending, setIsUnjoinPending] = useState(campaign.hasPendingUnjoinRequest || false);
   const [isToggling, setIsToggling] = useState(false);
   const [isTogglingJoin, setIsTogglingJoin] = useState(false);
+  const [isCancellingUnjoin, setIsCancellingUnjoin] = useState(false);
   const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
   const [showUnjoinConfirm, setShowUnjoinConfirm] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -80,6 +85,9 @@ export function CampaignDetailSidebar({
     enabled: isCampaignAdmin,
     placeholderData: keepPreviousData,
   });
+
+  const { data: unjoinRequestsPage } = useUnjoinRequests(campaign.id, 0, 1, isCampaignAdmin);
+  const pendingUnjoinRequestsCount = unjoinRequestsPage?.totalElements ?? 0;
 
   const isEditable = campaign.isEditable;
   const isDeletable =
@@ -132,7 +140,10 @@ export function CampaignDetailSidebar({
     if (campaign.isJoined !== undefined) {
       setIsJoined(campaign.isJoined);
     }
-  }, [campaign.isFollowed, campaign.isJoined]);
+    if (campaign.hasPendingUnjoinRequest !== undefined) {
+      setIsUnjoinPending(campaign.hasPendingUnjoinRequest);
+    }
+  }, [campaign.isFollowed, campaign.isJoined, campaign.hasPendingUnjoinRequest]);
 
   const endDate = new Date(campaign.endDate || Date.now() + 86400000 * 30);
   const daysLeft = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
@@ -260,28 +271,64 @@ export function CampaignDetailSidebar({
   const handleConfirmUnjoin = async () => {
     setIsTogglingJoin(true);
     try {
-      await unjoinCampaign(campaign.id);
-      setIsJoined(false);
-      queryClient.setQueryData(
-        campaignQueryKeys.detail(String(campaign.id)),
-        (oldData: ApiResponse<CampaignResponse> | undefined) => {
-          if (!oldData?.result) return oldData;
-          return {
-            ...oldData,
-            result: {
-              ...oldData.result,
-              isJoined: false,
-              volunteersCount: Math.max(0, (oldData.result.volunteersCount || 0) - 1),
-            },
-          };
-        },
-      );
-      toast.success('Unjoined campaign volunteer');
+      const result = await unjoinCampaign(campaign.id);
+      if (result.status === 'PENDING_APPROVAL') {
+        setIsUnjoinPending(true);
+        queryClient.setQueryData(
+          campaignQueryKeys.detail(String(campaign.id)),
+          (oldData: ApiResponse<CampaignResponse> | undefined) => {
+            if (!oldData?.result) return oldData;
+            return {
+              ...oldData,
+              result: { ...oldData.result, hasPendingUnjoinRequest: true },
+            };
+          },
+        );
+        toast.info('You still have an assigned task. Your unjoin request needs admin approval.');
+      } else {
+        setIsJoined(false);
+        queryClient.setQueryData(
+          campaignQueryKeys.detail(String(campaign.id)),
+          (oldData: ApiResponse<CampaignResponse> | undefined) => {
+            if (!oldData?.result) return oldData;
+            return {
+              ...oldData,
+              result: {
+                ...oldData.result,
+                isJoined: false,
+                hasPendingUnjoinRequest: false,
+                volunteersCount: Math.max(0, (oldData.result.volunteersCount || 0) - 1),
+              },
+            };
+          },
+        );
+        toast.success('Unjoined campaign volunteer');
+      }
       setShowUnjoinConfirm(false);
     } catch (_error) {
       toast.error('Failed to unjoin campaign');
     } finally {
       setIsTogglingJoin(false);
+    }
+  };
+
+  const handleCancelUnjoinRequest = async () => {
+    setIsCancellingUnjoin(true);
+    try {
+      await cancelUnjoinRequest(campaign.id);
+      setIsUnjoinPending(false);
+      queryClient.setQueryData(
+        campaignQueryKeys.detail(String(campaign.id)),
+        (oldData: ApiResponse<CampaignResponse> | undefined) => {
+          if (!oldData?.result) return oldData;
+          return { ...oldData, result: { ...oldData.result, hasPendingUnjoinRequest: false } };
+        },
+      );
+      toast.success('Unjoin request cancelled');
+    } catch (_error) {
+      toast.error('Failed to cancel unjoin request');
+    } finally {
+      setIsCancellingUnjoin(false);
     }
   };
 
@@ -383,6 +430,37 @@ export function CampaignDetailSidebar({
                 >
                   <ShieldCheck className="h-4 w-4" />
                   Review Approvals
+                </button>
+              </div>
+            )}
+
+            {isCampaignAdmin && pendingUnjoinRequestsCount > 0 && (
+              <div className="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 rounded-xl border border-border/60 bg-card p-4">
+                <div className="flex flex-1 min-h-14 items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                    <Hourglass className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Pending unjoin requests
+                    </p>
+                    <p className="text-sm font-bold text-foreground tabular-nums">
+                      {pendingUnjoinRequestsCount}{' '}
+                      <span className="font-normal text-muted-foreground">
+                        request{pendingUnjoinRequestsCount === 1 ? '' : 's'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(ROUTES.CAMPAIGN_UNJOIN_REQUESTS.replace(':id', String(campaign.id)))
+                  }
+                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-amber-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+                >
+                  <Hourglass className="h-4 w-4" />
+                  Review Unjoin Requests
                 </button>
               </div>
             )}
@@ -496,24 +574,42 @@ export function CampaignDetailSidebar({
               <Heart className="h-4 w-4 fill-current" /> Support Our Cause
             </button>
           )}
-          {!isEnded && !isOwnCampaign && (
-            <button
-              type="button"
-              onClick={handleToggleJoin}
-              disabled={isTogglingJoin}
-              aria-label={
-                isJoined ? 'Joined as volunteer. Leave volunteer team' : 'Join as volunteer'
-              }
-              title={isJoined ? 'Click to leave the volunteer team' : undefined}
-              className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
-                isJoined
-                  ? 'border border-blue-500 bg-white/75 text-blue-600 hover:bg-blue-50/70'
-                  : 'border border-transparent bg-white/75 text-[#102820] hover:bg-white'
-              }`}
-            >
-              <Users className="h-4 w-4" />
-              {isJoined ? "You're a Volunteer" : 'Join as Volunteer'}
-            </button>
+          {!isEnded && !isOwnCampaign && isJoined && isUnjoinPending ? (
+            <div className="flex h-11 items-center justify-between gap-2 rounded-full border border-amber-400 bg-amber-50/70 px-4 text-xs font-semibold text-amber-700">
+              <span className="inline-flex items-center gap-2">
+                <Hourglass className="h-4 w-4" />
+                Pending admin approval
+              </span>
+              <button
+                type="button"
+                onClick={handleCancelUnjoinRequest}
+                disabled={isCancellingUnjoin}
+                className="text-amber-700 underline decoration-dotted underline-offset-2 hover:text-amber-900 disabled:opacity-50"
+              >
+                {isCancellingUnjoin ? 'Cancelling…' : 'Cancel request'}
+              </button>
+            </div>
+          ) : (
+            !isEnded &&
+            !isOwnCampaign && (
+              <button
+                type="button"
+                onClick={handleToggleJoin}
+                disabled={isTogglingJoin}
+                aria-label={
+                  isJoined ? 'Joined as volunteer. Leave volunteer team' : 'Join as volunteer'
+                }
+                title={isJoined ? 'Click to leave the volunteer team' : undefined}
+                className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                  isJoined
+                    ? 'border border-blue-500 bg-white/75 text-blue-600 hover:bg-blue-50/70'
+                    : 'border border-transparent bg-white/75 text-[#102820] hover:bg-white'
+                }`}
+              >
+                <Users className="h-4 w-4" />
+                {isJoined ? "You're a Volunteer" : 'Join as Volunteer'}
+              </button>
+            )
           )}
         </div>
       </aside>
@@ -538,7 +634,9 @@ export function CampaignDetailSidebar({
         confirmLabel="Unjoin"
         isPending={isTogglingJoin}
       >
-        Are you sure you want to unjoin as a volunteer for this campaign?
+        Are you sure you want to unjoin as a volunteer for this campaign? If you still have an
+        assigned task, this will send a request that requires admin approval instead of leaving
+        immediately.
       </ConfirmDialog>
 
       <ConfirmDialog

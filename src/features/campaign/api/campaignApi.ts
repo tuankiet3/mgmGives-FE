@@ -17,6 +17,7 @@ import type {
   CampaignResponse,
   CampaignStatus,
   CreateCampaignMeetingRequest,
+  UnjoinCampaignResponse,
   UpdateCampaignMeetingNotesRequest,
   UpdateCampaignMeetingRequest,
 } from '../types';
@@ -131,8 +132,15 @@ export const joinCampaign = async (campaignId: number): Promise<void> => {
   await apiClient.post(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`);
 };
 
-export const unjoinCampaign = async (campaignId: number): Promise<void> => {
-  await apiClient.delete(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`);
+export const unjoinCampaign = async (campaignId: number): Promise<UnjoinCampaignResponse> => {
+  const response = await apiClient.delete<ApiResponse<UnjoinCampaignResponse>>(
+    `${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members`,
+  );
+  return response.data.result;
+};
+
+export const cancelUnjoinRequest = async (campaignId: number): Promise<void> => {
+  await apiClient.delete(`${API_ENDPOINTS.CAMPAIGN.BASE}/${campaignId}/members/unjoin-request`);
 };
 
 export const uploadCampaignMedia = async (
@@ -325,6 +333,7 @@ export const campaignApi = {
   unfollowCampaign,
   joinCampaign,
   unjoinCampaign,
+  cancelUnjoinRequest,
   uploadCampaignMedia,
   deleteCampaignMedia,
   getCampaignMeetings,

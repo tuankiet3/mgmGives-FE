@@ -11,6 +11,7 @@ import {
   CampaignDetailPage,
   CampaignDonationPage,
   CampaignTaskBoardPage,
+  CampaignUnjoinRequestsPage,
 } from '@/features/campaign';
 import CampaignFinalReportPage from '@/features/campaign/pages/CampaignFinalReportPage';
 import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
@@ -100,6 +101,10 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.CAMPAIGN_APPROVALS,
             element: <CampaignDetailApprovalsPage />,
+          },
+          {
+            path: ROUTES.CAMPAIGN_UNJOIN_REQUESTS,
+            element: <CampaignUnjoinRequestsPage />,
           },
           {
             path: ROUTES.CAMPAIGN_RESULT,

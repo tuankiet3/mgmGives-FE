@@ -82,12 +82,16 @@ export function JoinedCampaignsPage() {
 
   function handleLeave(campaignId: number, { onDone }: { onDone: () => void }) {
     unjoinMutation.mutate(campaignId, {
-      onSuccess: () => {
-        toast.success('Left campaign');
-        onDone();
-        if (campaigns.length === 1 && page > 0) {
-          setPage((currentPage) => Math.max(currentPage - 1, 0));
+      onSuccess: (result) => {
+        if (result.status === 'PENDING_APPROVAL') {
+          toast.info('You still have an assigned task. Your unjoin request needs admin approval.');
+        } else {
+          toast.success('Left campaign');
+          if (campaigns.length === 1 && page > 0) {
+            setPage((currentPage) => Math.max(currentPage - 1, 0));
+          }
         }
+        onDone();
       },
       onError: () => {
         toast.error('Failed to leave campaign');

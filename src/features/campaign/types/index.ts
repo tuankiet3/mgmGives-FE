@@ -34,6 +34,12 @@ export interface Campaign {
 
 export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
 
+export type UnjoinCampaignStatus = 'LEFT' | 'PENDING_APPROVAL';
+
+export interface UnjoinCampaignResponse {
+  status: UnjoinCampaignStatus;
+}
+
 export interface CampaignMedia {
   id: number;
   url: string;
@@ -71,6 +77,7 @@ export interface CampaignResponse {
   isFollowed?: boolean;
   updatedAt?: string;
   isJoined?: boolean;
+  hasPendingUnjoinRequest?: boolean;
   volunteersCount?: number;
   medias?: CampaignMediaResponse[];
   slug?: string;
