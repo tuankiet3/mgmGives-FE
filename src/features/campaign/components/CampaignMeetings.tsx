@@ -33,6 +33,7 @@ import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
+import { API_URL } from '@/shared/env';
 import { cn } from '@/shared/utils/cn';
 import {
   isMeetingTimeConflictError,
@@ -171,7 +172,7 @@ const getMeetingAttachmentMediaUrl = (url: string) => {
     .replace(/^\/+/, '')
     .replace(/^api\/media\//, '')
     .replace(/^media\//, '');
-  const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  const apiUrl = API_URL;
 
   if (apiUrl.endsWith('/api')) {
     return `${apiUrl}/media/${mediaPath}`;

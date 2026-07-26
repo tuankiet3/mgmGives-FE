@@ -40,6 +40,7 @@ import {
   TableRow,
 } from '@/shared/components/ui/Table';
 import { parseUTCDate } from '@/shared/utils/format';
+import { getMediaUrl } from '@/shared/utils/media';
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
@@ -597,18 +598,12 @@ export const CampaignDetailApprovals = ({ campaignId }: CampaignDetailApprovalsP
                 <button
                   type="button"
                   onClick={() =>
-                    setPreviewImageUrl(
-                      `${
-                        import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
-                      }/media/${detailDonation.transactionProofUrl}`,
-                    )
+                    setPreviewImageUrl(getMediaUrl(detailDonation.transactionProofUrl))
                   }
                   className="w-full relative border border-slate-200 hover:border-slate-300 rounded-2xl overflow-hidden bg-slate-50 flex items-center justify-center p-2 group shadow-xs cursor-zoom-in transition-colors"
                 >
                   <img
-                    src={`${
-                      import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
-                    }/media/${detailDonation.transactionProofUrl}`}
+                    src={getMediaUrl(detailDonation.transactionProofUrl)}
                     alt="Receipt Proof"
                     className="max-w-full max-h-[220px] object-contain rounded-xl"
                   />

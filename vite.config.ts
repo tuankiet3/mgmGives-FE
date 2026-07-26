@@ -6,6 +6,23 @@ import { defineConfig, loadEnv } from 'vite';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
+  if (mode === 'production') {
+    const apiUrl = env.VITE_API_URL?.trim();
+    if (!apiUrl) {
+      throw new Error('VITE_API_URL must be configured for production builds');
+    }
+
+    const parsedApiUrl = new URL(apiUrl);
+    if (parsedApiUrl.protocol !== 'https:') {
+      throw new Error('VITE_API_URL must use HTTPS for production builds');
+    }
+
+    const webSocketUrl = env.VITE_WS_URL?.trim();
+    if (webSocketUrl && new URL(webSocketUrl).protocol !== 'https:') {
+      throw new Error('VITE_WS_URL must use HTTPS for production builds');
+    }
+  }
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {

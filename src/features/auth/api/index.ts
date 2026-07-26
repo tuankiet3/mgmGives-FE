@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
+import { BACKEND_ORIGIN } from '@/shared/env';
 import type {
   AuthUser,
   ForgotPasswordPayload,
@@ -19,13 +20,7 @@ export const loginUser = async (payload: LoginPayload): Promise<void> => {
   await apiClient.post(API_ENDPOINTS.AUTH.LOGIN, payload);
 };
 
-const getBackendOrigin = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-  return apiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
-};
-
-export const getGoogleOAuthLoginUrl = () =>
-  `${getBackendOrigin()}/${API_ENDPOINTS.AUTH.OAUTH2_GOOGLE}`;
+export const getGoogleOAuthLoginUrl = () => `${BACKEND_ORIGIN}/${API_ENDPOINTS.AUTH.OAUTH2_GOOGLE}`;
 
 export const setGoogleOAuthRedirectCookie = (redirectPath: string | null) => {
   if (!redirectPath?.startsWith('/') || redirectPath.startsWith('//')) return;

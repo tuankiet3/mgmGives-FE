@@ -17,6 +17,7 @@ import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import { ROUTES } from '@/shared/constants/routes';
+import { API_URL } from '@/shared/env';
 import { formatCurrency } from '@/shared/utils/currency';
 import { formatDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
@@ -63,8 +64,7 @@ export function CampaignFinalReportBody({
   const [isShareOpen, setIsShareOpen] = useState(false);
   const donationsProps = useCampaignDonations(String(campaign.id));
 
-  const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-  const pdfUrl = `${apiBaseUrl}/${API_ENDPOINTS.CAMPAIGN.RESULT_PDF(campaign.id)}`;
+  const pdfUrl = `${API_URL}/${API_ENDPOINTS.CAMPAIGN.RESULT_PDF(campaign.id)}`;
 
   const galleryMedia = (campaignResult.media ?? []).filter((m) => !m.isCover && !!m.url);
 

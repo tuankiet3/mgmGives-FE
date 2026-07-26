@@ -42,6 +42,7 @@ import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
 import { parseUTCDate } from '@/shared/utils/format';
+import { getMediaUrl } from '@/shared/utils/media';
 import { generateUUID } from '@/shared/utils/uuid';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -1184,7 +1185,7 @@ export default function CampaignDonationPage() {
                         {transactionProofUrl ? (
                           <div className="relative w-full max-w-[240px] aspect-video border border-gray-200 rounded-xl overflow-hidden bg-gray-50 flex items-center justify-center group shadow-xs">
                             <img
-                              src={`${import.meta.env.VITE_API_URL || 'http://localhost:8080/api'}/media/${transactionProofUrl}`}
+                              src={getMediaUrl(transactionProofUrl)}
                               alt="Receipt proof"
                               className="w-full h-full object-cover"
                             />

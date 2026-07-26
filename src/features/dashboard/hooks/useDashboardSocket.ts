@@ -1,11 +1,7 @@
 import { Client } from '@stomp/stompjs';
 import { useEffect, useRef } from 'react';
 import SockJS from 'sockjs-client';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-
-const WS_URL =
-  import.meta.env.VITE_WS_URL || `${API_URL.replace(/\/api\/?$/, '').replace(/\/$/, '')}/ws`;
+import { WS_URL } from '@/shared/env';
 
 /**
  * Subscribes to the /topic/dashboard/updates STOMP topic and
