@@ -32,18 +32,10 @@ import NotificationsPage from '@/shared/layouts/NotificationsPage';
 import SettingsPage from '@/shared/layouts/SettingsPage';
 
 const AuthAwareLandingPage = () => {
-  const { data: user, isLoading } = useAuthUser();
+  const { data: user } = useAuthUser();
   const storedRedirect = window.localStorage.getItem('mgmGivesAuthRedirect');
   const safeStoredRedirect =
     storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//') ? storedRedirect : null;
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen w-screen items-center justify-center">
-        <div className="text-muted-foreground animate-pulse text-lg font-medium">Loading...</div>
-      </div>
-    );
-  }
 
   if (user) {
     if (safeStoredRedirect && user.role !== 'ADMIN') {
