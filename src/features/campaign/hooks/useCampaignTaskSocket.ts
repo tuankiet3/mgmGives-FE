@@ -2,6 +2,7 @@ import { Client, type IMessage } from '@stomp/stompjs';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import SockJS from 'sockjs-client';
+import { WS_URL } from '@/shared/env';
 import { campaignTaskQueryKeys } from '../constants/taskQueryKeys';
 import {
   type CampaignTaskChangedEvent,
@@ -11,10 +12,6 @@ import {
 } from '../types/campaignTask';
 import { getLatestTaskVersion, taskEventRequiresReconciliation } from '../utils/taskCache';
 import { removeTaskAcrossViews, syncTaskAcrossViews } from '../utils/taskQueryCache';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-const WS_URL =
-  import.meta.env.VITE_WS_URL || `${API_URL.replace(/\/api\/?$/, '').replace(/\/$/, '')}/ws`;
 
 export function useCampaignTaskSocket(campaignId: number, enabled = true) {
   const queryClient = useQueryClient();
