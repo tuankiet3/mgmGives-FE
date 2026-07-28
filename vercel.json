@@ -1,7 +1,20 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "buildCommand": "VITE_API_URL=/api npm run build",
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://mgm-gives-api.onrender.com/api/:path*"
+    },
+    {
+      "source": "/oauth2/:path*",
+      "destination": "https://mgm-gives-api.onrender.com/oauth2/:path*"
+    },
+    {
+      "source": "/login/oauth2/:path*",
+      "destination": "https://mgm-gives-api.onrender.com/login/oauth2/:path*"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
