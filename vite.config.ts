@@ -12,14 +12,19 @@ export default defineConfig(({ mode }) => {
       throw new Error('VITE_API_URL must be configured for production builds');
     }
 
-    const parsedApiUrl = new URL(apiUrl);
-    if (parsedApiUrl.protocol !== 'https:') {
-      throw new Error('VITE_API_URL must use HTTPS for production builds');
+    const isSameOriginPath = apiUrl.startsWith('/') && !apiUrl.startsWith('//');
+    if (!isSameOriginPath) {
+      const parsedApiUrl = new URL(apiUrl);
+      if (parsedApiUrl.protocol !== 'https:') {
+        throw new Error('VITE_API_URL must use HTTPS or a same-origin path in production builds');
+      }
     }
 
     const webSocketUrl = env.VITE_WS_URL?.trim();
-    if (webSocketUrl && new URL(webSocketUrl).protocol !== 'https:') {
-      throw new Error('VITE_WS_URL must use HTTPS for production builds');
+    const isSameOriginWebSocketPath =
+      webSocketUrl?.startsWith('/') && !webSocketUrl.startsWith('//');
+    if (webSocketUrl && !isSameOriginWebSocketPath && new URL(webSocketUrl).protocol !== 'https:') {
+      throw new Error('VITE_WS_URL must use HTTPS or a same-origin path in production builds');
     }
   }
 
