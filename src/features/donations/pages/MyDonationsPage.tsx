@@ -2,9 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
   Coins,
+  Eye,
   EyeOff,
   HandCoins,
   Heart,
@@ -14,12 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { getMyDonations } from '@/features/donations/api';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
+import { getMyDonations, toggleDonationAmountVisibility } from '@/features/donations/api';
 import DonationRejectReason from '@/features/donations/components/DonationRejectReason';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import type { DonationStatus, DonationType } from '@/features/donations/types/types.ts';
 import { Button } from '@/shared/components/ui/Button';
-import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import {
   Select,
@@ -38,26 +41,30 @@ import {
 } from '@/shared/components/ui/Table';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { useDebounce } from '@/shared/hooks';
+import { cn } from '@/shared/utils/cn';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
-import { parseUTCDate } from '@/shared/utils/format';
-
-const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
-  { value: '', label: 'All Types' },
-  { value: 'MONEY', label: 'Money' },
-  { value: 'GOODS', label: 'Goods' },
-];
-
-const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
-  { value: '', label: 'All Statuses' },
-  { value: 'SUCCESSFUL', label: 'Successful' },
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'FAILED', label: 'Cancelled' },
-  { value: 'REJECTED', label: 'Rejected' },
-];
+import { localizeDonationStatus, localizeShortDate } from '@/shared/utils/localizeContent';
 
 const PAGE_SIZE = 10;
 
 export default function MyDonationsPage() {
+  const { i18n } = useTranslation(['donation', 'common']);
+  const currentLang = i18n.language;
+
+  const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
+    { value: '', label: currentLang === 'vi' ? 'Tất cả loại' : 'All Types' },
+    { value: 'MONEY', label: currentLang === 'vi' ? 'Tiền mặt' : 'Money' },
+    { value: 'GOODS', label: currentLang === 'vi' ? 'Hiện vật' : 'Goods' },
+  ];
+
+  const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
+    { value: '', label: currentLang === 'vi' ? 'Tất cả trạng thái' : 'All Statuses' },
+    { value: 'SUCCESSFUL', label: currentLang === 'vi' ? 'Thành công' : 'Successful' },
+    { value: 'PENDING', label: currentLang === 'vi' ? 'Đang chờ' : 'Pending' },
+    { value: 'CANCELLED', label: currentLang === 'vi' ? 'Đã hủy' : 'Cancelled' },
+    { value: 'REJECTED', label: currentLang === 'vi' ? 'Bị từ chối' : 'Rejected' },
+  ];
+
   // ── Search & filter state ──────────────────────────────────────────────────
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<DonationType | ''>('');
@@ -67,7 +74,16 @@ export default function MyDonationsPage() {
 
   const debouncedSearch = useDebounce(searchQuery, 500);
 
-  // ── Retrieve user's donations list ────────────────────────────────────────
+  // ── Retrieve overall user donations list for top summary metrics ───────────
+  const { data: allDonationsResponse, isLoading: isAllLoading } = useQuery({
+    queryKey: [...donationQueryKeys.myDonations, 'summary-metrics'],
+    queryFn: () => getMyDonations({ size: 1000 }),
+    staleTime: 10000,
+  });
+
+  const allDonations = allDonationsResponse?.result?.content || [];
+
+  // ── Retrieve user's filtered donations list ────────────────────────────────
   const {
     data: response,
     isLoading,
@@ -98,6 +114,36 @@ export default function MyDonationsPage() {
   const totalElements = response?.result?.totalElements ?? 0;
   const totalPages = response?.result?.totalPages ?? 1;
 
+  const [updatingVisibilityIds, setUpdatingVisibilityIds] = useState<Record<number, boolean>>({});
+
+  const handleToggleAmountVisibility = async (donationId: number, currentHiddenStatus: boolean) => {
+    if (updatingVisibilityIds[donationId]) return;
+    try {
+      setUpdatingVisibilityIds((prev) => ({ ...prev, [donationId]: true }));
+      const res = await toggleDonationAmountVisibility(donationId, !currentHiddenStatus);
+      if (res.success) {
+        toast.success(
+          currentLang === 'vi'
+            ? `Đã ${!currentHiddenStatus ? 'ẩn' : 'hiển thị'} số tiền quyên góp thành công.`
+            : `Donation amount ${!currentHiddenStatus ? 'hidden' : 'shown'} successfully.`,
+        );
+        void refetch();
+      } else {
+        toast.error(
+          res.message ||
+            (currentLang === 'vi'
+              ? 'Không thể cập nhật quyền riêng tư số tiền.'
+              : 'Failed to update donation amount visibility.'),
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error(currentLang === 'vi' ? 'Đã xảy ra lỗi.' : 'An error occurred.');
+    } finally {
+      setUpdatingVisibilityIds((prev) => ({ ...prev, [donationId]: false }));
+    }
+  };
+
   const hasActiveFilters =
     searchQuery.trim() !== '' || filterType !== '' || filterStatus !== '' || filterAnonymous;
 
@@ -119,20 +165,6 @@ export default function MyDonationsPage() {
   };
 
   // ── Formatters ─────────────────────────────────────────────────────────────
-  const formatDate = (dateStr: string) => {
-    try {
-      const date = parseUTCDate(dateStr);
-      return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return dateStr;
-    }
-  };
 
   const parseAmount = (val: unknown): number => {
     if (!val) return 0;
@@ -156,14 +188,14 @@ export default function MyDonationsPage() {
           <span className="hidden lg:inline text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">
             {new Intl.NumberFormat('vi-VN').format(num)}
           </span>
-          <span className="text-[10px] font-bold text-slate-400 uppercase">VND</span>
+          <span className="text-[10px] font-bold text-slate-400 uppercase">VNĐ</span>
         </span>
       </Tooltip>
     );
   };
 
-  // ── Insight metrics (derived from existing data only) ──────────────────────
-  const completedDonations = donations.filter((d) => d.status === 'SUCCESSFUL');
+  // ── Insight metrics (derived from overall user donations) ──────────────────
+  const completedDonations = allDonations.filter((d) => d.status === 'SUCCESSFUL');
 
   const totalMoneyDonated = completedDonations
     .filter((d) => d.type === 'MONEY')
@@ -175,12 +207,12 @@ export default function MyDonationsPage() {
 
   const insights = [
     {
-      label: 'Total Contributed',
-      titleText: totalMoneyDonated > 0 ? formatFullCurrency(totalMoneyDonated, 'VND') : undefined,
+      label: currentLang === 'vi' ? 'Tổng tiền đóng góp' : 'Total Contributed',
+      titleText: totalMoneyDonated > 0 ? formatFullCurrency(totalMoneyDonated, 'VNĐ') : undefined,
       value:
         totalMoneyDonated > 0 ? (
           totalMoneyDonated >= 1_000_000_000 ? (
-            <Tooltip content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VND')}`}>
+            <Tooltip content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VNĐ')}`}>
               <span className="flex flex-col @[280px]:flex-row @[280px]:items-baseline gap-y-0.5 @[280px]:gap-x-1 focus:outline-hidden cursor-default relative">
                 {/* Compact display shown when card width is narrow (< 280px) */}
                 <span className="@[280px]:hidden">{formatCompactNumber(totalMoneyDonated)}</span>
@@ -188,11 +220,11 @@ export default function MyDonationsPage() {
                 <span className="hidden @[280px]:inline">
                   {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
                 </span>
-                <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                <span className="text-xs font-semibold text-slate-400 shrink-0">VNĐ</span>
               </span>
             </Tooltip>
           ) : (
-            <Tooltip content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VND')}`}>
+            <Tooltip content={`Exact amount: ${formatFullCurrency(totalMoneyDonated, 'VNĐ')}`}>
               <span className="flex flex-col @[160px]:flex-row @[160px]:items-baseline gap-y-0.5 @[160px]:gap-x-1 focus:outline-hidden cursor-default relative">
                 {/* Compact display shown when card width is narrow (< 160px) */}
                 <span className="@[160px]:hidden">{formatCompactNumber(totalMoneyDonated)}</span>
@@ -200,38 +232,40 @@ export default function MyDonationsPage() {
                 <span className="hidden @[160px]:inline">
                   {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
                 </span>
-                <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                <span className="text-xs font-semibold text-slate-400 shrink-0">VNĐ</span>
               </span>
             </Tooltip>
           )
         ) : (
           '—'
         ),
-      sub: 'All money contributions',
+      sub:
+        currentLang === 'vi' ? 'Tất cả các khoản quyên góp bằng tiền' : 'All money contributions',
       icon: TrendingUp,
       accent: 'from-emerald-300 to-teal-300',
       text: 'text-emerald-600',
     },
     {
-      label: 'Total Donations',
+      label: currentLang === 'vi' ? 'Tổng lượt quyên góp' : 'Total Donations',
       value: totalCount.toString(),
-      sub: 'All types combined',
+      sub: currentLang === 'vi' ? 'Tất cả hình thức' : 'All types combined',
       icon: HandCoins,
       accent: 'from-blue-300 to-indigo-300',
       text: 'text-blue-600',
     },
     {
-      label: 'Anonymous',
+      label: currentLang === 'vi' ? 'Ủng hộ ẩn danh' : 'Anonymous',
       value: anonymousCount.toString(),
-      sub: 'Private donations',
+      sub: currentLang === 'vi' ? 'Lượt quyên góp riêng tư' : 'Private donations',
       icon: EyeOff,
       accent: 'from-violet-300 to-purple-300',
       text: 'text-violet-600',
     },
     {
-      label: 'Campaigns Supported',
+      label: currentLang === 'vi' ? 'Chiến dịch đã ủng hộ' : 'Campaigns Supported',
       value: campaignsCount.toString(),
-      sub: 'Unique campaigns supported',
+      sub:
+        currentLang === 'vi' ? 'Số chiến dịch khác nhau đã đóng góp' : 'Unique campaigns supported',
       icon: Target,
       accent: 'from-sky-300 to-cyan-300',
       text: 'text-sky-600',
@@ -244,23 +278,25 @@ export default function MyDonationsPage() {
       <div className="space-y-2">
         <div className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
           <Heart className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-          <span>Giving History</span>
+          <span>{currentLang === 'vi' ? 'Lịch sử quyên góp' : 'Giving History'}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
-          My Donations
+          {currentLang === 'vi' ? 'Quyên góp của tôi' : 'My Donations'}
         </h1>
         <p className="text-sm sm:text-base text-slate-500 max-w-2xl leading-relaxed mt-1.5">
-          Track the real-time status of your money and goods contributions. Every act of generosity
-          is recorded here.
+          {currentLang === 'vi'
+            ? 'Theo dõi trạng thái thời gian thực các khoản quyên góp bằng tiền và hiện vật của bạn. Mỗi tấm lòng ủng hộ đều được ghi nhận tại đây.'
+            : 'Track the real-time status of your money and goods contributions. Every act of generosity is recorded here.'}
         </p>
       </div>
 
       {/* ── INSIGHT CARDS (only when data exists) ───────────────────────────── */}
-      {!isLoading && !isError && donations.length > 0 && (
+      {!isAllLoading && allDonations.length > 0 && (
         <section aria-label="Donation summary">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {insights.map(({ label, value, titleText, sub, icon: Icon, accent, text }) => {
-              const isCard1 = label === 'Total Contributed';
+              const isCard1 =
+                label === (currentLang === 'vi' ? 'Tổng tiền đóng góp' : 'Total Contributed');
               return (
                 <div
                   key={label}
@@ -290,7 +326,7 @@ export default function MyDonationsPage() {
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
                         {label}
                       </p>
-                      {label === 'Total Contributed' && totalMoneyDonated > 0 ? (
+                      {isCard1 && totalMoneyDonated > 0 ? (
                         <div className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
                           {value}
                         </div>
@@ -329,7 +365,11 @@ export default function MyDonationsPage() {
               <Input
                 id="donation-search"
                 type="search"
-                placeholder="Search by campaign name or transaction ID…"
+                placeholder={
+                  currentLang === 'vi'
+                    ? 'Tìm kiếm theo tên chiến dịch hoặc ghi chú...'
+                    : 'Search by campaign name or transaction ID…'
+                }
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
@@ -355,7 +395,7 @@ export default function MyDonationsPage() {
                   aria-label="Filter by donation type"
                   className="w-full sm:w-[140px] cursor-pointer rounded-xl"
                 >
-                  <SelectValue placeholder="All Types" />
+                  <SelectValue placeholder={currentLang === 'vi' ? 'Tất cả loại' : 'All Types'} />
                 </SelectTrigger>
                 <SelectContent>
                   {ALL_TYPES.map((opt) => (
@@ -379,7 +419,9 @@ export default function MyDonationsPage() {
                   aria-label="Filter by donation status"
                   className="w-full sm:w-[140px] cursor-pointer rounded-xl"
                 >
-                  <SelectValue placeholder="All Statuses" />
+                  <SelectValue
+                    placeholder={currentLang === 'vi' ? 'Tất cả trạng thái' : 'All Statuses'}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {ALL_STATUSES.map((opt) => (
@@ -390,36 +432,56 @@ export default function MyDonationsPage() {
                 </SelectContent>
               </Select>
 
-              {/* Anonymous filter */}
-              <div className="shrink-0 flex items-center bg-slate-50/50 border border-slate-200/60 rounded-xl px-4 py-1.5 h-10 w-full sm:w-auto">
-                <Checkbox
-                  id="filter-anonymous"
-                  checked={filterAnonymous}
-                  onChange={(e) => {
-                    setFilterAnonymous(e.target.checked);
-                    setCurrentPage(1);
-                  }}
-                  label={
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700 select-none">
-                      <EyeOff className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                      Anonymous only
-                    </span>
-                  }
+              {/* Anonymous filter button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setFilterAnonymous((prev) => !prev);
+                  setCurrentPage(1);
+                }}
+                className={cn(
+                  'h-10 px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer select-none shrink-0 w-full sm:w-auto',
+                  filterAnonymous
+                    ? 'bg-purple-50 border-purple-300 text-purple-700 shadow-2xs'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300',
+                )}
+              >
+                <div
+                  className={cn(
+                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+                    filterAnonymous
+                      ? 'border-purple-600 bg-purple-600 text-white'
+                      : 'border-slate-300 bg-white',
+                  )}
+                >
+                  {filterAnonymous && (
+                    <Check className="h-3 w-3 stroke-[3] text-white" aria-hidden="true" />
+                  )}
+                </div>
+                <EyeOff
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0',
+                    filterAnonymous ? 'text-purple-600' : 'text-slate-400',
+                  )}
+                  aria-hidden="true"
                 />
-              </div>
+                <span>{currentLang === 'vi' ? 'Chỉ xem ẩn danh' : 'Anonymous only'}</span>
+              </button>
 
-              {/* Clear filters */}
+              {/* Clear filters button */}
               {hasActiveFilters && (
-                <Button
+                <button
                   type="button"
-                  variant="outline"
                   onClick={clearFilters}
                   aria-label="Clear all filters"
-                  className="inline-flex items-center gap-1.5 text-sm text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 rounded-lg cursor-pointer shrink-0"
+                  className="group h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-red-50 hover:border-red-200 text-xs font-semibold text-slate-600 hover:text-red-600 inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 w-full sm:w-auto shadow-2xs"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  Clear
-                </Button>
+                  <X
+                    className="h-3.5 w-3.5 text-slate-400 group-hover:text-red-500 transition-colors"
+                    aria-hidden="true"
+                  />
+                  <span>{currentLang === 'vi' ? 'Xóa lọc' : 'Clear'}</span>
+                </button>
               )}
             </div>
           </div>
@@ -427,8 +489,18 @@ export default function MyDonationsPage() {
           {/* Active filter chips + result count */}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <span className="text-xs text-slate-400">
-              Found <span className="font-semibold text-slate-600">{totalElements}</span> donation
-              {totalElements !== 1 ? 's' : ''}
+              {currentLang === 'vi' ? (
+                <>
+                  Tìm thấy <span className="font-semibold text-slate-600">{totalElements}</span>{' '}
+                  lượt quyên góp
+                </>
+              ) : (
+                <>
+                  Found <span className="font-semibold text-slate-600">{totalElements}</span>{' '}
+                  donation
+                  {totalElements !== 1 ? 's' : ''}
+                </>
+              )}
             </span>
 
             {filterType !== '' && (
@@ -468,7 +540,7 @@ export default function MyDonationsPage() {
             {filterAnonymous && (
               <span className="inline-flex items-center gap-1 text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 rounded-full px-2.5 py-0.5">
                 <EyeOff className="h-3 w-3" aria-hidden="true" />
-                Anonymous only
+                {currentLang === 'vi' ? 'Chỉ xem ẩn danh' : 'Anonymous only'}
                 <button
                   type="button"
                   onClick={() => {
@@ -498,7 +570,9 @@ export default function MyDonationsPage() {
             className="h-9 w-9 border-[3px] border-blue-600 border-t-transparent rounded-full animate-spin"
             aria-hidden="true"
           />
-          <p className="text-sm text-slate-500 font-medium">Loading your donations…</p>
+          <p className="text-sm text-slate-500 font-medium">
+            {currentLang === 'vi' ? 'Đang tải lịch sử quyên góp…' : 'Loading your donations…'}
+          </p>
         </div>
       ) : isError ? (
         /* Error state */
@@ -507,9 +581,15 @@ export default function MyDonationsPage() {
             <AlertCircle className="h-7 w-7 text-red-500" />
           </div>
           <div>
-            <h3 className="font-semibold text-slate-900 text-base">Unable to load donations</h3>
+            <h3 className="font-semibold text-slate-900 text-base">
+              {currentLang === 'vi'
+                ? 'Không thể tải lịch sử quyên góp'
+                : 'Unable to load donations'}
+            </h3>
             <p className="text-sm text-slate-500 mt-1">
-              Something went wrong while fetching your history.
+              {currentLang === 'vi'
+                ? 'Đã xảy ra lỗi khi tải dữ liệu lịch sử.'
+                : 'Something went wrong while fetching your history.'}
             </p>
           </div>
           <Button
@@ -517,7 +597,7 @@ export default function MyDonationsPage() {
             onClick={() => refetch()}
             className="cursor-pointer border-red-200 text-red-600 hover:bg-red-50 rounded-xl"
           >
-            Try again
+            {currentLang === 'vi' ? 'Thử lại' : 'Try again'}
           </Button>
         </div>
       ) : showNoDonationsAtAll ? (
@@ -532,10 +612,13 @@ export default function MyDonationsPage() {
             </span>
           </div>
           <div className="space-y-1.5 max-w-sm">
-            <h3 className="text-xl font-bold text-slate-900">No donations yet</h3>
+            <h3 className="text-xl font-bold text-slate-900">
+              {currentLang === 'vi' ? 'Chưa có khoản quyên góp nào' : 'No donations yet'}
+            </h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              You haven't made any contributions yet. Join a campaign and make your first donation —
-              every bit of generosity counts.
+              {currentLang === 'vi'
+                ? 'Bạn chưa thực hiện khoản quyên góp nào. Hãy tham gia một chiến dịch và thực hiện quyên góp đầu tiên — mỗi tấm lòng ủng hộ đều quý giá.'
+                : "You haven't made any contributions yet. Join a campaign and make your first donation — every bit of generosity counts."}
             </p>
           </div>
         </div>
@@ -546,10 +629,13 @@ export default function MyDonationsPage() {
             <Search className="h-7 w-7 text-slate-400" />
           </div>
           <div className="space-y-1 max-w-xs">
-            <h3 className="font-semibold text-slate-900">No results found</h3>
+            <h3 className="font-semibold text-slate-900">
+              {currentLang === 'vi' ? 'Không tìm thấy kết quả' : 'No results found'}
+            </h3>
             <p className="text-sm text-slate-500">
-              No donations match your current filters. Try adjusting your search or clearing the
-              filters.
+              {currentLang === 'vi'
+                ? 'Không có khoản quyên góp nào khớp với bộ lọc hiện tại. Hãy thử thay đổi ô tìm kiếm hoặc xóa bộ lọc.'
+                : 'No donations match your current filters. Try adjusting your search or clearing the filters.'}
             </p>
           </div>
           <Button
@@ -558,33 +644,36 @@ export default function MyDonationsPage() {
             onClick={clearFilters}
             className="cursor-pointer rounded-xl border-slate-200 text-slate-600 hover:border-slate-300"
           >
-            Clear filters
+            {currentLang === 'vi' ? 'Xóa bộ lọc' : 'Clear filters'}
           </Button>
         </div>
       ) : (
         /* ── Donations table ──────────────────────────────────────────────── */
         <section aria-label="Donations table">
           <div className="rounded-2xl border border-slate-200/60 overflow-x-auto bg-white shadow-[0_2px_8px_rgba(0,0,0,0.015)] w-full max-w-full">
-            <Table className="min-w-[810px] md:min-w-full table-fixed">
+            <Table className="min-w-full table-fixed">
               <TableHeader>
                 <TableRow className="bg-slate-50/75 border-b border-slate-200/60 hover:bg-slate-50/75">
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[21%] min-w-[170px]">
-                    Campaign
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[22%]">
+                    {currentLang === 'vi' ? 'Chiến dịch' : 'Campaign'}
                   </TableHead>
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[10%] min-w-[90px]">
-                    Type
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[9%]">
+                    {currentLang === 'vi' ? 'Loại' : 'Type'}
                   </TableHead>
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[20%] min-w-[160px]">
-                    Contribution
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[16%]">
+                    {currentLang === 'vi' ? 'Khoản quyên góp' : 'Contribution'}
                   </TableHead>
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[15%] min-w-[120px]">
-                    Transaction Ref
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[13%]">
+                    {currentLang === 'vi' ? 'Mã giao dịch' : 'Transaction Ref'}
                   </TableHead>
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[110px]">
-                    Status
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[12%]">
+                    {currentLang === 'vi' ? 'Trạng thái' : 'Status'}
                   </TableHead>
-                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[170px]">
-                    Date
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[18%]">
+                    {currentLang === 'vi' ? 'Ngày' : 'Date'}
+                  </TableHead>
+                  <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-3 w-[10%]">
+                    {currentLang === 'vi' ? 'Quyền riêng tư' : 'Visibility'}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -607,7 +696,7 @@ export default function MyDonationsPage() {
                         {donation.isAnonymous && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 mt-0.5">
                             <EyeOff className="h-3 w-3" aria-hidden="true" />
-                            Anonymous
+                            {currentLang === 'vi' ? 'Ẩn danh' : 'Anonymous'}
                           </span>
                         )}
                       </div>
@@ -618,12 +707,12 @@ export default function MyDonationsPage() {
                       {donation.type === 'MONEY' ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-1">
                           <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-                          Money
+                          {currentLang === 'vi' ? 'Tiền' : 'Money'}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2.5 py-1">
                           <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
-                          Goods
+                          {currentLang === 'vi' ? 'Hiện vật' : 'Goods'}
                         </span>
                       )}
                     </TableCell>
@@ -658,11 +747,11 @@ export default function MyDonationsPage() {
                     <TableCell className="py-3.5 px-4">
                       {donation.status === 'SUCCESSFUL' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-1">
-                          Successful
+                          {localizeDonationStatus('SUCCESSFUL', currentLang)}
                         </span>
                       ) : donation.status === 'PENDING' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-1">
-                          Pending
+                          {localizeDonationStatus('PENDING', currentLang)}
                         </span>
                       ) : donation.status === 'REJECTED' ? (
                         <DonationRejectReason
@@ -671,20 +760,63 @@ export default function MyDonationsPage() {
                         />
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-gray-700 bg-gray-50 border border-gray-200 rounded-full px-2.5 py-1">
-                          Cancelled
+                          {localizeDonationStatus('CANCELLED', currentLang)}
                         </span>
                       )}
                     </TableCell>
 
                     {/* Date */}
-                    <TableCell className="py-3.5 px-4">
+                    <TableCell className="py-3.5 px-3">
                       <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
                         <Calendar
                           className="h-3.5 w-3.5 text-slate-400 shrink-0"
                           aria-hidden="true"
                         />
-                        <span>{formatDate(donation.createdAt)}</span>
+                        <span>{localizeShortDate(donation.createdAt, currentLang)}</span>
                       </div>
+                    </TableCell>
+
+                    {/* Amount Visibility Toggle */}
+                    <TableCell className="py-3.5 px-3">
+                      {donation.type === 'MONEY' && donation.status === 'SUCCESSFUL' ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={updatingVisibilityIds[donation.id]}
+                            onClick={() =>
+                              handleToggleAmountVisibility(donation.id, !!donation.isAmountHidden)
+                            }
+                            className={`p-1 rounded-full hover:bg-slate-100/80 transition-colors focus-visible:outline-none ${updatingVisibilityIds[donation.id] ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer text-slate-500 hover:text-slate-700'}`}
+                            title={
+                              donation.isAmountHidden
+                                ? currentLang === 'vi'
+                                  ? 'Hiển thị số tiền quyên góp cho mọi người'
+                                  : 'Show donation amount to others'
+                                : currentLang === 'vi'
+                                  ? 'Ẩn số tiền quyên góp với mọi người'
+                                  : 'Hide donation amount from others'
+                            }
+                          >
+                            {donation.isAmountHidden ? (
+                              <div className="flex items-center gap-1.5">
+                                <EyeOff className="h-4 w-4 text-gray-400" />
+                                <span className="text-xs text-gray-500">
+                                  {currentLang === 'vi' ? 'Đã ẩn' : 'Hidden'}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <Eye className="h-4 w-4 text-emerald-600" />
+                                <span className="text-xs text-emerald-600 font-semibold">
+                                  {currentLang === 'vi' ? 'Hiển thị' : 'Shown'}
+                                </span>
+                              </div>
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -696,12 +828,25 @@ export default function MyDonationsPage() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 px-1">
             {/* Range info */}
             <p className="text-sm text-slate-450 order-2 sm:order-1 font-medium">
-              Showing{' '}
-              <span className="font-medium text-slate-600">
-                {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, totalElements)}
-              </span>{' '}
-              of <span className="font-medium text-slate-600">{totalElements}</span> donation
-              {totalElements !== 1 ? 's' : ''}
+              {currentLang === 'vi' ? (
+                <>
+                  Hiển thị{' '}
+                  <span className="font-medium text-slate-600">
+                    {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, totalElements)}
+                  </span>{' '}
+                  trong số <span className="font-medium text-slate-600">{totalElements}</span> lượt
+                  quyên góp
+                </>
+              ) : (
+                <>
+                  Showing{' '}
+                  <span className="font-medium text-slate-600">
+                    {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, totalElements)}
+                  </span>{' '}
+                  of <span className="font-medium text-slate-600">{totalElements}</span> donation
+                  {totalElements !== 1 ? 's' : ''}
+                </>
+              )}
             </p>
 
             {/* Page controls */}

@@ -44,7 +44,7 @@ export function useUserMutations({ onSuccess }: UseUserMutationsProps = {}) {
   const handleSaveUser = async (
     editingUser: AdminUserResponse | null,
     data: AdminCreateUserRequest | AdminUpdateUserRequest,
-  ) => {
+  ): Promise<{ success: boolean; message?: string }> => {
     setIsMutating(true);
     try {
       if (editingUser) {
@@ -60,9 +60,9 @@ export function useUserMutations({ onSuccess }: UseUserMutationsProps = {}) {
         if (response.success) {
           toast.success('User updated successfully');
           onSuccess?.();
-        } else {
-          toast.error(response.message || 'Failed to update user');
+          return { success: true };
         }
+        return { success: false, message: response.message || 'Failed to update user' };
       } else {
         // Create user
         const createPayload = data as AdminCreateUserRequest;
@@ -70,13 +70,14 @@ export function useUserMutations({ onSuccess }: UseUserMutationsProps = {}) {
         if (response.success) {
           toast.success('User created successfully');
           onSuccess?.();
-        } else {
-          toast.error(response.message || 'Failed to create user');
+          return { success: true };
         }
+        return { success: false, message: response.message || 'Failed to create user' };
       }
     } catch (error) {
-      const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to save user');
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      const errMsg = err.response?.data?.message || err.message || 'Failed to save user';
+      return { success: false, message: errMsg };
     } finally {
       setIsMutating(false);
     }

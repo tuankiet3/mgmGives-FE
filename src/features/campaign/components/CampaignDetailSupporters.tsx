@@ -8,7 +8,8 @@ import {
   Gift,
   MessageSquare,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { DonationResponseData } from '@/features/donations/api';
 import { Button } from '@/shared/components/ui/Button';
 import {
@@ -41,9 +42,9 @@ interface CampaignDetailSupportersProps {
   paginatedWall: DonationResponseData[];
   isCampaignAdmin: boolean;
   hideTabSelector?: boolean;
+  currentUserEmail?: string;
+  handleToggleAmountVisibility?: (id: number, currentHidden: boolean) => void;
 }
-
-const PREVIEW_CHAR_LIMIT = 90;
 
 function ExpandableMessageText({
   message,
@@ -58,33 +59,72 @@ function ExpandableMessageText({
   activeColorClass?: string;
   buttonClassName?: string;
 }) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const [isExpanded, setIsExpanded] = useState(false);
-  const isLong = (message || '').length > PREVIEW_CHAR_LIMIT;
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const textRef = useRef<HTMLSpanElement>(null);
+  const isHiddenAdmin = Boolean(isMessageHidden && isCampaignAdmin);
+  const isHiddenNonAdmin = Boolean(isMessageHidden && !isCampaignAdmin);
+  const displayMessage = isHiddenAdmin
+    ? message || (currentLang === 'vi' ? 'Không có lời nhắn' : 'No dedication message')
+    : message;
 
-  if (isMessageHidden && isCampaignAdmin) {
+  useEffect(() => {
+    if (isHiddenNonAdmin) return;
+    const el = textRef.current;
+    if (!el) return;
+
+    const checkOverflow = () => {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        setIsOverflowing(true);
+      }
+    };
+
+    checkOverflow();
+    const observer = new ResizeObserver(checkOverflow);
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, [isHiddenNonAdmin]);
+
+  if (isHiddenNonAdmin) {
     return (
-      <span className="text-gray-300 line-through italic break-words break-all [overflow-wrap:anywhere]">
-        "{message || 'No dedication message'}"
+      <span className="text-gray-400 italic break-words [overflow-wrap:anywhere] min-w-0 block">
+        {currentLang === 'vi'
+          ? '"(Lời nhắn đã bị ẩn bởi Quản trị viên)"'
+          : '"(Message hidden by admin)"'}
       </span>
     );
   }
 
+  if (!displayMessage) return null;
+
+  const textStyle = isHiddenAdmin
+    ? 'text-gray-400 line-through italic break-words [overflow-wrap:anywhere]'
+    : 'text-slate-700 break-words [overflow-wrap:anywhere]';
+
   return (
-    <div>
+    <div className="min-w-0 flex-1">
       <span
-        className={`text-slate-700 break-words break-all [overflow-wrap:anywhere] ${
-          !isExpanded && isLong ? 'line-clamp-2' : ''
-        }`}
+        ref={textRef}
+        className={`${textStyle} ${!isExpanded ? 'line-clamp-2' : 'line-clamp-none'}`}
       >
-        "{message}"
+        "{displayMessage}"
       </span>
-      {isLong && (
+      {isOverflowing && (
         <button
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
           className={`font-semibold hover:underline not-italic block focus-visible:outline-none ${activeColorClass} ${buttonClassName}`}
         >
-          {isExpanded ? 'Show less' : 'Read more'}
+          {isExpanded
+            ? currentLang === 'vi'
+              ? 'Thu gọn'
+              : 'Show less'
+            : currentLang === 'vi'
+              ? 'Xem thêm'
+              : 'Read more'}
         </button>
       )}
     </div>
@@ -101,6 +141,8 @@ function GoodsLedgerDetail({
   deliveryMethod?: string | null;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isTextOverflowing, setIsTextOverflowing] = useState(false);
+  const textRef = useRef<HTMLParagraphElement>(null);
 
   const categories = (goodsCategory || '')
     .split(',')
@@ -108,17 +150,34 @@ function GoodsLedgerDetail({
     .filter(Boolean);
 
   const hasManyCategories = categories.length > 3;
-  const isTextLong = (detail || '').length > PREVIEW_CHAR_LIMIT;
-  const isLong = isTextLong || hasManyCategories;
 
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+
+    const checkOverflow = () => {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        setIsTextOverflowing(true);
+      }
+    };
+
+    checkOverflow();
+    const observer = new ResizeObserver(checkOverflow);
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const isLong = isTextOverflowing || hasManyCategories;
   const visibleCategories = isExpanded ? categories : categories.slice(0, 3);
   const remainingCategoriesCount = categories.length - visibleCategories.length;
 
   return (
     <div className="space-y-1.5 max-w-md min-w-0">
       <p
-        className={`text-sm font-bold text-slate-900 break-words break-all [overflow-wrap:anywhere] ${
-          !isExpanded && isTextLong ? 'line-clamp-2' : ''
+        ref={textRef}
+        className={`text-sm font-bold text-slate-900 break-words [overflow-wrap:anywhere] ${
+          !isExpanded ? 'line-clamp-2' : 'line-clamp-none'
         }`}
       >
         {detail}
@@ -148,7 +207,7 @@ function GoodsLedgerDetail({
           )}
         </div>
       )}
-      {(isLong || isExpanded) && (
+      {isLong && (
         <button
           type="button"
           onClick={() => setIsExpanded((prev) => !prev)}
@@ -168,6 +227,8 @@ function MessageCard({
   isCampaignAdmin,
   formatDate,
   handleToggleMessageHide,
+  currentUserEmail,
+  handleToggleAmountVisibility,
 }: {
   d: DonationResponseData;
   zigzagClass: string;
@@ -175,20 +236,42 @@ function MessageCard({
   isCampaignAdmin: boolean;
   formatDate: (d: string) => string;
   handleToggleMessageHide: (id: number, currentHidden: boolean) => void;
+  currentUserEmail?: string;
+  handleToggleAmountVisibility?: (id: number, currentHidden: boolean) => void;
 }) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const [isGoodsExpanded, setIsGoodsExpanded] = useState(false);
+  const [isGoodsTextOverflowing, setIsGoodsTextOverflowing] = useState(false);
+  const goodsTextRef = useRef<HTMLParagraphElement>(null);
 
   const isAnon = d.isAnonymous;
   const message = d.message || '';
-  const detailText = d.detail;
   const goodsCategories = (d.goodsCategory || '')
     .split(',')
     .map((category) => category.trim())
     .filter(Boolean);
+
   const hasManyGoodsCategories = goodsCategories.length > 3;
 
-  const isGoodsTextLong = (detailText || '').length > PREVIEW_CHAR_LIMIT;
-  const isGoodsLong = isGoodsTextLong || hasManyGoodsCategories;
+  useEffect(() => {
+    const el = goodsTextRef.current;
+    if (!el) return;
+
+    const checkOverflow = () => {
+      if (el.scrollHeight > el.clientHeight + 1) {
+        setIsGoodsTextOverflowing(true);
+      }
+    };
+
+    checkOverflow();
+    const observer = new ResizeObserver(checkOverflow);
+    observer.observe(el);
+
+    return () => observer.disconnect();
+  }, []);
+
+  const isGoodsLong = isGoodsTextOverflowing || hasManyGoodsCategories;
   const visibleGoodsCategories = isGoodsExpanded ? goodsCategories : goodsCategories.slice(0, 3);
   const remainingGoodsCategoriesCount = goodsCategories.length - visibleGoodsCategories.length;
 
@@ -262,10 +345,12 @@ function MessageCard({
                 {isAnon ? (
                   <span className="text-sm font-semibold text-gray-400 inline-flex items-center gap-1.5 bg-slate-100/60 px-2.5 py-0.5 rounded-full border border-slate-200/20">
                     <EyeOff className="h-3.5 w-3.5 text-gray-450" />
-                    Anonymous
+                    {currentLang === 'vi' ? 'Ẩn danh' : 'Anonymous'}
                   </span>
                 ) : (
-                  <span className="font-bold text-slate-900">{d.donorName || 'Donor'}</span>
+                  <span className="font-bold text-slate-900">
+                    {d.donorName || (currentLang === 'vi' ? 'Người ủng hộ' : 'Donor')}
+                  </span>
                 )}
               </span>
               <span className="text-xs text-gray-300 font-medium">•</span>
@@ -275,7 +360,7 @@ function MessageCard({
               </span>
               {d.isMessageHidden && (
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-850 shadow-xs border border-amber-200/30 animate-pulse">
-                  Hidden by Admin
+                  {currentLang === 'vi' ? 'Đã ẩn bởi Quản trị viên' : 'Hidden by Admin'}
                 </span>
               )}
             </div>
@@ -291,13 +376,31 @@ function MessageCard({
                 <>
                   <Coins className="h-4 w-4 text-emerald-500 shrink-0" />
                   <span className="text-slate-800 whitespace-nowrap">
-                    Donated{' '}
+                    {currentLang === 'vi' ? 'Đã ủng hộ ' : 'Donated '}
                     {d.amount != null ? (
                       <span
-                        className="text-emerald-700 font-extrabold whitespace-nowrap"
+                        className="text-emerald-700 font-extrabold whitespace-nowrap inline-flex items-center gap-1.5"
                         title={formatCurrency(Number(d.amount))}
                       >
                         {formatProgressCurrency(Number(d.amount))}
+                        {d.donorEmail && currentUserEmail && d.donorEmail === currentUserEmail && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAmountVisibility?.(d.id, !!d.isAmountHidden)}
+                            className="p-1 rounded-full hover:bg-slate-100/80 transition-colors cursor-pointer text-slate-500 hover:text-slate-700 focus-visible:outline-none"
+                            title={
+                              d.isAmountHidden
+                                ? 'Show donation amount to others'
+                                : 'Hide donation amount from others'
+                            }
+                          >
+                            {d.isAmountHidden ? (
+                              <EyeOff className="h-3.5 w-3.5 text-gray-450" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5 text-emerald-600" />
+                            )}
+                          </button>
+                        )}
                       </span>
                     ) : (
                       <span className="font-bold text-gray-400 tracking-[0.2em] select-none whitespace-nowrap">
@@ -311,14 +414,13 @@ function MessageCard({
                   <Gift className="mt-0.5 h-4 w-4 shrink-0 text-purple-500" />
                   <div className="min-w-0 flex-1">
                     <p
-                      className={`break-words break-all [overflow-wrap:anywhere] leading-5 text-slate-800 ${
-                        !isGoodsExpanded && isGoodsTextLong ? 'line-clamp-2' : ''
+                      ref={goodsTextRef}
+                      className={`break-words [overflow-wrap:anywhere] leading-5 text-slate-800 ${
+                        !isGoodsExpanded ? 'line-clamp-2' : 'line-clamp-none'
                       }`}
                     >
-                      Donated goods:{' '}
-                      <span className="font-extrabold text-purple-700 break-words break-all">
-                        {d.detail}
-                      </span>
+                      {currentLang === 'vi' ? 'Đã ủng hộ hiện vật: ' : 'Donated goods: '}
+                      <span className="font-extrabold text-purple-700 break-words">{d.detail}</span>
                     </p>
                     {goodsCategories.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -348,7 +450,13 @@ function MessageCard({
                         className="mt-2 rounded text-[10px] font-bold text-purple-700 underline decoration-purple-300 underline-offset-2 transition-colors hover:text-purple-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 block"
                         aria-expanded={isGoodsExpanded}
                       >
-                        {isGoodsExpanded ? 'Show less' : 'Read more'}
+                        {isGoodsExpanded
+                          ? currentLang === 'vi'
+                            ? 'Thu gọn'
+                            : 'Show less'
+                          : currentLang === 'vi'
+                            ? 'Xem thêm'
+                            : 'Read more'}
                       </button>
                     )}
                   </div>
@@ -367,12 +475,12 @@ function MessageCard({
               {d.isMessageHidden ? (
                 <>
                   <Eye className="h-4 w-4 text-emerald-500" />
-                  Unhide
+                  {currentLang === 'vi' ? 'Hiện' : 'Unhide'}
                 </>
               ) : (
                 <>
                   <EyeOff className="h-4 w-4 text-red-500" />
-                  Hide
+                  {currentLang === 'vi' ? 'Ẩn' : 'Hide'}
                 </>
               )}
             </Button>
@@ -409,7 +517,11 @@ export function CampaignDetailSupporters({
   wallDonations,
   isCampaignAdmin,
   hideTabSelector = false,
+  currentUserEmail,
+  handleToggleAmountVisibility,
 }: CampaignDetailSupportersProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const scrollLeft = () => {
@@ -426,7 +538,6 @@ export function CampaignDetailSupporters({
   const scrollRight = () => {
     if (scrollContainerRef.current) {
       const container = scrollContainerRef.current;
-      // Check if we're near the end (allow a small pixel buffer)
       const isAtEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - 10;
       if (isAtEnd) {
         container.scrollTo({ left: 0, behavior: 'smooth' });
@@ -454,13 +565,13 @@ export function CampaignDetailSupporters({
             <button
               type="button"
               onClick={() => setMainTab('LEDGER')}
-              className={`rounded-md px-4 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded-md px-4 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                 mainTab === 'LEDGER'
                   ? 'bg-card text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Supporters Ledger ({donations.length})
+              {currentLang === 'vi' ? 'Lượt đóng góp' : 'Supporters Ledger'} ({donations.length})
             </button>
             <button
               type="button"
@@ -468,25 +579,32 @@ export function CampaignDetailSupporters({
                 setMainTab('WALL');
                 setWallPage(0);
               }}
-              className={`rounded-md px-4 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`rounded-md px-4 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
                 mainTab === 'WALL'
                   ? 'bg-card text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Messages Wall ({wallDonations.length})
+              {currentLang === 'vi' ? 'Lời chúc / Lời nhắn' : 'Messages Wall'} (
+              {wallDonations.length})
             </button>
           </div>
         ) : (
           <div className="flex flex-col">
             <div className="font-display text-xl font-bold tracking-tight text-foreground">
               {mainTab === 'LEDGER'
-                ? `Contributions (${donations.length})`
-                : `Messages (${wallDonations.length})`}
+                ? currentLang === 'vi'
+                  ? `Lượt đóng góp (${donations.length})`
+                  : `Contributions (${donations.length})`
+                : currentLang === 'vi'
+                  ? `Lời chúc / Lời nhắn (${wallDonations.length})`
+                  : `Messages (${wallDonations.length})`}
             </div>
             {mainTab === 'WALL' && (
               <p className="mt-1 text-sm text-muted-foreground">
-                Every message shared is a gift of kindness to this campaign
+                {currentLang === 'vi'
+                  ? 'Mỗi lời nhắn gửi trao là một món quà yêu thương dành cho chiến dịch này'
+                  : 'Every message shared is a gift of kindness to this campaign'}
               </p>
             )}
           </div>
@@ -494,21 +612,25 @@ export function CampaignDetailSupporters({
 
         {mainTab === 'LEDGER' && (
           <div className="flex rounded-lg bg-secondary p-1 text-xs font-semibold">
-            {(['ALL', 'MONEY', 'GOODS'] as const).map((tab) => (
+            {[
+              { key: 'ALL', label: currentLang === 'vi' ? 'Tất cả' : 'All' },
+              { key: 'MONEY', label: currentLang === 'vi' ? 'Tiền mặt' : 'Money' },
+              { key: 'GOODS', label: currentLang === 'vi' ? 'Hiện vật' : 'Goods' },
+            ].map(({ key, label }) => (
               <button
-                key={tab}
+                key={key}
                 type="button"
                 onClick={() => {
-                  setTypeFilter(tab);
+                  setTypeFilter(key as 'ALL' | 'MONEY' | 'GOODS');
                   setCurrentPage(0);
                 }}
-                className={`rounded-md px-3 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  typeFilter === tab
+                className={`rounded-md px-3 py-2 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                  typeFilter === key
                     ? 'bg-card text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {tab.charAt(0) + tab.slice(1).toLowerCase()}
+                {label}
               </button>
             ))}
           </div>
@@ -519,7 +641,7 @@ export function CampaignDetailSupporters({
             <button
               type="button"
               onClick={scrollLeft}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               aria-label="Previous message"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -527,7 +649,7 @@ export function CampaignDetailSupporters({
             <button
               type="button"
               onClick={scrollRight}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               aria-label="Next message"
             >
               <ChevronRight className="h-4 w-4" />
@@ -543,16 +665,16 @@ export function CampaignDetailSupporters({
               <TableHeader>
                 <TableRow className="bg-slate-50/60 hover:bg-slate-50/60 border-b border-gray-100/70">
                   <TableHead className="w-[180px] py-3.5 text-xs font-semibold text-muted-foreground">
-                    Donor
+                    {currentLang === 'vi' ? 'Người ủng hộ' : 'Donor'}
                   </TableHead>
                   <TableHead className="w-[100px] py-3.5 text-xs font-semibold text-muted-foreground">
-                    Type
+                    {currentLang === 'vi' ? 'Loại' : 'Type'}
                   </TableHead>
                   <TableHead className="py-3.5 text-xs font-semibold text-muted-foreground min-w-[240px] max-w-md">
-                    Contribution Details
+                    {currentLang === 'vi' ? 'Chi tiết đóng góp' : 'Contribution Details'}
                   </TableHead>
                   <TableHead className="w-[140px] py-3.5 text-xs font-semibold text-muted-foreground">
-                    Date
+                    {currentLang === 'vi' ? 'Ngày' : 'Date'}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -563,7 +685,9 @@ export function CampaignDetailSupporters({
                       colSpan={4}
                       className="text-center py-16 text-sm text-gray-400 italic"
                     >
-                      No contributions recorded yet. Be the first to donate!
+                      {currentLang === 'vi'
+                        ? 'Chưa có lượt đóng góp nào được ghi nhận. Hãy là người đầu tiên ủng hộ!'
+                        : 'No contributions recorded yet. Be the first to donate!'}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -578,11 +702,11 @@ export function CampaignDetailSupporters({
                           {isAnon ? (
                             <span className="text-sm font-medium text-gray-400 flex items-center gap-1.5">
                               <EyeOff className="h-4 w-4 text-gray-300" />
-                              Anonymous
+                              {currentLang === 'vi' ? 'Ẩn danh' : 'Anonymous'}
                             </span>
                           ) : (
                             <span className="text-sm font-bold text-gray-900">
-                              {d.donorName || 'Donor'}
+                              {d.donorName || (currentLang === 'vi' ? 'Người ủng hộ' : 'Donor')}
                             </span>
                           )}
                         </TableCell>
@@ -591,12 +715,12 @@ export function CampaignDetailSupporters({
                             {d.type === 'MONEY' ? (
                               <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-100/30">
                                 <Coins className="h-3.5 w-3.5 text-emerald-650" />
-                                Money
+                                {currentLang === 'vi' ? 'Tiền mặt' : 'Money'}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full border border-purple-100/30">
                                 <Gift className="h-3.5 w-3.5 text-purple-650" />
-                                Goods
+                                {currentLang === 'vi' ? 'Hiện vật' : 'Goods'}
                               </span>
                             )}
                           </div>
@@ -605,8 +729,30 @@ export function CampaignDetailSupporters({
                           <div className="space-y-2 min-w-0">
                             {d.type === 'MONEY' ? (
                               d.amount != null ? (
-                                <span className="text-base font-extrabold text-slate-900 font-display whitespace-nowrap">
+                                <span className="text-base font-extrabold text-slate-900 font-display whitespace-nowrap inline-flex items-center gap-1.5">
                                   {formatCurrency(Number(d.amount))}
+                                  {d.donorEmail &&
+                                    currentUserEmail &&
+                                    d.donorEmail === currentUserEmail && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleToggleAmountVisibility?.(d.id, !!d.isAmountHidden)
+                                        }
+                                        className="p-1 rounded-full hover:bg-slate-100/80 transition-colors cursor-pointer text-slate-500 hover:text-slate-700 focus-visible:outline-none"
+                                        title={
+                                          d.isAmountHidden
+                                            ? 'Show donation amount to others'
+                                            : 'Hide donation amount from others'
+                                        }
+                                      >
+                                        {d.isAmountHidden ? (
+                                          <EyeOff className="h-3.5 w-3.5 text-gray-450" />
+                                        ) : (
+                                          <Eye className="h-3.5 w-3.5 text-emerald-650" />
+                                        )}
+                                      </button>
+                                    )}
                                 </span>
                               ) : (
                                 <span className="text-sm font-bold text-gray-400 tracking-[0.2em] select-none">
@@ -621,7 +767,7 @@ export function CampaignDetailSupporters({
                               />
                             )}
                             {d.message && (
-                              <div className="text-xs text-slate-650 italic max-w-lg bg-slate-50/75 rounded-2xl px-4 py-3 border-l-2 border-primary/50 flex items-start gap-2 shadow-xs transition-all duration-300 ease-out hover:shadow-md hover:translate-x-1 hover:bg-slate-50">
+                              <div className="text-xs text-slate-650 italic max-w-lg min-w-0 w-full bg-slate-50/75 rounded-2xl px-4 py-3 border-l-2 border-primary/50 flex items-start gap-2 shadow-xs transition-all duration-300 ease-out hover:shadow-md hover:translate-x-1 hover:bg-slate-50">
                                 <MessageSquare className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
                                 <ExpandableMessageText
                                   message={d.message}
@@ -657,10 +803,12 @@ export function CampaignDetailSupporters({
                 disabled={currentPage === 0}
                 className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
               >
-                Previous
+                {currentLang === 'vi' ? 'Trang trước' : 'Previous'}
               </Button>
               <span className="text-xs text-gray-450 font-semibold">
-                Page {currentPage + 1} of {totalPages}
+                {currentLang === 'vi'
+                  ? `Trang ${currentPage + 1} / ${totalPages}`
+                  : `Page ${currentPage + 1} of ${totalPages}`}
               </span>
               <Button
                 variant="outline"
@@ -669,7 +817,7 @@ export function CampaignDetailSupporters({
                 disabled={currentPage === totalPages - 1}
                 className="cursor-pointer text-xs rounded-full font-semibold border-gray-200/80 px-4"
               >
-                Next
+                {currentLang === 'vi' ? 'Trang sau' : 'Next'}
               </Button>
             </div>
           )}
@@ -678,7 +826,9 @@ export function CampaignDetailSupporters({
         <div className="space-y-4">
           {wallDonations.length === 0 ? (
             <div className="text-center py-16 text-sm text-gray-400 italic">
-              No dedication messages posted yet. Be the first to leave a message!
+              {currentLang === 'vi'
+                ? 'Chưa có lời nhắn nào được đăng. Hãy là người đầu tiên gửi lời nhắn!'
+                : 'No dedication messages posted yet. Be the first to leave a message!'}
             </div>
           ) : (
             <div className="relative group">
@@ -698,6 +848,8 @@ export function CampaignDetailSupporters({
                       isCampaignAdmin={isCampaignAdmin}
                       formatDate={formatDate}
                       handleToggleMessageHide={handleToggleMessageHide}
+                      currentUserEmail={currentUserEmail}
+                      handleToggleAmountVisibility={handleToggleAmountVisibility}
                     />
                   );
                 })}

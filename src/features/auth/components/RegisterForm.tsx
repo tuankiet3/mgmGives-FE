@@ -2,14 +2,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Circle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui/';
 import { ROUTES } from '@/shared/constants/routes';
-import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
+import {
+  isPasswordValid,
+  passwordRequirements,
+  type RegisterInput,
+  registerSchema,
+} from '@/shared/utils/validate';
 import { getGoogleOAuthLoginUrl, setGoogleOAuthRedirectCookie } from '../api';
 import { useRegisterMutation } from '../hooks/useRegisterMutation';
 
 export function RegisterForm() {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +50,6 @@ export function RegisterForm() {
     mode: 'onBlur',
     defaultValues: {
       fullName: '',
-      phone: '',
       email: '',
       password: '',
       confirmPassword: '',
@@ -51,10 +57,7 @@ export function RegisterForm() {
   });
 
   const passwordValue = watch('password', '');
-  const hasMinLength = passwordValue.length >= 8;
-  const hasUppercase = /[A-Z]/.test(passwordValue);
-  const hasNumber = /\d/.test(passwordValue);
-  const hasSpecialChar = /[^A-Za-z0-9]/.test(passwordValue);
+  const showPasswordRequirements = passwordValue.length > 0 && !isPasswordValid(passwordValue);
 
   const onSubmit = (formData: RegisterInput) => {
     setError(null);
@@ -75,45 +78,29 @@ export function RegisterForm() {
 
   return (
     <form className="w-full space-y-2 text-left" onSubmit={handleSubmit(onSubmit)}>
-      {/* Full Name and Phone Number */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="fullName">Full Name</Label>
-          <Input
-            id="fullName"
-            className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
-            placeholder="Bao Nguyen"
-            error={!!errors.fullName}
-            {...register('fullName')}
-          />
-          {errors.fullName && (
-            <p className="text-xs text-red-500 font-medium">{errors.fullName.message}</p>
-          )}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="phone">Phone Number</Label>
-          <Input
-            id="phone"
-            type="tel"
-            className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
-            placeholder="0901234567"
-            error={!!errors.phone}
-            {...register('phone')}
-          />
-          {errors.phone && (
-            <p className="text-xs text-red-500 font-medium">{errors.phone.message}</p>
-          )}
-        </div>
+      {/* Full Name */}
+      <div className="space-y-1.5">
+        <Label htmlFor="fullName">{t('register.fullNameLabel')}</Label>
+        <Input
+          id="fullName"
+          className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
+          placeholder={t('register.fullNamePlaceholder')}
+          error={!!errors.fullName}
+          {...register('fullName')}
+        />
+        {errors.fullName && (
+          <p className="text-xs text-red-500 font-medium">{errors.fullName.message}</p>
+        )}
       </div>
 
       {/* Email */}
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t('register.emailLabel')}</Label>
         <Input
           id="email"
           type="email"
           className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
-          placeholder="user@example.com"
+          placeholder={t('register.emailPlaceholder')}
           error={!!errors.email}
           {...register('email')}
         />
@@ -122,36 +109,12 @@ export function RegisterForm() {
 
       {/* Password */}
       <div className="space-y-1.5">
-        <Label htmlFor="password">Password</Label>
-        {/* Dynamic Password Checklist */}
-        <div className="mt-1 space-y-1 rounded-xl border border-white/20 bg-white/10 p-2 text-xs backdrop-blur dark:border-gray-800 dark:bg-gray-900/20">
-          <p className="font-semibold text-white/65">Password must include:</p>
-          <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-            {[
-              { met: hasMinLength, label: 'At least 8 characters' },
-              { met: hasUppercase, label: 'One uppercase letter' },
-              { met: hasNumber, label: 'One number' },
-              { met: hasSpecialChar, label: 'One special character' },
-            ].map(({ met, label }) => (
-              <li
-                key={label}
-                className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-emerald-300' : 'text-white/55'}`}
-              >
-                {met ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                ) : (
-                  <Circle className="h-3.5 w-3.5 text-white/30 shrink-0" />
-                )}
-                {label}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Label htmlFor="password">{t('register.passwordLabel')}</Label>
         <Input
           id="password"
           type="password"
           className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
-          placeholder="••••••••"
+          placeholder={t('register.passwordPlaceholder')}
           error={!!errors.password}
           {...register('password')}
         />
@@ -159,19 +122,43 @@ export function RegisterForm() {
           <p className="text-xs text-red-500 font-medium">
             {errors.password.message?.includes('required')
               ? errors.password.message
-              : 'Please satisfy all password requirements below.'}
+              : 'Please satisfy all password requirements.'}
           </p>
+        )}
+        {showPasswordRequirements && (
+          <div className="mt-1 space-y-1 rounded-xl border border-white/20 bg-white/10 p-2 text-xs backdrop-blur dark:border-gray-800 dark:bg-gray-900/20">
+            <p className="font-semibold text-white/65">Password must include:</p>
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {passwordRequirements.map(({ isMet, label }) => {
+                const met = isMet(passwordValue);
+
+                return (
+                  <li
+                    key={label}
+                    className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-emerald-300' : 'text-white/55'}`}
+                  >
+                    {met ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                    ) : (
+                      <Circle className="h-3.5 w-3.5 text-white/30 shrink-0" />
+                    )}
+                    {label}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </div>
 
       {/* Confirm Password */}
       <div className="space-y-1.5">
-        <Label htmlFor="confirmPassword">Confirm password</Label>
+        <Label htmlFor="confirmPassword">{t('register.confirmPasswordLabel')}</Label>
         <Input
           id="confirmPassword"
           type="password"
           className="h-10 rounded-xl border-white/25 bg-white/14 text-white shadow-inner shadow-white/5 backdrop-blur placeholder:text-white/55 focus:bg-white/20"
-          placeholder="••••••••"
+          placeholder={t('register.confirmPasswordPlaceholder')}
           error={!!errors.confirmPassword}
           {...register('confirmPassword')}
         />
@@ -191,7 +178,7 @@ export function RegisterForm() {
         disabled={isPending}
         className="h-10 w-full rounded-xl bg-primary text-base font-extrabold shadow-lg shadow-blue-600/20 transition-all hover:bg-blue-700 hover:shadow-primary/20 active:scale-[0.98] cursor-pointer"
       >
-        {isPending ? 'Creating account...' : 'Create account'}
+        {isPending ? t('register.submitting') : t('register.submit')}
       </Button>
 
       <div className="flex items-center gap-3" aria-hidden="true">
@@ -211,7 +198,7 @@ export function RegisterForm() {
       </Button>
 
       <p className="text-center text-sm text-white/72">
-        Already have an account?{' '}
+        {t('register.hasAccount')}{' '}
         <Link
           to={
             safeRedirect
@@ -220,7 +207,7 @@ export function RegisterForm() {
           }
           className="font-bold text-white hover:underline"
         >
-          Sign in
+          {t('register.loginLink')}
         </Link>
       </p>
     </form>

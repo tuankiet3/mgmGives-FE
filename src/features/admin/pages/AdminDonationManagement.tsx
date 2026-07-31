@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
 import {
   type DonationStatus,
@@ -44,28 +45,15 @@ import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { useDebounce } from '@/shared/hooks';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
 import { parseUTCDate } from '@/shared/utils/format';
+import { localizeDonationStatus } from '@/shared/utils/localizeContent';
 import { useAdminDashboard } from '../hooks/useAdminDashboard';
-
-const ALL_TYPES: Array<{ value: DonationType | ''; label: string }> = [
-  { value: '', label: 'All Types' },
-  { value: 'MONEY', label: 'Money' },
-  { value: 'GOODS', label: 'Goods' },
-];
-
-const ALL_STATUSES: Array<{ value: DonationStatus | ''; label: string }> = [
-  { value: '', label: 'All Statuses' },
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'SUCCESSFUL', label: 'Successful' },
-  { value: 'FAILED', label: 'Cancelled' },
-  { value: 'REJECTED', label: 'Rejected' },
-];
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
   SUCCESSFUL: {
     label: 'Successful',
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
-  FAILED: {
+  CANCELLED: {
     label: 'Cancelled',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
   },
@@ -80,6 +68,8 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 };
 
 export default function AdminDonationManagement() {
+  const { t, i18n } = useTranslation(['admin', 'common', 'donation']);
+  const currentLang = i18n.language;
   const [statusFilter, setStatusFilter] = useState<DonationStatus | ''>('');
   const [typeFilter, setTypeFilter] = useState<DonationType | ''>('');
   const [searchFilter, setSearchFilter] = useState('');
@@ -191,10 +181,10 @@ export default function AdminDonationManagement() {
       {/* Page Title */}
       <div className="flex justify-between items-center border-b pb-5">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Donation Management</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage and monitor all donations across the system.
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+            {t('donationTable.title')}
+          </h1>
+          <p className="text-sm text-gray-500 mt-1">{t('donationTable.subtitle')}</p>
         </div>
       </div>
 
@@ -211,7 +201,7 @@ export default function AdminDonationManagement() {
           <div className="flex items-center justify-between gap-2">
             <div className="space-y-1 min-w-0 flex-1">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-                Total Contributed
+                {currentLang === 'vi' ? 'TỔNG TIỀN VẬN ĐỘNG' : 'TOTAL RAISED'}
               </p>
               <div className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
                 {totalMoneyDonated >= 1_000_000_000 ? (
@@ -223,9 +213,11 @@ export default function AdminDonationManagement() {
                         {formatCompactNumber(totalMoneyDonated)}
                       </span>
                       <span className="hidden @[280px]:inline">
-                        {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
+                        {new Intl.NumberFormat(currentLang === 'vi' ? 'vi-VN' : 'en-US').format(
+                          totalMoneyDonated,
+                        )}
                       </span>
-                      <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                      <span className="text-xs font-semibold text-slate-400 shrink-0">VNĐ</span>
                     </span>
                   </Tooltip>
                 ) : (
@@ -237,15 +229,19 @@ export default function AdminDonationManagement() {
                         {formatCompactNumber(totalMoneyDonated)}
                       </span>
                       <span className="hidden @[160px]:inline">
-                        {new Intl.NumberFormat('en-US').format(totalMoneyDonated)}
+                        {new Intl.NumberFormat(currentLang === 'vi' ? 'vi-VN' : 'en-US').format(
+                          totalMoneyDonated,
+                        )}
                       </span>
-                      <span className="text-xs font-semibold text-slate-400 shrink-0">VND</span>
+                      <span className="text-xs font-semibold text-slate-400 shrink-0">VNĐ</span>
                     </span>
                   </Tooltip>
                 )}
               </div>
               <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
-                Total system-wide funds
+                {currentLang === 'vi'
+                  ? 'Tổng quỹ quyên góp toàn hệ thống'
+                  : 'Total system-wide funds'}
               </p>
             </div>
             <div
@@ -263,13 +259,13 @@ export default function AdminDonationManagement() {
           <div className="flex items-center justify-between gap-2">
             <div className="space-y-1 min-w-0 flex-1">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-                Total Donations
+                {currentLang === 'vi' ? 'TỔNG LƯỢT QUYÊN GÓP' : 'TOTAL DONATIONS'}
               </p>
               <p className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
                 {totalDonationsCount}
               </p>
               <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
-                All-time submitted logs
+                {currentLang === 'vi' ? 'Lượt đóng góp đã ghi nhận' : 'All-time submitted logs'}
               </p>
             </div>
             <div
@@ -292,7 +288,7 @@ export default function AdminDonationManagement() {
           <div className="flex items-center justify-between gap-2">
             <div className="space-y-1 min-w-0 flex-1">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-                Pending Approval
+                {currentLang === 'vi' ? 'ĐANG CHỜ DUYỆT' : 'PENDING APPROVAL'}
               </p>
               <p
                 className={`text-xl sm:text-2xl font-extrabold tracking-tight mt-2 ${
@@ -302,7 +298,13 @@ export default function AdminDonationManagement() {
                 {pendingCount}
               </p>
               <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
-                {pendingCount > 0 ? 'Requires admin review' : 'No pending actions'}
+                {pendingCount > 0
+                  ? currentLang === 'vi'
+                    ? 'Cần quản trị viên duyệt'
+                    : 'Requires admin review'
+                  : currentLang === 'vi'
+                    ? 'Không có khoản chờ duyệt'
+                    : 'No pending actions'}
               </p>
             </div>
             <div
@@ -324,13 +326,13 @@ export default function AdminDonationManagement() {
           <div className="flex items-center justify-between gap-2">
             <div className="space-y-1 min-w-0 flex-1">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-                Successful
+                {currentLang === 'vi' ? 'THÀNH CÔNG' : 'SUCCESSFUL'}
               </p>
               <p className="text-xl sm:text-2xl font-extrabold tracking-tight mt-2 text-slate-900">
                 {successfulCount}
               </p>
               <p className="text-[11px] text-slate-400 leading-tight mt-1 font-medium">
-                Verified contributions
+                {currentLang === 'vi' ? 'Khoản quyên góp đã xác nhận' : 'Verified contributions'}
               </p>
             </div>
             <div
@@ -350,7 +352,7 @@ export default function AdminDonationManagement() {
           <Input
             id="donation-search"
             type="search"
-            placeholder="Search donor, campaign, or ref ID..."
+            placeholder={t('donationTable.searchPlaceholder')}
             value={searchFilter}
             onChange={(e) => {
               setSearchFilter(e.target.value);
@@ -375,14 +377,14 @@ export default function AdminDonationManagement() {
               aria-label="Filter by donation type"
               className="w-full sm:w-[140px] cursor-pointer rounded-xl"
             >
-              <SelectValue placeholder="All Types" />
+              <SelectValue placeholder={t('donationTable.allTypes')} />
             </SelectTrigger>
             <SelectContent>
-              {ALL_TYPES.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value === '' ? '__all__' : opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
+              <SelectItem value="__all__">
+                {currentLang === 'vi' ? 'Tất cả hình thức' : 'All Types'}
+              </SelectItem>
+              <SelectItem value="MONEY">{currentLang === 'vi' ? 'Tiền mặt' : 'Money'}</SelectItem>
+              <SelectItem value="GOODS">{currentLang === 'vi' ? 'Hiện vật' : 'Goods'}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -399,14 +401,26 @@ export default function AdminDonationManagement() {
               aria-label="Filter by donation status"
               className="w-full sm:w-[140px] cursor-pointer rounded-xl"
             >
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue
+                placeholder={currentLang === 'vi' ? 'Tất cả trạng thái' : 'All Statuses'}
+              />
             </SelectTrigger>
             <SelectContent>
-              {ALL_STATUSES.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value === '' ? '__all__' : opt.value}>
-                  {opt.label}
-                </SelectItem>
-              ))}
+              <SelectItem value="__all__">
+                {currentLang === 'vi' ? 'Tất cả trạng thái' : 'All Statuses'}
+              </SelectItem>
+              <SelectItem value="PENDING">
+                {currentLang === 'vi' ? 'Đang chờ' : 'Pending'}
+              </SelectItem>
+              <SelectItem value="SUCCESSFUL">
+                {currentLang === 'vi' ? 'Thành công' : 'Successful'}
+              </SelectItem>
+              <SelectItem value="CANCELLED">
+                {currentLang === 'vi' ? 'Đã hủy' : 'Cancelled'}
+              </SelectItem>
+              <SelectItem value="REJECTED">
+                {currentLang === 'vi' ? 'Đã từ chối' : 'Rejected'}
+              </SelectItem>
             </SelectContent>
           </Select>
 
@@ -425,7 +439,7 @@ export default function AdminDonationManagement() {
               className="inline-flex items-center gap-1.5 text-sm text-slate-500 border-slate-200 hover:border-slate-300 hover:text-slate-700 rounded-lg cursor-pointer shrink-0"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
-              Clear
+              {currentLang === 'vi' ? 'Xóa bộ lọc' : 'Clear'}
             </Button>
           )}
         </div>
@@ -434,7 +448,18 @@ export default function AdminDonationManagement() {
       {/* Result count */}
       <div className="flex items-center gap-2 mt-1 px-1">
         <span className="text-xs text-slate-400">
-          Found <span className="font-semibold text-slate-600">{totalElements}</span> contributions
+          {currentLang === 'vi' ? (
+            <>
+              Tìm thấy <span className="font-semibold text-slate-600">{totalElements}</span> lượt
+              đóng góp
+            </>
+          ) : (
+            <>
+              Found <span className="font-semibold text-slate-600">{totalElements}</span>{' '}
+              contribution
+              {totalElements !== 1 ? 's' : ''}
+            </>
+          )}
         </span>
       </div>
 
@@ -442,25 +467,37 @@ export default function AdminDonationManagement() {
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 border rounded-2xl bg-white space-y-3">
           <div className="h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm text-gray-500">Loading contributions...</p>
+          <p className="text-sm text-gray-500">
+            {currentLang === 'vi' ? 'Đang tải danh sách đóng góp...' : 'Loading contributions...'}
+          </p>
         </div>
       ) : isError ? (
         <div className="flex flex-col items-center justify-center py-16 border rounded-2xl bg-white text-center p-6">
           <ShieldAlert className="h-10 w-10 text-red-500 mb-3" />
-          <h3 className="font-semibold text-gray-900">Failed to load donations</h3>
+          <h3 className="font-semibold text-gray-900">
+            {currentLang === 'vi'
+              ? 'Không thể tải danh sách quyên góp'
+              : 'Failed to load donations'}
+          </h3>
           <p className="text-sm text-gray-500 mt-1 mb-4">
-            An error occurred while fetching system data.
+            {currentLang === 'vi'
+              ? 'Đã xảy ra lỗi trong quá trình lấy dữ liệu hệ thống.'
+              : 'An error occurred while fetching system data.'}
           </p>
           <Button variant="outline" onClick={() => refetch()} className="cursor-pointer">
-            Retry
+            {currentLang === 'vi' ? 'Thử lại' : 'Retry'}
           </Button>
         </div>
       ) : donations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 border rounded-2xl bg-white text-center p-6">
           <Coins className="h-12 w-12 text-gray-300 mb-2" />
-          <h3 className="font-semibold text-gray-900">No donations found</h3>
+          <h3 className="font-semibold text-gray-900">
+            {currentLang === 'vi' ? 'Không tìm thấy khoản quyên góp nào' : 'No donations found'}
+          </h3>
           <p className="text-sm text-gray-500 mt-1">
-            There are no donations matching your filter criteria.
+            {currentLang === 'vi'
+              ? 'Không có khoản quyên góp nào khớp với tiêu chí bộ lọc của bạn.'
+              : 'There are no donations matching your filter criteria.'}
           </p>
         </div>
       ) : (
@@ -470,25 +507,25 @@ export default function AdminDonationManagement() {
               <TableHeader>
                 <TableRow className="bg-slate-50/75 border-b border-slate-200/60 hover:bg-slate-50/75">
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[150px]">
-                    Donor
+                    {t('donationTable.donor')}
                   </TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[21%] min-w-[170px]">
-                    Campaign
+                    {t('donationTable.campaign')}
                   </TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[10%] min-w-[90px]">
-                    Type
+                    {t('donationTable.type')}
                   </TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[150px]">
-                    Contribution
+                    {t('donationTable.amount')}
                   </TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[15%] min-w-[130px]">
-                    Transaction Ref
+                    {t('donationTable.transactionRef')}
                   </TableHead>
                   <TableHead className="text-center text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[110px]">
-                    Status
+                    {t('donationTable.status')}
                   </TableHead>
                   <TableHead className="text-[11px] font-bold text-slate-500 uppercase tracking-wider py-3.5 px-4 w-[18%] min-w-[170px]">
-                    Donated At
+                    {t('donationTable.date')}
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -507,14 +544,25 @@ export default function AdminDonationManagement() {
                         <div className="flex flex-col min-w-0">
                           <span
                             className="truncate text-slate-800 text-sm font-semibold group-hover:text-slate-900 transition-colors"
-                            title={donation.isAnonymous ? 'Anonymous' : donation.userName}
+                            title={
+                              donation.isAnonymous
+                                ? currentLang === 'vi'
+                                  ? 'Ẩn danh'
+                                  : 'Anonymous'
+                                : donation.userName
+                            }
                           >
-                            {donation.isAnonymous ? 'Anonymous' : donation.userName}
+                            {donation.isAnonymous
+                              ? currentLang === 'vi'
+                                ? 'Ẩn danh'
+                                : 'Anonymous'
+                              : donation.userName}
                           </span>
                           <span className="text-xs text-slate-400 font-normal truncate max-w-[150px] mt-0.5">
                             {donation.isAnonymous ? (
                               <span className="flex items-center gap-1 text-[10px]">
-                                <EyeOff className="h-3 w-3" /> Anonymous
+                                <EyeOff className="h-3 w-3" />{' '}
+                                {currentLang === 'vi' ? 'Ẩn danh' : 'Anonymous'}
                               </span>
                             ) : (
                               donation.userEmail
@@ -535,12 +583,12 @@ export default function AdminDonationManagement() {
                           {donation.type === 'MONEY' ? (
                             <>
                               <Coins className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                              Money
+                              {currentLang === 'vi' ? 'Tiền' : 'Money'}
                             </>
                           ) : (
                             <>
                               <Gift className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
-                              Goods
+                              {currentLang === 'vi' ? 'Hiện vật' : 'Goods'}
                             </>
                           )}
                         </div>
@@ -575,11 +623,14 @@ export default function AdminDonationManagement() {
                               confirmedAt={donation.confirmedAt}
                             />
                           ) : (
-                            <Badge className={badge.className}>{badge.label}</Badge>
+                            <Badge className={badge.className}>
+                              {localizeDonationStatus(donation.status, currentLang)}
+                            </Badge>
                           )}
                           {donation.status === 'SUCCESSFUL' && donation.confirmedByName && (
                             <span className="text-[10px] text-slate-400 mt-0.5">
-                              By: {donation.confirmedByName}
+                              {currentLang === 'vi' ? 'Duyệt bởi: ' : 'By: '}
+                              {donation.confirmedByName}
                             </span>
                           )}
                         </div>
@@ -604,12 +655,26 @@ export default function AdminDonationManagement() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-4 px-1">
             {/* Record count info */}
             <p className="text-xs text-slate-400 order-2 sm:order-1">
-              Showing{' '}
-              <span className="font-medium text-slate-600">
-                {page * size + 1}–{Math.min((page + 1) * size, totalElements)}
-              </span>{' '}
-              of <span className="font-medium text-slate-600">{totalElements}</span> contribution
-              {totalElements !== 1 ? 's' : ''}
+              {currentLang === 'vi' ? (
+                <>
+                  Hiển thị{' '}
+                  <span className="font-medium text-slate-600">
+                    {page * size + 1}–{Math.min((page + 1) * size, totalElements)}
+                  </span>{' '}
+                  trong tổng số <span className="font-medium text-slate-600">{totalElements}</span>{' '}
+                  lượt đóng góp
+                </>
+              ) : (
+                <>
+                  Showing{' '}
+                  <span className="font-medium text-slate-600">
+                    {page * size + 1}–{Math.min((page + 1) * size, totalElements)}
+                  </span>{' '}
+                  of <span className="font-medium text-slate-600">{totalElements}</span>{' '}
+                  contribution
+                  {totalElements !== 1 ? 's' : ''}
+                </>
+              )}
             </p>
 
             {/* Page controls */}

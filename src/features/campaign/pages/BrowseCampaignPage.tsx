@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import heroImg1 from '@/assets/portfolio/charity-hero.svg';
 import heroImg2 from '@/assets/portfolio/community-support.svg';
 import heroImg3 from '@/assets/portfolio/education-support.svg';
@@ -18,6 +19,7 @@ const heroImages = [heroImg1, heroImg2, heroImg3];
 const HERO_INTERVAL = 5000;
 
 function HeroCarousel() {
+  const { t } = useTranslation('campaign');
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
@@ -43,11 +45,10 @@ function HeroCarousel() {
 
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 text-center text-white">
         <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight max-w-2xl leading-tight">
-          Hand in hand for a better Vietnam
+          {t('hero.title')}
         </h1>
         <p className="mt-4 max-w-lg text-sm md:text-base text-white/80 leading-relaxed">
-          Connecting the community through practical, transparent volunteer activities and spreading
-          love to all parts of the country.
+          {t('hero.subtitle')}
         </p>
       </div>
 
@@ -157,6 +158,7 @@ function ScrollToTopButton({ topRef }: { topRef: React.RefObject<HTMLDivElement 
 }
 
 export default function BrowseCampaignPage() {
+  const { t } = useTranslation('campaign');
   const {
     searchQuery,
     setSearchQuery,
@@ -236,10 +238,8 @@ export default function BrowseCampaignPage() {
         className="mx-auto flex w-full max-w-[1060px] flex-col gap-1 pt-2 sm:flex-row sm:items-end sm:justify-between min-[1600px]:max-w-[1400px]"
       >
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Explore Campaigns</h2>
-          <p className="text-sm text-muted-foreground">
-            Hundreds of meaningful activities are waiting for your contribution
-          </p>
+          <h2 className="text-2xl font-bold tracking-tight">{t('hero.exploreTitle')}</h2>
+          <p className="text-sm text-muted-foreground">{t('hero.exploreSubtitle')}</p>
         </div>
         <CampaignSortSelect sortBy={sortBy} onSortChange={handleSortChange} />
       </div>

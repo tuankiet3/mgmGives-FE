@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowUp,
   Calendar,
+  Clock,
   Edit3,
   ExternalLink,
   FileText,
@@ -14,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
@@ -27,13 +29,22 @@ import { useCategories } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { ROUTES } from '@/shared/constants/routes';
-import { parseUTCDate } from '@/shared/utils/format';
+import { formatDate, parseUTCDate } from '@/shared/utils/format';
 import { campaignApi, type GetCampaignsParams } from '../api/campaignApi';
 import { FinalPostEditorDialog } from '../components/FinalPostEditorDialog';
 import { useDeleteCampaignMutation, useEndCampaignMutation } from '../hooks/useCampaigns';
 import type { Campaign, CampaignPriority, CampaignResponse, CampaignStatus } from '../types';
 
 const PAGE_SIZE = 9;
+
+const getDaysLeftText = (endDate?: string | null, status?: string, lang?: string) => {
+  if (status === 'COMPLETED') return lang === 'vi' ? 'Đã kết thúc' : 'Ended';
+  if (!endDate) return lang === 'vi' ? 'Đã kết thúc' : 'Ended';
+  const diffTime = parseUTCDate(endDate).getTime() - Date.now();
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  if (diffDays <= 0) return lang === 'vi' ? 'Đã kết thúc' : 'Ended';
+  return lang === 'vi' ? `Còn ${diffDays} ngày` : `${diffDays} days left`;
+};
 
 const skeletonItems = [
   'my-campaign-skeleton-1',
@@ -87,6 +98,8 @@ function ScrollToTopButton({ topRef }: { topRef: React.RefObject<HTMLDivElement 
 }
 
 export default function MyCampaignsPage() {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const { data: user } = useAuthUser();
 
@@ -185,7 +198,26 @@ export default function MyCampaignsPage() {
   const deleteCampaignMutation = useDeleteCampaignMutation();
   const endCampaignMutation = useEndCampaignMutation();
   const [campaignToDelete, setCampaignToDelete] = useState<CampaignResponse | null>(null);
+  const lastCampaignToDeleteRef = useRef<CampaignResponse | null>(null);
+  if (campaignToDelete) {
+    lastCampaignToDeleteRef.current = campaignToDelete;
+  }
+  const activeCampaignToDelete = campaignToDelete ?? lastCampaignToDeleteRef.current;
+
   const [campaignToEnd, setCampaignToEnd] = useState<CampaignResponse | null>(null);
+  const lastCampaignToEndRef = useRef<CampaignResponse | null>(null);
+  if (campaignToEnd) {
+    lastCampaignToEndRef.current = campaignToEnd;
+  }
+  const activeCampaignToEnd = campaignToEnd ?? lastCampaignToEndRef.current;
+
+  const [rejectionFeedbackCampaign, setRejectionFeedbackCampaign] =
+    useState<CampaignResponse | null>(null);
+  const lastRejectionFeedbackRef = useRef<CampaignResponse | null>(null);
+  if (rejectionFeedbackCampaign) {
+    lastRejectionFeedbackRef.current = rejectionFeedbackCampaign;
+  }
+  const activeRejectionCampaign = rejectionFeedbackCampaign ?? lastRejectionFeedbackRef.current;
   const [finalReportCampaign, setFinalReportCampaign] = useState<CampaignResponse | null>(null);
 
   const campaigns = useMemo(() => {
@@ -224,12 +256,17 @@ export default function MyCampaignsPage() {
     if (campaignToDelete) {
       deleteCampaignMutation.mutate(campaignToDelete.id, {
         onSuccess: () => {
-          toast.success('Campaign deleted successfully!');
+          toast.success(
+            currentLang === 'vi' ? 'Xóa chiến dịch thành công!' : 'Campaign deleted successfully!',
+          );
           setCampaignToDelete(null);
           refetch();
         },
         onError: (err) => {
-          toast.error(err.message || 'Failed to delete campaign');
+          toast.error(
+            err.message ||
+              (currentLang === 'vi' ? 'Không thể xóa chiến dịch' : 'Failed to delete campaign'),
+          );
         },
       });
     }
@@ -239,24 +276,22 @@ export default function MyCampaignsPage() {
     if (campaignToEnd) {
       endCampaignMutation.mutate(campaignToEnd.id, {
         onSuccess: () => {
-          toast.success('Campaign ended successfully!');
+          toast.success(
+            currentLang === 'vi'
+              ? 'Kết thúc chiến dịch thành công!'
+              : 'Campaign ended successfully!',
+          );
           setCampaignToEnd(null);
           refetch();
         },
         onError: (err) => {
-          toast.error(err.message || 'Failed to end campaign');
+          toast.error(
+            err.message ||
+              (currentLang === 'vi' ? 'Không thể kết thúc chiến dịch' : 'Failed to end campaign'),
+          );
         },
       });
     }
-  };
-
-  const formatDateSafe = (dateStr?: string | null) => {
-    if (!dateStr) return 'Not set';
-    return parseUTCDate(dateStr).toLocaleDateString('vi-VN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
   };
 
   // ── Loading skeleton ─────────────────────────────────────────────────────────
@@ -315,15 +350,20 @@ export default function MyCampaignsPage() {
       {/* Header Area */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">My Campaigns</h1>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {currentLang === 'vi' ? 'Chiến dịch của tôi' : 'My Campaigns'}
+          </h1>
           <p className="mt-1 text-muted-foreground">
-            Manage your campaign ideas, view draft states, and submit proposals for review.
+            {currentLang === 'vi'
+              ? 'Quản lý các ý tưởng chiến dịch, theo dõi trạng thái và gửi đề xuất phê duyệt.'
+              : 'Manage your campaign ideas, view draft states, and submit proposals for review.'}
           </p>
         </div>
 
         <div className="flex items-center gap-4">
           <p className="text-sm text-muted-foreground hidden sm:block">
-            {totalElements} campaign{totalElements === 1 ? '' : 's'}
+            {totalElements}{' '}
+            {currentLang === 'vi' ? 'chiến dịch' : `campaign${totalElements === 1 ? '' : 's'}`}
           </p>
 
           <Button
@@ -331,7 +371,7 @@ export default function MyCampaignsPage() {
             className="flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="h-4.5 w-4.5" />
-            Create Campaign Idea
+            {currentLang === 'vi' ? 'Tạo ý tưởng chiến dịch' : 'Create Campaign Idea'}
           </Button>
         </div>
       </div>
@@ -357,13 +397,21 @@ export default function MyCampaignsPage() {
         <CampaignEmptyState
           title={
             hasActiveFilters
-              ? 'No campaigns match your filters'
-              : "You haven't created any campaigns yet"
+              ? currentLang === 'vi'
+                ? 'Không tìm thấy chiến dịch phù hợp với bộ lọc'
+                : 'No campaigns match your filters'
+              : currentLang === 'vi'
+                ? 'Bạn chưa tạo chiến dịch nào'
+                : "You haven't created any campaigns yet"
           }
           message={
             hasActiveFilters
-              ? 'Try adjusting your search or filters.'
-              : 'Propose a cause you care about to start making a real impact.'
+              ? currentLang === 'vi'
+                ? 'Thử điều chỉnh từ khóa tìm kiếm hoặc bộ lọc.'
+                : 'Try adjusting your search or filters.'
+              : currentLang === 'vi'
+                ? 'Đề xuất một mục tiêu bạn quan tâm để bắt đầu tạo ra tác động tích cực.'
+                : 'Propose a cause you care about to start making a real impact.'
           }
         />
       ) : (
@@ -400,30 +448,23 @@ export default function MyCampaignsPage() {
                 const metaSlot = (
                   <div className="flex flex-col gap-1.5 text-xs text-white/90 font-medium pt-0.5">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 opacity-70 shrink-0" />
+                      <div className="flex items-center gap-1.5 text-white/80">
+                        <Calendar className="h-3.5 w-3.5 opacity-80 shrink-0" />
                         <span>
-                          {formatDateSafe(c.startDate)} – {formatDateSafe(c.endDate)}
+                          {currentLang === 'vi' ? 'Đã tạo' : 'Created'}{' '}
+                          {c.createdAt ? formatDate(c.createdAt) : '—'}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-white/80">
-                        <span>Created {formatDateSafe(c.createdAt)}</span>
+                      <div className="flex items-center gap-1 text-white/90">
+                        <Clock className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                        <span>{getDaysLeftText(c.endDate, c.status, currentLang)}</span>
                       </div>
                     </div>
-                    {c.status === 'REJECTED' && c.rejectionReason && (
-                      <div className="flex items-start gap-1.5 bg-red-950/80 border border-red-500/30 rounded-lg p-2 text-[11px] text-red-200 mt-1">
-                        <AlertTriangle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-                        <div className="space-y-0.5 min-w-0">
-                          <p className="font-semibold text-red-300">Rejection Feedback:</p>
-                          <p className="leading-tight italic line-clamp-2">"{c.rejectionReason}"</p>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 );
 
                 const actionSlot = (
-                  <div className="flex items-center justify-start gap-2 flex-wrap w-full">
+                  <div className="flex items-center justify-start gap-1.5 flex-wrap w-full">
                     {c.status === 'COMPLETED' ? (
                       <>
                         {c.isEditable && (
@@ -437,7 +478,7 @@ export default function MyCampaignsPage() {
                             className="flex items-center gap-1 cursor-pointer bg-white/20 border-white/30 text-white hover:bg-white/30"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
-                            Edit / Submit
+                            {currentLang === 'vi' ? 'Chỉnh sửa / Gửi duyệt' : 'Edit / Submit'}
                           </Button>
                         )}
 
@@ -451,7 +492,7 @@ export default function MyCampaignsPage() {
                             className="flex items-center justify-center gap-1 cursor-pointer bg-white text-gray-900 hover:bg-white/90"
                           >
                             <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-                            View Report
+                            {currentLang === 'vi' ? 'Xem báo cáo' : 'View Report'}
                           </Button>
                         ) : (
                           <Button
@@ -463,7 +504,7 @@ export default function MyCampaignsPage() {
                             className="flex items-center justify-center gap-1 cursor-pointer bg-white text-gray-900 hover:bg-white/90"
                           >
                             <FileText className="h-3.5 w-3.5 shrink-0" />
-                            Post Report
+                            {currentLang === 'vi' ? 'Đăng báo cáo' : 'Post Report'}
                           </Button>
                         )}
                       </>
@@ -479,14 +520,34 @@ export default function MyCampaignsPage() {
                             }}
                             disabled={endCampaignMutation.isPending}
                             className="flex items-center gap-1 cursor-pointer bg-orange-600 hover:bg-orange-700 text-white border-0"
-                            title="End Campaign"
+                            title={currentLang === 'vi' ? 'Kết thúc chiến dịch' : 'End Campaign'}
                           >
                             <Flag className="h-3.5 w-3.5" />
-                            End Campaign
+                            {currentLang === 'vi' ? 'Kết thúc' : 'End Campaign'}
                           </Button>
                         )}
 
-                        {(c.status === 'DRAFT' || c.status === 'REJECTED') && (
+                        {c.status === 'REJECTED' && c.rejectionReason && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRejectionFeedbackCampaign(c);
+                            }}
+                            className="flex items-center gap-1 cursor-pointer bg-red-600/80 hover:bg-red-700/80 text-white border-0 px-2.5"
+                            title={
+                              currentLang === 'vi' ? 'Xem lý do từ chối' : 'View Rejection Reason'
+                            }
+                          >
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            {currentLang === 'vi' ? 'Lý do' : 'Reason'}
+                          </Button>
+                        )}
+
+                        {(c.status === 'DRAFT' ||
+                          c.status === 'REJECTED' ||
+                          c.status === 'PENDING') && (
                           <Button
                             type="button"
                             variant="destructive"
@@ -496,11 +557,11 @@ export default function MyCampaignsPage() {
                               setCampaignToDelete(c);
                             }}
                             disabled={deleteCampaignMutation.isPending}
-                            className="flex items-center gap-1 cursor-pointer"
-                            title="Delete Campaign"
+                            className="flex items-center gap-1 cursor-pointer px-2.5"
+                            title={currentLang === 'vi' ? 'Xóa chiến dịch' : 'Delete Campaign'}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                            Delete
+                            {currentLang === 'vi' ? 'Xóa' : 'Delete'}
                           </Button>
                         )}
 
@@ -512,10 +573,10 @@ export default function MyCampaignsPage() {
                               e.stopPropagation();
                               handleOpenEditModal(c);
                             }}
-                            className="flex items-center gap-1 cursor-pointer bg-white/20 border-white/30 text-white hover:bg-white/30"
+                            className="flex items-center gap-1 cursor-pointer bg-white/20 border-white/30 text-white hover:bg-white/30 px-2.5"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
-                            Edit / Submit
+                            {currentLang === 'vi' ? 'Chỉnh sửa / Gửi duyệt' : 'Edit / Submit'}
                           </Button>
                         )}
                       </>
@@ -571,19 +632,30 @@ export default function MyCampaignsPage() {
       <Dialog
         isOpen={campaignToEnd !== null}
         onClose={() => setCampaignToEnd(null)}
-        title="End Campaign"
+        title={currentLang === 'vi' ? 'Kết thúc chiến dịch' : 'End Campaign'}
       >
         <div className="mt-2">
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Are you sure you want to end the campaign{' '}
-            <span className="font-semibold text-gray-900">"{campaignToEnd?.title}"</span> now? It
-            will be marked as completed, and volunteer/donation sign-ups will stop.
+          <p className="text-sm text-gray-500 leading-relaxed break-words [overflow-wrap:anywhere]">
+            {currentLang === 'vi' ? (
+              <>
+                Bạn có chắc chắn muốn kết thúc chiến dịch{' '}
+                <span className="font-semibold text-gray-900">"{activeCampaignToEnd?.title}"</span>{' '}
+                ngay bây giờ? Chiến dịch sẽ được đánh dấu là hoàn thành và dừng nhận quyên góp /
+                đăng ký tình nguyện.
+              </>
+            ) : (
+              <>
+                Are you sure you want to end the campaign{' '}
+                <span className="font-semibold text-gray-900">"{activeCampaignToEnd?.title}"</span>{' '}
+                now? It will be marked as completed, and volunteer/donation sign-ups will stop.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
           <Button type="button" variant="outline" onClick={() => setCampaignToEnd(null)}>
-            Cancel
+            {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
           </Button>
           <Button
             type="button"
@@ -591,7 +663,13 @@ export default function MyCampaignsPage() {
             onClick={handleEndConfirm}
             disabled={endCampaignMutation.isPending}
           >
-            {endCampaignMutation.isPending ? 'Ending...' : 'End Campaign'}
+            {endCampaignMutation.isPending
+              ? currentLang === 'vi'
+                ? 'Đang kết thúc...'
+                : 'Ending...'
+              : currentLang === 'vi'
+                ? 'Kết thúc chiến dịch'
+                : 'End Campaign'}
           </Button>
         </div>
       </Dialog>
@@ -600,19 +678,33 @@ export default function MyCampaignsPage() {
       <Dialog
         isOpen={campaignToDelete !== null}
         onClose={() => setCampaignToDelete(null)}
-        title="Delete Campaign"
+        title={currentLang === 'vi' ? 'Xóa chiến dịch' : 'Delete Campaign'}
       >
         <div className="mt-2">
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Are you sure you want to delete the campaign{' '}
-            <span className="font-semibold text-gray-900">"{campaignToDelete?.title}"</span>? This
-            action cannot be undone.
+          <p className="text-sm text-gray-500 leading-relaxed break-words [overflow-wrap:anywhere]">
+            {currentLang === 'vi' ? (
+              <>
+                Bạn có chắc chắn muốn xóa chiến dịch{' '}
+                <span className="font-semibold text-gray-900">
+                  "{activeCampaignToDelete?.title}"
+                </span>
+                ? Hành động này không thể hoàn tác.
+              </>
+            ) : (
+              <>
+                Are you sure you want to delete the campaign{' '}
+                <span className="font-semibold text-gray-900">
+                  "{activeCampaignToDelete?.title}"
+                </span>
+                ? This action cannot be undone.
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
           <Button type="button" variant="outline" onClick={() => setCampaignToDelete(null)}>
-            Cancel
+            {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
           </Button>
           <Button
             type="button"
@@ -620,8 +712,62 @@ export default function MyCampaignsPage() {
             onClick={handleDeleteConfirm}
             disabled={deleteCampaignMutation.isPending}
           >
-            {deleteCampaignMutation.isPending ? 'Deleting...' : 'Delete'}
+            {deleteCampaignMutation.isPending
+              ? currentLang === 'vi'
+                ? 'Đang xóa...'
+                : 'Deleting...'
+              : currentLang === 'vi'
+                ? 'Xóa'
+                : 'Delete'}
           </Button>
+        </div>
+      </Dialog>
+
+      {/* Rejection Feedback Modal */}
+      <Dialog
+        isOpen={rejectionFeedbackCampaign !== null}
+        onClose={() => setRejectionFeedbackCampaign(null)}
+        title={currentLang === 'vi' ? 'Lý do từ chối' : 'Rejection Feedback'}
+      >
+        <div className="mt-2 space-y-4">
+          <div className="flex items-start gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3.5 text-sm text-red-700 dark:text-red-200">
+            <AlertTriangle className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0 flex-1">
+              <p className="font-semibold text-red-800 dark:text-red-300 break-words [overflow-wrap:anywhere]">
+                "{activeRejectionCampaign?.title}"
+              </p>
+              <p className="whitespace-pre-wrap leading-relaxed break-words [overflow-wrap:anywhere]">
+                {activeRejectionCampaign?.rejectionReason ||
+                  (currentLang === 'vi'
+                    ? 'Không có phản hồi chi tiết.'
+                    : 'No specific feedback provided.')}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-gray-100">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRejectionFeedbackCampaign(null)}
+          >
+            {currentLang === 'vi' ? 'Đóng' : 'Close'}
+          </Button>
+          {activeRejectionCampaign?.isEditable && (
+            <Button
+              type="button"
+              onClick={() => {
+                const target = activeRejectionCampaign;
+                setRejectionFeedbackCampaign(null);
+                if (target) handleOpenEditModal(target);
+              }}
+              className="flex items-center gap-1.5 cursor-pointer"
+            >
+              <Edit3 className="h-4 w-4" />
+              {currentLang === 'vi' ? 'Chỉnh sửa chiến dịch' : 'Edit Campaign'}
+            </Button>
+          )}
         </div>
       </Dialog>
     </div>

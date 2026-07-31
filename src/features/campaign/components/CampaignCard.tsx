@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpRight,
   Bookmark,
+  Calendar,
   Clock,
   Heart,
   Image as ImageIcon,
@@ -11,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { followCampaign, unfollowCampaign, unjoinCampaign } from '@/features/campaign/api';
@@ -19,6 +21,7 @@ import { joinedCampaignsQueryKey } from '@/features/campaign_member/hooks/hooks'
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { formatCurrency, formatProgressCurrencyParts } from '@/shared/utils/currency';
+import { formatDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 import type { Campaign, CampaignPriority } from '../types';
 
@@ -37,6 +40,8 @@ export function CampaignCard({
   navigationState,
   enableHoverScale = true,
 }: CampaignCardProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [isToggling, setIsToggling] = useState(false);
@@ -54,10 +59,10 @@ export function CampaignCard({
     try {
       if (isFollowed) {
         await unfollowCampaign(Number(campaign.id));
-        toast.success('Unfollowed campaign');
+        toast.success(currentLang === 'vi' ? 'Đã bỏ theo dõi chiến dịch' : 'Unfollowed campaign');
       } else {
         await followCampaign(Number(campaign.id));
-        toast.success('Followed campaign');
+        toast.success(currentLang === 'vi' ? 'Đã theo dõi chiến dịch' : 'Followed campaign');
       }
 
       queryClient.setQueriesData({ queryKey: campaignQueryKeys.lists }, (oldData: unknown) => {
@@ -100,7 +105,15 @@ export function CampaignCard({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.detail(String(campaign.id)) }),
       ]);
     } catch (_error) {
-      toast.error(isFollowed ? 'Failed to unfollow campaign' : 'Failed to follow campaign');
+      toast.error(
+        isFollowed
+          ? currentLang === 'vi'
+            ? 'Thất bại khi bỏ theo dõi'
+            : 'Failed to unfollow campaign'
+          : currentLang === 'vi'
+            ? 'Thất bại khi theo dõi'
+            : 'Failed to follow campaign',
+      );
     } finally {
       setIsToggling(false);
     }
@@ -112,7 +125,7 @@ export function CampaignCard({
     setIsLeaving(true);
     try {
       await unjoinCampaign(Number(campaign.id));
-      toast.success('Left campaign');
+      toast.success(currentLang === 'vi' ? 'Đã rời chiến dịch' : 'Left campaign');
       setConfirmLeaveOpen(false);
 
       queryClient.setQueriesData({ queryKey: campaignQueryKeys.lists }, (oldData: unknown) => {
@@ -153,13 +166,15 @@ export function CampaignCard({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.detail(String(campaign.id)) }),
       ]);
     } catch (_error) {
-      toast.error('Failed to leave campaign');
+      toast.error(
+        currentLang === 'vi' ? 'Thất bại khi rời chiến dịch' : 'Failed to leave campaign',
+      );
     } finally {
       setIsLeaving(false);
     }
   };
 
-  const { title, coverImage, categories, status, priority, endDate } = campaign;
+  const { title, coverImage, categories, status, priority, endDate, createdAt } = campaign;
   const targetGoal = campaign.target || 0;
   const currentRaised = campaign.currentRaised || 0;
   const displayImage = getMediaUrl(coverImage);
@@ -172,38 +187,76 @@ export function CampaignCard({
       'inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold text-white shadow-md backdrop-blur-md';
     switch (status) {
       case 'DRAFT':
-        return <span className={`${baseClasses} bg-slate-600`}>Draft</span>;
+        return (
+          <span className={`${baseClasses} bg-slate-600`}>
+            {currentLang === 'vi' ? 'Bản nháp' : 'Draft'}
+          </span>
+        );
       case 'PENDING':
-        return <span className={`${baseClasses} bg-orange-500`}>Pending</span>;
+        return (
+          <span className={`${baseClasses} bg-orange-600 text-white`}>
+            {currentLang === 'vi' ? 'Đang chờ' : 'Pending'}
+          </span>
+        );
       case 'APPROVED':
-        return <span className={`${baseClasses} bg-amber-500`}>Approved</span>;
+        return (
+          <span className={`${baseClasses} bg-yellow-400 text-yellow-950 font-bold`}>
+            {currentLang === 'vi' ? 'Đã duyệt' : 'Approved'}
+          </span>
+        );
       case 'IN_PROGRESS':
-        return <span className={`${baseClasses} bg-sky-500`}>In progress</span>;
+        return (
+          <span className={`${baseClasses} bg-sky-500`}>
+            {currentLang === 'vi' ? 'Đang diễn ra' : 'In progress'}
+          </span>
+        );
       case 'REJECTED':
-        return <span className={`${baseClasses} bg-red-600`}>Rejected</span>;
+        return (
+          <span className={`${baseClasses} bg-red-600`}>
+            {currentLang === 'vi' ? 'Đã từ chối' : 'Rejected'}
+          </span>
+        );
       case 'COMPLETED':
-        return <span className={`${baseClasses} bg-emerald-500`}>Completed</span>;
+        return (
+          <span className={`${baseClasses} bg-emerald-500`}>
+            {currentLang === 'vi' ? 'Hoàn thành' : 'Completed'}
+          </span>
+        );
       default:
         return null;
     }
   };
 
   const getDaysLeftText = () => {
-    if (status === 'COMPLETED') return 'Ended';
+    if (status === 'COMPLETED') return currentLang === 'vi' ? 'Đã kết thúc' : 'Ended';
     // eslint-disable-next-line react-hooks/purity
     const diffTime = new Date(endDate).getTime() - Date.now();
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays <= 0 ? 'Ended' : `${diffDays} days left`;
+    return diffDays <= 0
+      ? currentLang === 'vi'
+        ? 'Đã kết thúc'
+        : 'Ended'
+      : currentLang === 'vi'
+        ? `Còn ${diffDays} ngày`
+        : `${diffDays} days left`;
   };
 
   const getPriorityBadge = (value: CampaignPriority) => {
     const baseClasses =
       'inline-flex items-center rounded-full px-3.5 py-1 text-xs font-semibold shadow-md backdrop-blur-md';
     const config: Record<CampaignPriority, { label: string; className: string }> = {
-      LOW: { label: 'Low', className: 'bg-slate-100 text-slate-800' },
-      NORMAL: { label: 'Normal', className: 'bg-emerald-100 text-emerald-900' },
-      HIGH: { label: 'High', className: 'bg-amber-200 text-amber-950' },
-      URGENT: { label: 'Urgent', className: 'bg-red-200 text-red-900' },
+      NORMAL: {
+        label: currentLang === 'vi' ? 'Bình thường' : 'Normal',
+        className: 'bg-emerald-100 text-emerald-900',
+      },
+      HIGH: {
+        label: currentLang === 'vi' ? 'Cao' : 'High',
+        className: 'bg-amber-200 text-amber-950',
+      },
+      URGENT: {
+        label: currentLang === 'vi' ? 'Khẩn cấp' : 'Urgent',
+        className: 'bg-red-200 text-red-900',
+      },
     };
 
     return (
@@ -211,7 +264,7 @@ export function CampaignCard({
     );
   };
 
-  const creatorName = campaign.creatorName || 'Anonymous';
+  const creatorName = campaign.creatorName || (currentLang === 'vi' ? 'Ẩn danh' : 'Anonymous');
   const defaultActionSlot = canLeaveCampaign ? (
     <Button
       variant="destructive"
@@ -225,29 +278,31 @@ export function CampaignCard({
       {isLeaving ? (
         <>
           <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-          Leaving...
+          {currentLang === 'vi' ? 'Đang rời...' : 'Leaving...'}
         </>
       ) : (
         <>
           <LogOut className="mr-1.5 h-4 w-4" />
-          Leave
+          {currentLang === 'vi' ? 'Rời chiến dịch' : 'Leave'}
         </>
       )}
     </Button>
   ) : (
     <>
-      {getDaysLeftText() !== 'Ended' && campaign.status !== 'APPROVED' && (
-        <Button
-          className="h-11 flex-1 rounded-xl border-0 bg-white text-sm font-bold text-[#7c2d12] shadow-md transition-all duration-200 hover:bg-white/90"
-          onClick={(event) => {
-            event.stopPropagation();
-            navigate(`/campaigns/${campaign.id}/donate`, { state: navigationState });
-          }}
-        >
-          Support our cause
-          <ArrowUpRight className="ml-1 h-4 w-4 stroke-[2.5]" />
-        </Button>
-      )}
+      {getDaysLeftText() !== 'Ended' &&
+        getDaysLeftText() !== 'Đã kết thúc' &&
+        campaign.status !== 'APPROVED' && (
+          <Button
+            className="h-11 flex-1 rounded-xl border-0 bg-white text-sm font-bold text-[#7c2d12] shadow-md transition-all duration-200 hover:bg-white/90"
+            onClick={(event) => {
+              event.stopPropagation();
+              navigate(`/campaigns/${campaign.id}/donate`, { state: navigationState });
+            }}
+          >
+            {currentLang === 'vi' ? 'Ủng hộ chiến dịch' : 'Support our cause'}
+            <ArrowUpRight className="ml-1 h-4 w-4 stroke-[2.5]" />
+          </Button>
+        )}
       <button
         type="button"
         disabled={isToggling}
@@ -287,6 +342,8 @@ export function CampaignCard({
           <img
             src={displayImage}
             alt={title}
+            loading="lazy"
+            decoding="async"
             onError={() => setImageError(true)}
             className="absolute inset-0 h-full w-full object-cover transition-[transform,filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[transform,filter] group-hover/card:scale-[1.025] group-hover/card:blur-[1.5px] group-hover/card:brightness-75"
           />
@@ -367,7 +424,7 @@ export function CampaignCard({
             <div className="flex flex-wrap gap-2">
               {categories && categories.length > 0 ? (
                 <>
-                  {categories.slice(0, 5).map((category) => (
+                  {categories.slice(0, 2).map((category) => (
                     <span
                       key={category.id}
                       className="rounded-full border border-white/10 bg-white/20 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md"
@@ -375,9 +432,15 @@ export function CampaignCard({
                       {category.name}
                     </span>
                   ))}
-                  {categories.length > 5 && (
-                    <span className="rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md">
-                      +{categories.length - 5} more
+                  {categories.length > 2 && (
+                    <span
+                      className="rounded-full border border-white/10 bg-black/30 px-2.5 py-1 text-[11px] font-semibold text-white/90 backdrop-blur-md"
+                      title={categories
+                        .slice(2)
+                        .map((c) => c.name)
+                        .join(', ')}
+                    >
+                      +{categories.length - 2}
                     </span>
                   )}
                 </>
@@ -389,8 +452,8 @@ export function CampaignCard({
             </div>
 
             {metaSlot ?? (
-              <div className="flex items-center justify-between pt-0.5 text-xs font-medium text-white/90">
-                <div className="flex items-center gap-2">
+              <div className="space-y-1.5 pt-0.5 text-xs font-medium text-white/90">
+                <div className="flex items-center gap-2 min-w-0">
                   <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/20 backdrop-blur-sm">
                     {campaign.creatorAvatarUrl ? (
                       <img
@@ -404,11 +467,26 @@ export function CampaignCard({
                       </span>
                     )}
                   </div>
-                  <span className="font-semibold">{creatorName}</span>
+                  <span className="font-semibold truncate" title={creatorName}>
+                    {creatorName}
+                  </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-white/90">
-                  <Clock className="h-3.5 w-3.5 opacity-80" />
-                  <span>{getDaysLeftText()}</span>
+                <div className="flex items-center justify-between gap-2 text-xs text-white/90">
+                  {createdAt && (
+                    <div
+                      className="flex items-center gap-2 text-white/80 min-w-0"
+                      title={`Created: ${formatDate(createdAt)}`}
+                    >
+                      <div className="flex w-6 shrink-0 items-center justify-center">
+                        <Calendar className="h-3.5 w-3.5 opacity-80" />
+                      </div>
+                      <span className="truncate">Created {formatDate(createdAt)}</span>
+                    </div>
+                  )}
+                  <div className="ml-auto flex items-center gap-1 shrink-0">
+                    <Clock className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                    <span>{getDaysLeftText()}</span>
+                  </div>
                 </div>
               </div>
             )}

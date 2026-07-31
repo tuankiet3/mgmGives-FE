@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { UseFormWatch } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import type { Category } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
 import { cn } from '@/shared/utils/cn';
@@ -34,8 +35,6 @@ interface Step4ReviewProps {
 
 const getPriorityBadgeClass = (priority?: string) => {
   switch (priority) {
-    case 'LOW':
-      return 'bg-slate-100 text-slate-700 border border-slate-200';
     case 'HIGH':
       return 'bg-amber-50 text-amber-700 border border-amber-200';
     case 'URGENT':
@@ -46,11 +45,11 @@ const getPriorityBadgeClass = (priority?: string) => {
 };
 
 // Inline red "missing field" indicator
-function MissingField({ label }: { label: string }) {
+function MissingField({ label, lang = 'en' }: { label: string; lang?: string }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-red-500">
       <XCircle className="h-3 w-3 shrink-0" />
-      {label} is required
+      {label} {lang === 'vi' ? 'là bắt buộc' : 'is required'}
     </span>
   );
 }
@@ -63,6 +62,8 @@ export function Step4Review({
   disabled = false,
   payOSConnected = true,
 }: Step4ReviewProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
   const values = watch();
   const coverImage = uploadedMedia.find((m) => m.isCover);
   const galleryItems = uploadedMedia.filter((m) => !m.isCover);
@@ -136,7 +137,7 @@ export function Step4Review({
 
   const incompleteChip = (
     <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-600 border border-red-200">
-      <XCircle className="h-3 w-3" /> Incomplete
+      <XCircle className="h-3 w-3" /> {currentLang === 'vi' ? 'Chưa hoàn thành' : 'Incomplete'}
     </span>
   );
 
@@ -149,10 +150,13 @@ export function Step4Review({
             <Check className="h-4 w-4" />
           </div>
           <div>
-            <p className="font-semibold text-emerald-950">Ready to Submit</p>
+            <p className="font-semibold text-emerald-950">
+              {currentLang === 'vi' ? 'Sẵn sàng gửi duyệt' : 'Ready to Submit'}
+            </p>
             <p className="text-xs mt-0.5 text-emerald-800 leading-relaxed">
-              Please review the details below before submitting your campaign for approval. You can
-              click Edit on any section to go back.
+              {currentLang === 'vi'
+                ? 'Vui lòng xem lại các thông tin bên dưới trước khi gửi phê duyệt chiến dịch của bạn. Bạn có thể nhấn Chỉnh sửa ở bất kỳ phần nào để quay lại.'
+                : 'Please review the details below before submitting your campaign for approval. You can click Edit on any section to go back.'}
             </p>
           </div>
         </div>
@@ -164,7 +168,7 @@ export function Step4Review({
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <FileText className="h-4 w-4 text-primary" />
-              <span>Basic Information</span>
+              <span>{currentLang === 'vi' ? 'Thông tin cơ bản' : 'Basic Information'}</span>
               {!isBasicValid && incompleteChip}
             </div>
             {!disabled && (
@@ -175,7 +179,7 @@ export function Step4Review({
                 onClick={() => onJumpToStep(1)}
                 className="text-xs text-gray-500 hover:text-primary hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
               >
-                <Edit2 className="h-3 w-3" /> Edit
+                <Edit2 className="h-3 w-3" /> {currentLang === 'vi' ? 'Chỉnh sửa' : 'Edit'}
               </Button>
             )}
           </div>
@@ -184,10 +188,13 @@ export function Step4Review({
             {/* Title */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Title
+                {currentLang === 'vi' ? 'Tên chiến dịch' : 'Title'}
               </span>
               {missingTitle ? (
-                <MissingField label="Title" />
+                <MissingField
+                  label={currentLang === 'vi' ? 'Tên chiến dịch' : 'Title'}
+                  lang={currentLang}
+                />
               ) : (
                 <p className="text-gray-800 font-medium text-base">{values.title}</p>
               )}
@@ -196,7 +203,7 @@ export function Step4Review({
             {/* Priority */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Priority
+                {currentLang === 'vi' ? 'Mức độ ưu tiên' : 'Priority'}
               </span>
               <span
                 className={cn(
@@ -204,17 +211,30 @@ export function Step4Review({
                   getPriorityBadgeClass(values.priority),
                 )}
               >
-                {values.priority || 'NORMAL'}
+                {values.priority === 'HIGH'
+                  ? currentLang === 'vi'
+                    ? 'CAO'
+                    : 'HIGH'
+                  : values.priority === 'URGENT'
+                    ? currentLang === 'vi'
+                      ? 'KHẨN CẤP'
+                      : 'URGENT'
+                    : currentLang === 'vi'
+                      ? 'BÌNH THƯỜNG'
+                      : 'NORMAL'}
               </span>
             </div>
 
             {/* Categories */}
             <div className="md:col-span-2 space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Categories
+                {currentLang === 'vi' ? 'Danh mục' : 'Categories'}
               </span>
               {missingCategories ? (
-                <MissingField label="At least one category" />
+                <MissingField
+                  label={currentLang === 'vi' ? 'Ít nhất một danh mục' : 'At least one category'}
+                  lang={currentLang}
+                />
               ) : (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {selectedCategoryNames.map((name) => (
@@ -232,12 +252,22 @@ export function Step4Review({
             {/* Duration */}
             <div className="md:col-span-2 space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Duration
+                {currentLang === 'vi' ? 'Thời gian' : 'Duration'}
               </span>
               {missingStartDate || missingEndDate ? (
                 <div className="flex flex-col gap-1 mt-1">
-                  {missingStartDate && <MissingField label="Start date" />}
-                  {missingEndDate && <MissingField label="End date" />}
+                  {missingStartDate && (
+                    <MissingField
+                      label={currentLang === 'vi' ? 'Ngày bắt đầu' : 'Start date'}
+                      lang={currentLang}
+                    />
+                  )}
+                  {missingEndDate && (
+                    <MissingField
+                      label={currentLang === 'vi' ? 'Ngày kết thúc' : 'End date'}
+                      lang={currentLang}
+                    />
+                  )}
                 </div>
               ) : (
                 <p className="text-gray-800 font-medium">
@@ -254,7 +284,11 @@ export function Step4Review({
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <ImageIcon className="h-4 w-4 text-primary" />
-              <span>Media &amp; Campaign Story</span>
+              <span>
+                {currentLang === 'vi'
+                  ? 'Hình ảnh & Câu chuyện chiến dịch'
+                  : 'Media & Campaign Story'}
+              </span>
               {!isMediaValid && incompleteChip}
             </div>
             {!disabled && (
@@ -265,7 +299,7 @@ export function Step4Review({
                 onClick={() => onJumpToStep(2)}
                 className="text-xs text-gray-500 hover:text-primary hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
               >
-                <Edit2 className="h-3 w-3" /> Edit
+                <Edit2 className="h-3 w-3" /> {currentLang === 'vi' ? 'Chỉnh sửa' : 'Edit'}
               </Button>
             )}
           </div>
@@ -274,7 +308,9 @@ export function Step4Review({
             {/* Cover Image — centred, same as Step 2 */}
             <div className="space-y-2">
               <span className="text-xs font-semibold text-gray-500 block">
-                Cover Image (Required for submission)
+                {currentLang === 'vi'
+                  ? 'Ảnh bìa (Bắt buộc để gửi duyệt)'
+                  : 'Cover Image (Required for submission)'}
               </span>
               <div className="max-w-md mx-auto w-full">
                 {coverImage ? (
@@ -288,9 +324,13 @@ export function Step4Review({
                 ) : (
                   <div className="relative rounded-xl border-2 border-dashed border-red-200 aspect-video bg-red-50/20 flex flex-col items-center justify-center p-4 text-center">
                     <XCircle className="h-8 w-8 text-red-400 mb-2" />
-                    <p className="text-sm font-semibold text-red-600">No Cover Image</p>
+                    <p className="text-sm font-semibold text-red-600">
+                      {currentLang === 'vi' ? 'Chưa có ảnh bìa' : 'No Cover Image'}
+                    </p>
                     <p className="text-xs text-red-400 mt-1 max-w-[240px]">
-                      Required before submitting for approval.
+                      {currentLang === 'vi'
+                        ? 'Bắt buộc phải có trước khi gửi phê duyệt.'
+                        : 'Required before submitting for approval.'}
                     </p>
                   </div>
                 )}
@@ -301,8 +341,9 @@ export function Step4Review({
             <div className="flex flex-col space-y-2 w-full">
               <div className="flex items-center justify-between border-b pb-2 border-gray-100">
                 <span className="text-xs font-semibold text-gray-500 block">
-                  Campaign Gallery ({galleryItems.length} item{galleryItems.length !== 1 ? 's' : ''}
-                  )
+                  {currentLang === 'vi'
+                    ? `Thư viện chiến dịch (${galleryItems.length} mục)`
+                    : `Campaign Gallery (${galleryItems.length} item${galleryItems.length !== 1 ? 's' : ''})`}
                 </span>
               </div>
 
@@ -374,9 +415,15 @@ export function Step4Review({
                 ) : (
                   <div className="flex flex-col items-center justify-center py-6 px-4 border-2 border-dashed border-gray-150 rounded-xl bg-gray-50/50 text-center gap-1.5 w-full">
                     <ImageIcon className="h-8 w-8 text-gray-300" />
-                    <span className="text-xs font-semibold text-gray-500">No gallery items</span>
+                    <span className="text-xs font-semibold text-gray-500">
+                      {currentLang === 'vi'
+                        ? 'Chưa có hình ảnh/video thư viện'
+                        : 'No gallery items'}
+                    </span>
                     <span className="text-[10px] text-gray-400">
-                      Go to Step 2 to add photos/videos
+                      {currentLang === 'vi'
+                        ? 'Chuyển sang Bước 2 để thêm ảnh/video'
+                        : 'Go to Step 2 to add photos/videos'}
                     </span>
                   </div>
                 )}
@@ -386,14 +433,20 @@ export function Step4Review({
             {/* Story Description */}
             <div className="space-y-1 border-t border-gray-100 pt-3">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Story Description
+                {currentLang === 'vi' ? 'Câu chuyện chiến dịch' : 'Story Description'}
               </span>
               {missingDescription ? (
                 <div className="border border-dashed border-red-200 rounded-xl bg-red-50/20 p-5 flex flex-col items-center justify-center text-center mt-1">
                   <XCircle className="h-6 w-6 text-red-400 mb-2" />
-                  <p className="text-xs font-semibold text-red-600">No Story Description</p>
+                  <p className="text-xs font-semibold text-red-600">
+                    {currentLang === 'vi'
+                      ? 'Chưa có câu chuyện chiến dịch'
+                      : 'No Story Description'}
+                  </p>
                   <p className="text-[11px] text-red-400 mt-1 max-w-md">
-                    Required before submitting for approval. Add one in Step 2.
+                    {currentLang === 'vi'
+                      ? 'Bắt buộc phải có trước khi gửi phê duyệt. Vui lòng thêm ở Bước 2.'
+                      : 'Required before submitting for approval. Add one in Step 2.'}
                   </p>
                 </div>
               ) : (
@@ -414,7 +467,7 @@ export function Step4Review({
           <div className="flex items-center justify-between border-b pb-3 mb-4">
             <div className="flex items-center gap-2 font-bold text-gray-900">
               <CreditCard className="h-4 w-4 text-primary" />
-              <span>Donation Setup</span>
+              <span>{currentLang === 'vi' ? 'Thiết lập quyên góp' : 'Donation Setup'}</span>
               {!isDonationValid && incompleteChip}
             </div>
             {!disabled && (
@@ -425,7 +478,7 @@ export function Step4Review({
                 onClick={() => onJumpToStep(3)}
                 className="text-xs text-gray-500 hover:text-primary hover:bg-gray-50 flex items-center gap-1.5 cursor-pointer"
               >
-                <Edit2 className="h-3 w-3" /> Edit
+                <Edit2 className="h-3 w-3" /> {currentLang === 'vi' ? 'Chỉnh sửa' : 'Edit'}
               </Button>
             )}
           </div>
@@ -434,10 +487,17 @@ export function Step4Review({
             {/* Acceptance Methods */}
             <div className="space-y-1">
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                Acceptance Methods
+                {currentLang === 'vi' ? 'Hình thức tiếp nhận' : 'Acceptance Methods'}
               </span>
               {missingAcceptance ? (
-                <MissingField label="At least one acceptance method (Monetary or Goods)" />
+                <MissingField
+                  label={
+                    currentLang === 'vi'
+                      ? 'Ít nhất một hình thức tiếp nhận (Tiền hoặc Hiện vật)'
+                      : 'At least one acceptance method (Monetary or Goods)'
+                  }
+                  lang={currentLang}
+                />
               ) : (
                 <div className="flex gap-4 pt-1">
                   <span
@@ -448,7 +508,7 @@ export function Step4Review({
                         : 'bg-gray-100 text-gray-400',
                     )}
                   >
-                    Monetary
+                    {currentLang === 'vi' ? 'Tiền quyên góp' : 'Monetary'}
                   </span>
                   <span
                     className={cn(
@@ -458,7 +518,7 @@ export function Step4Review({
                         : 'bg-gray-100 text-gray-400',
                     )}
                   >
-                    Goods
+                    {currentLang === 'vi' ? 'Hiện vật' : 'Goods'}
                   </span>
                 </div>
               )}
@@ -468,11 +528,18 @@ export function Step4Review({
             {values.acceptsMoney && (
               <div className="space-y-1">
                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                  Goal Amount
+                  {currentLang === 'vi' ? 'Số tiền mục tiêu' : 'Goal Amount'}
                 </span>
                 <div className="mt-1">
                   {missingTarget ? (
-                    <MissingField label="Goal amount (min. 500,000 VND)" />
+                    <MissingField
+                      label={
+                        currentLang === 'vi'
+                          ? 'Số tiền mục tiêu (tối thiểu 500.000 VNĐ)'
+                          : 'Goal amount (min. 500,000 VND)'
+                      }
+                      lang={currentLang}
+                    />
                   ) : (
                     <span className="text-gray-800 font-bold text-base">
                       {formatNumberWithCommas(values.target)} VND
@@ -486,14 +553,26 @@ export function Step4Review({
             {values.acceptsMoney && (
               <div className="space-y-1">
                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                  Payment Method
+                  {currentLang === 'vi' ? 'Phương thức thanh toán' : 'Payment Method'}
                 </span>
                 <p className="text-gray-800 font-medium mt-1">
-                  {values.donationMethod === 'PAYOS' && 'PayOS Gateway'}
-                  {values.donationMethod === 'MANUAL_QR' && 'Manual QR Code'}
-                  {values.donationMethod === 'HYBRID' && 'Hybrid (PayOS + Manual QR)'}
+                  {values.donationMethod === 'PAYOS' &&
+                    (currentLang === 'vi' ? 'Cổng thanh toán PayOS' : 'PayOS Gateway')}
+                  {values.donationMethod === 'MANUAL_QR' &&
+                    (currentLang === 'vi' ? 'Mã QR thủ công' : 'Manual QR Code')}
+                  {values.donationMethod === 'HYBRID' &&
+                    (currentLang === 'vi'
+                      ? 'Kết hợp (PayOS + QR thủ công)'
+                      : 'Hybrid (PayOS + Manual QR)')}
                 </p>
-                {missingPayOS && <MissingField label="PayOS account connection" />}
+                {missingPayOS && (
+                  <MissingField
+                    label={
+                      currentLang === 'vi' ? 'Kết nối tài khoản PayOS' : 'PayOS account connection'
+                    }
+                    lang={currentLang}
+                  />
+                )}
               </div>
             )}
 
@@ -501,16 +580,19 @@ export function Step4Review({
             {requiresBankDetails && (
               <div className="space-y-2 md:col-span-2 border-t border-gray-100 pt-3">
                 <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block">
-                  Bank Details
+                  {currentLang === 'vi' ? 'Thông tin ngân hàng' : 'Bank Details'}
                 </span>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm mt-1">
                   {/* Bank */}
                   <div>
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                      Bank
+                      {currentLang === 'vi' ? 'Ngân hàng' : 'Bank'}
                     </span>
                     {missingBankCode ? (
-                      <MissingField label="Bank" />
+                      <MissingField
+                        label={currentLang === 'vi' ? 'Ngân hàng' : 'Bank'}
+                        lang={currentLang}
+                      />
                     ) : (
                       <span className="text-sm font-medium text-gray-800">
                         {values.bankName}
@@ -522,10 +604,13 @@ export function Step4Review({
                   {/* Account Number */}
                   <div>
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                      Account Number
+                      {currentLang === 'vi' ? 'Số tài khoản' : 'Account Number'}
                     </span>
                     {missingBankAccountNumber ? (
-                      <MissingField label="Account number" />
+                      <MissingField
+                        label={currentLang === 'vi' ? 'Số tài khoản' : 'Account number'}
+                        lang={currentLang}
+                      />
                     ) : (
                       <span className="text-sm font-medium text-gray-800">
                         {values.bankAccountNumber}
@@ -536,10 +621,13 @@ export function Step4Review({
                   {/* Account Holder Name */}
                   <div>
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                      Account Holder Name
+                      {currentLang === 'vi' ? 'Tên chủ tài khoản' : 'Account Holder Name'}
                     </span>
                     {missingBankHolderName ? (
-                      <MissingField label="Account holder name" />
+                      <MissingField
+                        label={currentLang === 'vi' ? 'Tên chủ tài khoản' : 'Account holder name'}
+                        lang={currentLang}
+                      />
                     ) : (
                       <span className="text-sm font-medium uppercase text-gray-800">
                         {values.bankAccountHolderName}

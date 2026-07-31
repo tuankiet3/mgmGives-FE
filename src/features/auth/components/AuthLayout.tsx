@@ -1,5 +1,6 @@
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
@@ -22,6 +23,7 @@ export function AuthLayout({
   children: ReactNode;
   allowScroll?: boolean;
 }) {
+  const { t } = useTranslation(['auth', 'common']);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isImageOnly, setIsImageOnly] = useState(false);
   const [formOffset, setFormOffset] = useState({ x: 0, y: 0 });
@@ -131,7 +133,7 @@ export function AuthLayout({
             className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-2 text-xs font-extrabold text-white shadow-sm backdrop-blur transition-colors hover:bg-white/20"
           >
             <ArrowLeft className="h-4 w-4" />
-            Home
+            {t('common:actions.back')}
           </Link>
         </div>
 
@@ -143,7 +145,7 @@ export function AuthLayout({
           <div className="hidden max-w-2xl lg:block">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/14 px-4 py-2 text-xs font-black uppercase text-white backdrop-blur">
               <ShieldCheck className="h-4 w-4" />
-              Trusted giving platform
+              {t('common:nav.charityPlatform')}
             </div>
             <h2 className="text-5xl font-black leading-tight tracking-normal xl:text-6xl">
               Give hope, join campaigns, create real change.
@@ -159,7 +161,9 @@ export function AuthLayout({
               </div>
               <div className="rounded-2xl border border-white/20 bg-white/14 px-5 py-4 backdrop-blur">
                 <div className="text-2xl font-black">120+</div>
-                <div className="mt-1 text-xs font-semibold text-white/75">Campaigns</div>
+                <div className="mt-1 text-xs font-semibold text-white/75">
+                  {t('common:nav.campaigns')}
+                </div>
               </div>
             </div>
           </div>
@@ -188,7 +192,7 @@ export function AuthLayout({
                 <h1 className="text-2xl font-black leading-tight tracking-normal text-white drop-shadow-sm sm:text-3xl">
                   {title}
                 </h1>
-                <div className="mt-1 inline-flex shrink-0 items-center gap-2 rounded-full border border-white/30 bg-white/18 px-3.5 py-2 text-xs font-black uppercase text-white shadow-sm backdrop-blur">
+                <div className="mt-1 inline-flex shrink-0 items-center gap-2 rounded-full border border-white/30 bg-white/18 px-3.5 py-2 text-xs font-black text-white shadow-sm backdrop-blur">
                   <ShieldCheck className="h-4 w-4" />
                   mgmGives
                 </div>

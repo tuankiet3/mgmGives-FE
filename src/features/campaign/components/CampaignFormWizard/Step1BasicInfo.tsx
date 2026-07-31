@@ -7,6 +7,7 @@ import type {
   UseFormWatch,
 } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import type { Category } from '@/features/category';
 import { Combobox } from '@/shared/components/ui/Combobox';
 import { DateRangePicker } from '@/shared/components/ui/DateRangePicker';
@@ -47,15 +48,20 @@ export function Step1BasicInfo({
   hasAttemptedNext,
   disabled = false,
 }: Step1BasicInfoProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+
   return (
     <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-      <h2 className="text-base font-bold text-gray-900 border-b pb-2">Campaign Basics</h2>
+      <h2 className="text-base font-bold text-gray-900 border-b pb-2">
+        {currentLang === 'vi' ? 'Thông tin cơ bản' : 'Campaign Basics'}
+      </h2>
 
       <div className="space-y-4">
         {/* Title */}
         <div className="space-y-1">
           <Label htmlFor="title" required>
-            Campaign title
+            {currentLang === 'vi' ? 'Tên chiến dịch' : 'Campaign title'}
           </Label>
           <Input
             id="title"
@@ -67,7 +73,11 @@ export function Step1BasicInfo({
                 }
               },
             })}
-            placeholder="A clear, compelling name"
+            placeholder={
+              currentLang === 'vi'
+                ? 'Tên ngắn gọn, rõ ràng và truyền cảm hứng'
+                : 'A clear, compelling name'
+            }
             className={errors.title ? 'border-red-500' : ''}
             error={!!errors.title}
           />
@@ -77,7 +87,7 @@ export function Step1BasicInfo({
         {/* Category selection */}
         <div className="space-y-1">
           <Label htmlFor="categories" required>
-            Category
+            {currentLang === 'vi' ? 'Danh mục' : 'Category'}
           </Label>
           <Controller
             control={control}
@@ -87,7 +97,7 @@ export function Step1BasicInfo({
                 options={allCategories}
                 selectedIds={field.value || []}
                 onToggle={(id) => handleToggleCategory(id)}
-                placeholder="Select category..."
+                placeholder={currentLang === 'vi' ? 'Chọn danh mục...' : 'Select category...'}
                 disabled={disabled}
                 error={!!errors.categories}
                 onBlur={() => {
@@ -107,7 +117,7 @@ export function Step1BasicInfo({
           {/* Date range picker */}
           <div className="md:col-span-2 space-y-1">
             <Label htmlFor="dateRange" required>
-              Campaign duration
+              {currentLang === 'vi' ? 'Thời gian diễn ra chiến dịch' : 'Campaign duration'}
             </Label>
             <Controller
               control={control}
@@ -155,7 +165,7 @@ export function Step1BasicInfo({
           {/* Priority selection */}
           <div className="md:col-span-1 space-y-1">
             <Label htmlFor="priority" required>
-              Priority
+              {currentLang === 'vi' ? 'Mức độ ưu tiên' : 'Priority'}
             </Label>
             <Controller
               control={control}
@@ -164,23 +174,18 @@ export function Step1BasicInfo({
                 <div className="flex w-full rounded-lg border border-gray-200 bg-gray-50/80 p-0.5 gap-0.5 mt-1">
                   {[
                     {
-                      value: 'LOW',
-                      label: 'Low',
-                      activeClass: 'bg-slate-200 text-slate-800 border-slate-300 shadow-xs',
-                    },
-                    {
                       value: 'NORMAL',
-                      label: 'Normal',
+                      label: currentLang === 'vi' ? 'Bình thường' : 'Normal',
                       activeClass: 'bg-blue-600 text-white border-blue-700 shadow-xs',
                     },
                     {
                       value: 'HIGH',
-                      label: 'High',
+                      label: currentLang === 'vi' ? 'Cao' : 'High',
                       activeClass: 'bg-amber-500 text-white border-amber-600 shadow-xs',
                     },
                     {
                       value: 'URGENT',
-                      label: 'Urgent',
+                      label: currentLang === 'vi' ? 'Khẩn cấp' : 'Urgent',
                       activeClass: 'bg-red-600 text-white border-red-700 shadow-xs',
                     },
                   ].map((opt) => {

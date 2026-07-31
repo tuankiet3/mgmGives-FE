@@ -42,14 +42,6 @@ const ProtectedRoute = ({ adminOnly = false }: ProtectedRouteProps) => {
     return <Navigate to={ROUTES.DEFAULT} replace />;
   }
 
-  if (user.status === 'INACTIVE' && location.pathname !== ROUTES.DASHBOARD) {
-    return <Navigate to={ROUTES.DASHBOARD} replace />;
-  }
-
-  if (user.status === 'INACTIVE') {
-    return <Outlet />;
-  }
-
   return (
     <NotificationSocketProvider>
       <Outlet />

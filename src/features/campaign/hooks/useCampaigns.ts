@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import type { ApiResponse } from '@/shared/types';
 import { campaignApi, type GetCampaignsParams, type PageResponse } from '../api/campaignApi';
 import { campaignQueryKeys } from '../constants/queryKeys';
 import type { CampaignRequest, CampaignResponse } from '../types';
@@ -27,12 +28,16 @@ export const useCampaignsQuery = (
 
 export const useCampaignQuery = (
   id: number,
-  options?: Omit<UseQueryOptions<CampaignResponse, Error>, 'queryKey' | 'queryFn'>,
+  options?: Omit<
+    UseQueryOptions<ApiResponse<CampaignResponse>, Error, CampaignResponse>,
+    'queryKey' | 'queryFn'
+  >,
 ) => {
-  return useQuery<CampaignResponse, Error>({
+  return useQuery<ApiResponse<CampaignResponse>, Error, CampaignResponse>({
     queryKey: campaignQueryKeys.detail(id),
-    queryFn: () => campaignApi.getCampaignById(id),
+    queryFn: () => campaignApi.getCampaign(id),
     enabled: !!id,
+    select: (data) => data?.result as CampaignResponse,
     ...options,
   });
 };
@@ -46,6 +51,14 @@ export const useCreateCampaignMutation = (
     mutationFn: (data: CampaignRequest) => campaignApi.createCampaign(data),
     ...restOptions,
     onSuccess: (data, variables, context, mutationContext) => {
+      if (data?.id) {
+        queryClient.setQueryData(campaignQueryKeys.detail(data.id), {
+          success: true,
+          code: 1000,
+          message: 'Success',
+          result: data,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists });
       onSuccess?.(data, variables, context, mutationContext);
     },
@@ -61,7 +74,20 @@ export const useUpdateCampaignMutation = (
     mutationFn: ({ id, data }) => campaignApi.updateCampaign(id, data),
     ...restOptions,
     onSuccess: (data, variables, context, mutationContext) => {
-      queryClient.setQueryData(campaignQueryKeys.detail(variables.id), data);
+      queryClient.setQueryData(campaignQueryKeys.detail(variables.id), (oldData: unknown) => {
+        if (oldData && typeof oldData === 'object' && 'result' in oldData) {
+          return {
+            ...(oldData as ApiResponse<CampaignResponse>),
+            result: data,
+          };
+        }
+        return {
+          success: true,
+          code: 1000,
+          message: 'Success',
+          result: data,
+        };
+      });
       queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists });
       queryClient.invalidateQueries({ queryKey: campaignQueryKeys.detail(variables.id) });
       onSuccess?.(data, variables, context, mutationContext);

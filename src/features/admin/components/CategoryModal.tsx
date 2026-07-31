@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import * as z from 'zod';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-
 import type { AdminCategoryResponse } from '../types';
 
 const categorySchema = z.object({
@@ -16,12 +16,17 @@ const categorySchema = z.object({
 
 type CategoryFormValues = z.infer<typeof categorySchema>;
 
+export interface CategorySaveResult {
+  success: boolean;
+  message?: string;
+}
+
 interface CategoryModalProps {
   isOpen: boolean;
   onClose: () => void;
   category?: AdminCategoryResponse | null;
   existingCategories: AdminCategoryResponse[];
-  onSave: (data: CategoryFormValues) => Promise<boolean>;
+  onSave: (data: CategoryFormValues) => Promise<CategorySaveResult | boolean>;
 }
 
 export function CategoryModal({
@@ -31,6 +36,7 @@ export function CategoryModal({
   existingCategories,
   onSave,
 }: CategoryModalProps) {
+  const { t } = useTranslation('admin');
   const {
     register,
     handleSubmit,
@@ -46,31 +52,43 @@ export function CategoryModal({
   });
 
   useEffect(() => {
-    if (category) {
-      reset({
-        name: category.name,
-        description: category.description || '',
-      });
-    } else {
-      reset({
-        name: '',
-        description: '',
-      });
+    if (isOpen) {
+      if (category) {
+        reset({
+          name: category.name,
+          description: category.description || '',
+        });
+      } else {
+        reset({
+          name: '',
+          description: '',
+        });
+      }
     }
-  }, [category, reset]);
+  }, [isOpen, category, reset]);
 
   const onSubmit = async (data: CategoryFormValues) => {
     const isDuplicate = existingCategories.some(
       (c) =>
+        !c.deletedAt &&
         c.name.trim().toLowerCase() === data.name.trim().toLowerCase() &&
         (!category || c.id !== category.id),
     );
     if (isDuplicate) {
-      setError('name', { type: 'manual', message: 'Category name already exists' });
+      setError('name', {
+        type: 'manual',
+        message: `Category with name '${data.name}' already exists.`,
+      });
       return;
     }
-    const success = await onSave(data);
-    if (success) {
+    const res = await onSave(data);
+    if (typeof res === 'object') {
+      if (res.success) {
+        onClose();
+      } else if (res.message) {
+        setError('name', { type: 'manual', message: res.message });
+      }
+    } else if (res) {
       onClose();
     }
   };
@@ -79,12 +97,12 @@ export function CategoryModal({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={category ? 'Edit Category' : 'Add New Category'}
+      title={category ? t('categoryTable.editCategory') : t('categoryTable.addCategory')}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-4">
         <div className="space-y-2">
           <Label htmlFor="name">
-            Category Name <span className="text-red-500">*</span>
+            {t('categoryTable.categoryName')} <span className="text-red-500">*</span>
           </Label>
           <Input
             id="name"
@@ -96,12 +114,12 @@ export function CategoryModal({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description">{t('categoryTable.description')}</Label>
           <textarea
             id="description"
             {...register('description')}
             rows={4}
-            placeholder="Brief description of the category..."
+            placeholder="..."
             className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
           />
         </div>
@@ -111,7 +129,7 @@ export function CategoryModal({
             Cancel
           </Button>
           <Button type="submit" disabled={isSubmitting}>
-            {category ? 'Save Changes' : 'Create Category'}
+            {category ? t('categoryTable.editCategory') : t('categoryTable.addCategory')}
           </Button>
         </div>
       </form>

@@ -141,6 +141,18 @@ export async function hideDonationMessage(
   return response.data;
 }
 
+export async function toggleDonationAmountVisibility(
+  id: number,
+  hidden: boolean,
+): Promise<StandardApiResponse<DonationResponseData>> {
+  const response = await apiClient.patch<StandardApiResponse<DonationResponseData>>(
+    `/donations/${id}/amount/visibility`,
+    null,
+    { params: { hidden } },
+  );
+  return response.data;
+}
+
 export async function submitManualProof(
   id: number,
   proofUrl?: string,

@@ -10,7 +10,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
@@ -31,20 +32,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/Table';
-import { parseUTCDate } from '@/shared/utils/format';
+import { localizeShortDate } from '@/shared/utils/localizeContent';
 import { getAvatarUrl } from '@/shared/utils/media';
 import { UserModal } from '../components/UserModal';
 import { useUserMutations } from '../hooks/useUserMutations';
 import { useUserQuery } from '../hooks/useUserQuery';
 import type { AdminUserResponse, UserRole, UserStatus } from '../types';
 
-const STATUS_LABELS: Record<UserStatus, string> = {
-  ACTIVE: 'Active',
-  INACTIVE: 'Inactive',
-  BANNED: 'Banned',
-};
-
 export default function AdminUsersPage() {
+  const { t, i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const {
     users,
     isLoading,
@@ -80,6 +77,10 @@ export default function AdminUsersPage() {
   const [editingUser, setEditingUser] = useState<AdminUserResponse | null>(null);
   const [selectedImportFile, setSelectedImportFile] = useState<File | null>(null);
   const [userToDelete, setUserToDelete] = useState<AdminUserResponse | null>(null);
+
+  const userToDeleteRef = useRef<AdminUserResponse | null>(null);
+  if (userToDelete) userToDeleteRef.current = userToDelete;
+  const activeUserToDelete = userToDelete || userToDeleteRef.current;
 
   const handleOpenAdd = () => {
     setEditingUser(null);
@@ -188,10 +189,10 @@ export default function AdminUsersPage() {
             <Users className="h-6 w-6" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-gray-900">User Management</h1>
-            <p className="text-gray-500 mt-1 text-sm">
-              Manage platform users, roles, and statuses.
-            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+              {t('userTable.title')}
+            </h1>
+            <p className="text-gray-500 mt-1 text-sm">{t('userTable.subtitle')}</p>
           </div>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -205,7 +206,7 @@ export default function AdminUsersPage() {
             className="shrink-0 shadow-sm"
           >
             <Upload className="h-4 w-4 mr-2" />
-            Import CSV
+            {t('userTable.importCsv')}
           </Button>
           <Button
             onClick={(e) => {
@@ -215,7 +216,7 @@ export default function AdminUsersPage() {
             className="bg-blue-600 hover:bg-blue-700 text-white shrink-0 shadow-sm"
           >
             <Plus className="h-4 w-4 mr-2" />
-            New User
+            {t('userTable.addUser')}
           </Button>
         </div>
       </div>
@@ -228,7 +229,7 @@ export default function AdminUsersPage() {
             <Search className="h-4 w-4 text-gray-400" />
           </div>
           <Input
-            placeholder="Search by name, email, or phone..."
+            placeholder={t('userTable.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 pr-10 w-full bg-white border-gray-200"
@@ -252,12 +253,12 @@ export default function AdminUsersPage() {
             modal={false}
           >
             <SelectTrigger className="h-11 bg-white border-gray-200 text-sm text-gray-900">
-              <SelectValue placeholder="All Roles" />
+              <SelectValue placeholder={t('userTable.allRoles')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="All">All Roles</SelectItem>
-              <SelectItem value="ADMIN">Admin</SelectItem>
-              <SelectItem value="USER">User</SelectItem>
+              <SelectItem value="All">{t('userTable.allRoles')}</SelectItem>
+              <SelectItem value="ADMIN">{t('userTable.adminRole')}</SelectItem>
+              <SelectItem value="USER">{t('userTable.userRole')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -270,13 +271,13 @@ export default function AdminUsersPage() {
             modal={false}
           >
             <SelectTrigger className="h-11 bg-white border-gray-200 text-sm text-gray-900">
-              <SelectValue placeholder="All Statuses" />
+              <SelectValue placeholder={t('userTable.allStatuses')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="All">All Statuses</SelectItem>
-              <SelectItem value="ACTIVE">Active</SelectItem>
-              <SelectItem value="INACTIVE">Inactive</SelectItem>
-              <SelectItem value="BANNED">Banned</SelectItem>
+              <SelectItem value="All">{t('userTable.allStatuses')}</SelectItem>
+              <SelectItem value="ACTIVE">{t('userTable.active')}</SelectItem>
+              <SelectItem value="INACTIVE">{t('userTable.inactive')}</SelectItem>
+              <SelectItem value="BANNED">{t('userTable.banned')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -287,12 +288,18 @@ export default function AdminUsersPage() {
         <Table>
           <TableHeader className="bg-gray-50/75">
             <TableRow>
-              <TableHead className="font-semibold text-gray-700 py-3.5">User</TableHead>
-              <TableHead className="font-semibold text-gray-700">Phone</TableHead>
-              <TableHead className="font-semibold text-gray-700">Role</TableHead>
-              <TableHead className="font-semibold text-gray-700">Status</TableHead>
-              <TableHead className="font-semibold text-gray-700">Joined Date</TableHead>
-              <TableHead className="font-semibold text-gray-700 text-right pr-6">Actions</TableHead>
+              <TableHead className="font-semibold text-gray-700 py-3.5">
+                {t('userTable.name')}
+              </TableHead>
+              <TableHead className="font-semibold text-gray-700">
+                {currentLang === 'vi' ? 'Số điện thoại' : 'Phone'}
+              </TableHead>
+              <TableHead className="font-semibold text-gray-700">{t('userTable.role')}</TableHead>
+              <TableHead className="font-semibold text-gray-700">{t('userTable.status')}</TableHead>
+              <TableHead className="font-semibold text-gray-700">{t('userTable.joined')}</TableHead>
+              <TableHead className="font-semibold text-gray-700 text-right pr-6">
+                {t('userTable.actions')}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -301,7 +308,11 @@ export default function AdminUsersPage() {
                 <TableCell colSpan={6} className="h-64 text-center text-gray-500">
                   <div className="flex flex-col items-center justify-center space-y-2">
                     <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600" />
-                    <p className="text-sm text-gray-500">Loading users...</p>
+                    <p className="text-sm text-gray-500">
+                      {currentLang === 'vi'
+                        ? 'Đang tải danh sách người dùng...'
+                        : 'Loading users...'}
+                    </p>
                   </div>
                 </TableCell>
               </TableRow>
@@ -332,22 +343,20 @@ export default function AdminUsersPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant={user.role === 'ADMIN' ? 'warning' : 'outline'}>
-                      {user.role}
+                      {user.role === 'ADMIN' ? t('userTable.adminRole') : t('userTable.userRole')}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <Badge variant={getStatusBadgeVariant(user.status)}>
-                      {STATUS_LABELS[user.status]}
+                      {user.status === 'ACTIVE'
+                        ? t('userTable.active')
+                        : user.status === 'INACTIVE'
+                          ? t('userTable.inactive')
+                          : t('userTable.banned')}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-gray-500 text-sm">
-                    {user.createdAt
-                      ? parseUTCDate(user.createdAt).toLocaleDateString(undefined, {
-                          year: 'numeric',
-                          month: 'short',
-                          day: 'numeric',
-                        })
-                      : '—'}
+                    {user.createdAt ? localizeShortDate(user.createdAt, currentLang) : '—'}
                   </TableCell>
                   <TableCell className="text-right pr-6">
                     <div className="flex justify-end gap-1">
@@ -359,7 +368,7 @@ export default function AdminUsersPage() {
                           handleOpenEdit(user);
                         }}
                         className="h-8 w-8 hover:bg-gray-100"
-                        title="Edit User"
+                        title={t('userTable.editUser')}
                       >
                         <Pencil className="h-4 w-4 text-gray-500 hover:text-blue-600 transition-colors" />
                       </Button>
@@ -372,7 +381,7 @@ export default function AdminUsersPage() {
                             setUserToDelete(user);
                           }}
                           className="h-8 w-8 hover:bg-red-50"
-                          title="Ban User"
+                          title={t('userTable.banned')}
                         >
                           <Ban className="h-4 w-4 text-gray-500 hover:text-red-600 transition-colors" />
                         </Button>
@@ -389,9 +398,13 @@ export default function AdminUsersPage() {
                       <Search className="h-6 w-6 text-slate-400" />
                     </div>
                     <div className="space-y-1">
-                      <p className="font-semibold text-slate-900 text-base">No users found</p>
+                      <p className="font-semibold text-slate-900 text-base">
+                        {currentLang === 'vi' ? 'Không tìm thấy người dùng' : 'No users found'}
+                      </p>
                       <p className="text-sm text-slate-500 max-w-xs mx-auto">
-                        Your filters did not match any platform users.
+                        {currentLang === 'vi'
+                          ? 'Bộ lọc hiện tại không phù hợp với người dùng nào.'
+                          : 'Your filters did not match any platform users.'}
                       </p>
                     </div>
                     {(searchQuery || roleFilter !== 'All' || statusFilter !== 'All') && (
@@ -405,7 +418,7 @@ export default function AdminUsersPage() {
                         }}
                         className="mt-2 text-xs font-semibold cursor-pointer border-slate-200 hover:bg-slate-50"
                       >
-                        Reset filters
+                        {currentLang === 'vi' ? 'Đặt lại bộ lọc' : 'Reset filters'}
                       </Button>
                     )}
                   </div>
@@ -605,9 +618,9 @@ export default function AdminUsersPage() {
         <div className="mt-2 space-y-4">
           <p className="text-sm text-gray-500 leading-relaxed">
             Are you sure you want to ban{' '}
-            <span className="font-medium text-gray-950">{userToDelete?.fullName}</span> (
-            <span className="text-xs">{userToDelete?.email}</span>)? This will immediately prevent
-            them from logging into the platform or participating in campaigns.
+            <span className="font-medium text-gray-950">{activeUserToDelete?.fullName}</span> (
+            <span className="text-xs">{activeUserToDelete?.email}</span>)? This will immediately
+            prevent them from logging into the platform or participating in campaigns.
           </p>
           <div className="flex justify-end gap-3 pt-4 border-t mt-6">
             <Button type="button" variant="outline" onClick={() => setUserToDelete(null)}>

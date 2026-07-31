@@ -1,26 +1,26 @@
 import { ArrowRight, ChevronDown, ChevronUp, Coins, Gift } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatVND } from '@/shared/utils/currency';
-import { parseUTCDate } from '@/shared/utils/format';
+import { localizeDonationStatus, localizeShortDate } from '@/shared/utils/localizeContent';
 import type { RecentDonationItem } from '../types';
 
-const formatDate = (dateStr: string): string =>
-  parseUTCDate(dateStr).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
 function DonationRow({ donation }: { donation: RecentDonationItem }) {
+  const { i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const [isExpanded, setIsExpanded] = useState(false);
 
   const donorDisplayName = donation.donorName?.trim()
     ? donation.donorName
     : donation.isAnonymous
-      ? 'Anonymous Supporter'
-      : 'Community Donor';
+      ? currentLang === 'vi'
+        ? 'Người dùng ẩn danh'
+        : 'Anonymous Supporter'
+      : currentLang === 'vi'
+        ? 'Người quyên góp'
+        : 'Community Donor';
 
   const goodsItems = donation.detail
     ? donation.detail
@@ -79,9 +79,11 @@ function DonationRow({ donation }: { donation: RecentDonationItem }) {
             <div className="flex items-center gap-1.5">
               <span
                 className="text-xs font-semibold text-gray-800 truncate max-w-[120px] sm:max-w-[170px]"
-                title={goodsItems[0] || donation.detail || 'Goods'}
+                title={
+                  goodsItems[0] || donation.detail || (currentLang === 'vi' ? 'Hiện vật' : 'Goods')
+                }
               >
-                {goodsItems[0] || donation.detail || 'Goods'}
+                {goodsItems[0] || donation.detail || (currentLang === 'vi' ? 'Hiện vật' : 'Goods')}
               </span>
 
               {hasMultipleGoods && (
@@ -94,7 +96,7 @@ function DonationRow({ donation }: { donation: RecentDonationItem }) {
                       : 'bg-blue-50 text-blue-600 hover:bg-blue-100 hover:text-blue-700'
                   }`}
                 >
-                  +{goodsItems.length - 1} more
+                  +{goodsItems.length - 1} {currentLang === 'vi' ? 'thêm' : 'more'}
                   {isExpanded ? (
                     <ChevronUp className="h-3 w-3 stroke-[2.5]" />
                   ) : (
@@ -115,12 +117,12 @@ function DonationRow({ donation }: { donation: RecentDonationItem }) {
                   : 'bg-red-50 text-red-700 ring-1 ring-red-600/10'
             }`}
           >
-            {donation.status.charAt(0) + donation.status.slice(1).toLowerCase()}
+            {localizeDonationStatus(donation.status, currentLang)}
           </span>
 
           {/* Date formatted inline */}
-          <span className="text-[11px] text-gray-400 font-medium shrink-0 w-20 text-right">
-            {formatDate(donation.createdAt)}
+          <span className="text-[11px] text-gray-400 font-medium shrink-0 w-24 text-right">
+            {localizeShortDate(donation.createdAt, currentLang)}
           </span>
         </div>
       </div>
@@ -129,13 +131,17 @@ function DonationRow({ donation }: { donation: RecentDonationItem }) {
       {hasMultipleGoods && isExpanded && (
         <div className="mx-6 mb-3 p-3 bg-amber-50/60 border border-amber-200/50 rounded-xl space-y-2 animate-in fade-in-50 duration-150">
           <div className="flex items-center justify-between text-[11px] font-bold text-amber-950 tracking-wide uppercase">
-            <span>Donated Goods Breakdown ({goodsItems.length} items)</span>
+            <span>
+              {currentLang === 'vi'
+                ? `Chi tiết hiện vật quyên góp (${goodsItems.length} món)`
+                : `Donated Goods Breakdown (${goodsItems.length} items)`}
+            </span>
             <button
               type="button"
               onClick={() => setIsExpanded(false)}
               className="text-[11px] text-amber-700 hover:text-amber-900 font-semibold flex items-center gap-0.5 cursor-pointer lowercase"
             >
-              close <ChevronUp className="h-3 w-3" />
+              {currentLang === 'vi' ? 'đóng' : 'close'} <ChevronUp className="h-3 w-3" />
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -159,6 +165,8 @@ export function RecentDonationsList({
 }: {
   recentDonations: RecentDonationItem[];
 }) {
+  const { i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const [filter, setFilter] = useState<'ALL' | 'MONEY' | 'GOODS'>('ALL');
 
@@ -167,10 +175,18 @@ export function RecentDonationsList({
     return d.type === filter;
   });
 
+  const tabLabels: Record<'ALL' | 'MONEY' | 'GOODS', string> = {
+    ALL: currentLang === 'vi' ? 'Tất cả' : 'All',
+    MONEY: currentLang === 'vi' ? 'Tiền' : 'Money',
+    GOODS: currentLang === 'vi' ? 'Hiện vật' : 'Goods',
+  };
+
   return (
     <div className="rounded-2xl bg-white border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)] flex flex-col overflow-hidden">
       <div className="flex items-center justify-between px-6 pt-5 pb-3 border-b border-gray-50 flex-wrap gap-2">
-        <h3 className="text-base font-semibold text-gray-900 tracking-tight">Recent donations</h3>
+        <h3 className="text-base font-semibold text-gray-900 tracking-tight">
+          {currentLang === 'vi' ? 'Quyên góp gần đây' : 'Recent donations'}
+        </h3>
         <div className="flex items-center gap-3">
           <div className="inline-flex bg-gray-100/80 rounded-full p-1 text-xs font-medium">
             {(['ALL', 'MONEY', 'GOODS'] as const).map((tab) => (
@@ -184,7 +200,7 @@ export function RecentDonationsList({
                     : 'text-gray-500 hover:text-gray-900 hover:bg-gray-200/50'
                 }`}
               >
-                {tab.charAt(0) + tab.slice(1).toLowerCase()}
+                {tabLabels[tab]}
               </button>
             ))}
           </div>
@@ -193,7 +209,7 @@ export function RecentDonationsList({
             onClick={() => navigate(ROUTES.ADMIN_DONATIONS)}
             className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group cursor-pointer transition-colors duration-200"
           >
-            View all
+            {currentLang === 'vi' ? 'Xem tất cả' : 'View all'}
             <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
           </button>
         </div>
@@ -202,7 +218,9 @@ export function RecentDonationsList({
       <div className="flex-1 divide-y divide-gray-50 overflow-hidden">
         {filteredDonations.length === 0 ? (
           <div className="flex items-center justify-center py-12 text-sm text-gray-400">
-            No donations match this filter.
+            {currentLang === 'vi'
+              ? 'Không có khoản quyên góp nào phù hợp với bộ lọc.'
+              : 'No donations match this filter.'}
           </div>
         ) : (
           filteredDonations.map((donation) => <DonationRow key={donation.id} donation={donation} />)

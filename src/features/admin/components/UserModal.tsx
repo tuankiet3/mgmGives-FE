@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import * as z from 'zod';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Button } from '@/shared/components/ui/Button';
@@ -52,14 +53,21 @@ interface UserFormValues {
   status: UserStatus;
 }
 
+export interface UserSaveResult {
+  success: boolean;
+  message?: string;
+}
+
 interface UserModalProps {
   isOpen: boolean;
   onClose: () => void;
   user?: AdminUserResponse | null;
-  onSave: (data: UserFormValues) => void;
+  onSave: (data: UserFormValues) => Promise<UserSaveResult | undefined> | undefined;
 }
 
 export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
+  const { t, i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const { data: currentUser } = useAuthUser();
   // Capture user state when opening to prevent form layout shifts during modal close transition
   const [activeUser, setActiveUser] = useState<AdminUserResponse | null>(null);
@@ -71,6 +79,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
     register,
     handleSubmit,
     reset,
+    setError,
     control,
     formState: { errors, isSubmitting },
   } = useForm<UserFormValues>({
@@ -111,22 +120,40 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
     }
   }, [isOpen, user, reset]);
 
-  const onSubmit = (data: UserFormValues) => {
-    onSave(data);
-    onClose();
+  const onSubmit = async (data: UserFormValues) => {
+    const res = await onSave(data);
+    if (res && typeof res === 'object') {
+      if (res.success) {
+        onClose();
+      } else if (res.message) {
+        const lower = res.message.toLowerCase();
+        const fieldName: keyof UserFormValues = lower.includes('email')
+          ? 'email'
+          : lower.includes('phone')
+            ? 'phone'
+            : lower.includes('password')
+              ? 'password'
+              : 'fullName';
+        setError(fieldName, { type: 'manual', message: res.message });
+      }
+    } else {
+      onClose();
+    }
   };
 
   return (
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={activeUser ? 'Edit User' : 'Add New User'}
+      title={activeUser ? t('userTable.editUser') : t('userTable.createNewUser')}
       disableAnimation={true}
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-4">
         {activeUser ? (
           <div className="space-y-2">
-            <Label htmlFor="email">Email Address</Label>
+            <Label htmlFor="email">
+              {currentLang === 'vi' ? 'Địa chỉ Email' : 'Email Address'}
+            </Label>
             <Input
               id="email"
               type="email"
@@ -138,7 +165,8 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
         ) : (
           <div className="space-y-2">
             <Label htmlFor="email">
-              Email Address <span className="text-red-500">*</span>
+              {currentLang === 'vi' ? 'Địa chỉ Email' : 'Email Address'}{' '}
+              <span className="text-red-500">*</span>
             </Label>
             <Input
               id="email"
@@ -153,19 +181,20 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
 
         <div className="space-y-2">
           <Label htmlFor="fullName">
-            Full Name <span className="text-red-500">*</span>
+            {currentLang === 'vi' ? 'Họ và tên' : 'Full Name'}{' '}
+            <span className="text-red-500">*</span>
           </Label>
           <Input
             id="fullName"
             {...register('fullName')}
-            placeholder="e.g. John Doe"
+            placeholder={currentLang === 'vi' ? 'Ví dụ: Nguyễn Văn A' : 'e.g. John Doe'}
             className={errors.fullName ? 'border-red-500' : ''}
           />
           {errors.fullName && <p className="text-sm text-red-500">{errors.fullName.message}</p>}
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="phone">Phone Number</Label>
+          <Label htmlFor="phone">{currentLang === 'vi' ? 'Số điện thoại' : 'Phone Number'}</Label>
           <Input
             id="phone"
             {...register('phone')}
@@ -177,13 +206,22 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
 
         <div className="space-y-2">
           <Label htmlFor="password">
-            Password {!activeUser && <span className="text-red-500">*</span>}
+            {currentLang === 'vi' ? 'Mật khẩu' : 'Password'}{' '}
+            {!activeUser && <span className="text-red-500">*</span>}
           </Label>
           <Input
             id="password"
             type="password"
             {...register('password')}
-            placeholder={activeUser ? 'Leave blank to keep unchanged' : 'Min 6 characters'}
+            placeholder={
+              activeUser
+                ? currentLang === 'vi'
+                  ? 'Để trống nếu không đổi mật khẩu'
+                  : 'Leave blank to keep unchanged'
+                : currentLang === 'vi'
+                  ? 'Tối thiểu 6 ký tự'
+                  : 'Min 6 characters'
+            }
             className={errors.password ? 'border-red-500' : ''}
           />
           {errors.password && <p className="text-sm text-red-500">{errors.password.message}</p>}
@@ -192,7 +230,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="role">
-              Role <span className="text-red-500">*</span>
+              {currentLang === 'vi' ? 'Vai trò' : 'Role'} <span className="text-red-500">*</span>
             </Label>
             <Controller
               control={control}
@@ -201,13 +239,15 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
                 <Select onValueChange={field.onChange} value={field.value} modal={false}>
                   <SelectTrigger
                     id="role"
-                    className="h-11 w-full bg-white border border-gray-200 rounded-lg text-sm text-gray-900"
+                    className="h-11 w-full bg-white border border-gray-200 rounded-lg text-sm text-gray-900 cursor-pointer"
                   >
-                    <SelectValue placeholder="Select role" />
+                    <SelectValue
+                      placeholder={currentLang === 'vi' ? 'Chọn vai trò' : 'Select role'}
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="USER">User</SelectItem>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
+                    <SelectItem value="USER">{t('userTable.userRole')}</SelectItem>
+                    <SelectItem value="ADMIN">{t('userTable.adminRole')}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
@@ -217,7 +257,7 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
 
           <div className="space-y-2">
             <Label htmlFor="status">
-              Status <span className="text-red-500">*</span>
+              {t('userTable.status')} <span className="text-red-500">*</span>
             </Label>
             <Controller
               control={control}
@@ -226,14 +266,14 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
                 <Select onValueChange={field.onChange} value={field.value} modal={false}>
                   <SelectTrigger
                     id="status"
-                    className="h-11 w-full bg-white border border-gray-200 rounded-lg text-sm text-gray-900"
+                    className="h-11 w-full bg-white border border-gray-200 rounded-lg text-sm text-gray-900 cursor-pointer"
                   >
-                    <SelectValue placeholder="Select status" />
+                    <SelectValue placeholder={t('userTable.status')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ACTIVE">Active</SelectItem>
-                    <SelectItem value="INACTIVE">Inactive</SelectItem>
-                    {!isSelf && <SelectItem value="BANNED">Banned</SelectItem>}
+                    <SelectItem value="ACTIVE">{t('userTable.active')}</SelectItem>
+                    <SelectItem value="INACTIVE">{t('userTable.inactive')}</SelectItem>
+                    {!isSelf && <SelectItem value="BANNED">{t('userTable.banned')}</SelectItem>}
                   </SelectContent>
                 </Select>
               )}
@@ -243,11 +283,11 @@ export function UserModal({ isOpen, onClose, user, onSave }: UserModalProps) {
         </div>
 
         <div className="flex justify-end gap-3 pt-4 border-t mt-6">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+          <Button type="button" variant="outline" className="cursor-pointer" onClick={onClose}>
+            {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {activeUser ? 'Save Changes' : 'Create User'}
+          <Button type="submit" disabled={isSubmitting} className="cursor-pointer">
+            {activeUser ? t('userTable.editUser') : t('userTable.addUser')}
           </Button>
         </div>
       </form>

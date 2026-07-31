@@ -22,6 +22,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { NumericFormat } from 'react-number-format';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -41,6 +42,7 @@ import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
+import { type BankInfo, fetchVietQRBanks, getBankNameByBin } from '@/shared/utils/bank';
 import { parseUTCDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 import { generateUUID } from '@/shared/utils/uuid';
@@ -145,6 +147,8 @@ function QrCodeBox({ qrUrl, onDownload, loadingText = 'Generating QR...' }: QrCo
 }
 
 export default function CampaignDonationPage() {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const { id } = useParams<{ id: string }>();
   const campaignId = Number(id);
   const navigate = useNavigate();
@@ -179,6 +183,16 @@ export default function CampaignDonationPage() {
   const [manualIdempotencyKey, setManualIdempotencyKey] = useState(() => generateUUID());
   const [goodsIdempotencyKey, setGoodsIdempotencyKey] = useState(() => generateUUID());
 
+  const [banks, setBanks] = useState<BankInfo[]>([]);
+
+  useEffect(() => {
+    fetchVietQRBanks().then((data) => {
+      if (data && data.length > 0) {
+        setBanks(data);
+      }
+    });
+  }, []);
+
   const handleProofImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -187,11 +201,20 @@ export default function CampaignDonationPage() {
       setIsUploadingProof(true);
       const filename = await uploadTransactionProof(file);
       setTransactionProofUrl(filename);
-      toast.success('Transaction receipt uploaded successfully!');
+      toast.success(
+        currentLang === 'vi'
+          ? 'Tải lên ảnh biên lai giao dịch thành công!'
+          : 'Transaction receipt uploaded successfully!',
+      );
     } catch (error: unknown) {
       console.error(error);
       const err = error as { message?: string };
-      toast.error(err?.message || 'Failed to upload transaction proof image.');
+      toast.error(
+        err?.message ||
+          (currentLang === 'vi'
+            ? 'Tải lên ảnh biên lai giao dịch thất bại.'
+            : 'Failed to upload transaction proof image.'),
+      );
     } finally {
       setIsUploadingProof(false);
     }
@@ -387,11 +410,6 @@ export default function CampaignDonationPage() {
       return;
     }
 
-    if (!transactionProofUrl) {
-      toast.error('Please upload your transaction receipt proof image to complete the donation.');
-      return;
-    }
-
     try {
       setIsSubmittingManualQR(true);
 
@@ -404,10 +422,39 @@ export default function CampaignDonationPage() {
         return;
       }
 
-      toast.error(res.message || 'Failed to submit receipt proof.');
-    } catch (err) {
+      const code = res.code;
+      if (code === 3012 || code === 3010) {
+        toast.error(
+          'This donation record is no longer pending or has been cancelled by the admin. Please try reloading the page.',
+          { duration: 5000 },
+        );
+        refreshAfterConfirmedDonation();
+        navigate(`/campaigns/${campaignId}`);
+        return;
+      }
+
+      toast.error(res.message || 'Failed to submit donation for verification.');
+    } catch (err: unknown) {
       console.error(err);
-      toast.error('Something went wrong. Please try again.');
+      const axiosError = err as {
+        code?: number;
+        message?: string;
+        response?: { data?: { code?: number; message?: string } };
+      };
+      const errorCode = axiosError.response?.data?.code ?? axiosError.code;
+      const serverMessage = axiosError.response?.data?.message || axiosError.message || '';
+
+      if (errorCode === 3012 || errorCode === 3010) {
+        toast.error(
+          'This donation record is no longer pending or has been cancelled by the admin. Please try reloading the page.',
+          { duration: 5000 },
+        );
+        refreshAfterConfirmedDonation();
+        navigate(`/campaigns/${campaignId}`);
+        return;
+      }
+
+      toast.error(serverMessage || 'Something went wrong. Please try again.');
     } finally {
       setIsSubmittingManualQR(false);
     }
@@ -421,8 +468,8 @@ export default function CampaignDonationPage() {
       return;
     }
 
-    if (amount <= 0) {
-      toast.error('Amount must be greater than zero');
+    if (amount < 2000) {
+      toast.error('Minimum donation amount is 2,000 VND');
       return;
     }
 
@@ -465,8 +512,8 @@ export default function CampaignDonationPage() {
       return;
     }
 
-    if (amount <= 0) {
-      toast.error('Amount must be greater than zero');
+    if (amount < 2000) {
+      toast.error('Minimum donation amount is 2,000 VND');
       return;
     }
 
@@ -645,12 +692,18 @@ export default function CampaignDonationPage() {
         <div className="h-12 w-12 bg-gray-100 rounded-full flex items-center justify-center text-gray-500 mx-auto">
           <Clock className="h-6 w-6" />
         </div>
-        <h2 className="text-xl font-bold text-gray-900">Campaign is Closed</h2>
+        <h2 className="text-xl font-bold text-gray-900">
+          {currentLang === 'vi' ? 'Chiến dịch đã đóng' : 'Campaign is Closed'}
+        </h2>
         <p className="text-sm text-gray-500">
-          This campaign is no longer accepting donations. Thank you for your interest!
+          {currentLang === 'vi'
+            ? 'Chiến dịch này không còn nhận quyên góp. Cảm ơn sự quan tâm của bạn!'
+            : 'This campaign is no longer accepting donations. Thank you for your interest!'}
         </p>
         <Link to={`/campaigns/${campaignId}`}>
-          <Button variant="outline">Back to Campaign Details</Button>
+          <Button variant="outline">
+            {currentLang === 'vi' ? 'Quay lại chi tiết chiến dịch' : 'Back to Campaign Details'}
+          </Button>
         </Link>
       </div>
     );
@@ -671,41 +724,51 @@ export default function CampaignDonationPage() {
           onClick={handleBackToDetail}
           className="text-xs font-semibold text-gray-400 hover:text-gray-600 transition-colors cursor-pointer bg-transparent border-none p-0"
         >
-          Back to Campaign Detail
+          {currentLang === 'vi' ? 'Quay lại chi tiết chiến dịch' : 'Back to Campaign Detail'}
         </button>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white shadow-lg overflow-hidden">
-        <div className="p-6 border-b border-gray-100 bg-gray-50/50">
-          <div className="flex justify-between items-start gap-4 flex-wrap">
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                Supporting Campaign
-              </span>
-              <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">
-                {campaign.title}
-              </h1>
+        <div className="border-b border-gray-100 bg-gray-50/50">
+          <div className="p-6 pb-4">
+            <div className="flex justify-between items-start gap-4 flex-wrap">
+              <div className="space-y-1">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                  {currentLang === 'vi' ? 'ĐANG ỦNG HỘ CHIẾN DỊCH' : 'Supporting Campaign'}
+                </span>
+                <h1 className="text-lg md:text-xl font-bold text-gray-900 leading-tight">
+                  {campaign.title}
+                </h1>
+              </div>
+              <Badge
+                className={`text-[10px] uppercase font-bold border ${getStatusBadgeClass(campaign.status)}`}
+                variant="secondary"
+              >
+                {currentLang === 'vi'
+                  ? campaign.status === 'IN_PROGRESS'
+                    ? 'Đang diễn ra'
+                    : campaign.status === 'COMPLETED'
+                      ? 'Đã hoàn thành'
+                      : campaign.status === 'REJECTED'
+                        ? 'Đã từ chối'
+                        : campaign.status
+                  : STATUS_LABELS[campaign.status] || campaign.status}
+              </Badge>
             </div>
-            <Badge
-              className={`text-[10px] uppercase font-bold border ${getStatusBadgeClass(campaign.status)}`}
-              variant="secondary"
-            >
-              {STATUS_LABELS[campaign.status] || campaign.status}
-            </Badge>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-xs text-gray-500 font-medium border-t border-gray-200/60 mt-4 pt-3">
+          <div className="grid grid-cols-2 gap-4 text-xs text-gray-500 font-medium border-t border-gray-200/60 px-6 py-3.5">
             <div className="flex items-center gap-1.5">
               <User className="h-3.5 w-3.5 text-gray-400" />
               <span>
-                Created by:{' '}
+                {currentLang === 'vi' ? 'Tạo bởi: ' : 'Created by: '}
                 <span className="font-semibold text-gray-700">{campaign.creatorName}</span>
               </span>
             </div>
             <div className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-gray-400" />
               <span>
-                Ends on:{' '}
+                {currentLang === 'vi' ? 'Kết thúc vào: ' : 'Ends on: '}
                 <span className="font-semibold text-gray-700">
                   {campaign.endDate ? formatDate(campaign.endDate) : 'N/A'}
                 </span>
@@ -714,7 +777,7 @@ export default function CampaignDonationPage() {
           </div>
         </div>
 
-        {manualStep !== 2 && (
+        {manualStep !== 2 && !payOSInfo && (
           <div className="flex border-b border-gray-100 p-2 bg-gray-50/20">
             <button
               type="button"
@@ -729,10 +792,16 @@ export default function CampaignDonationPage() {
                 className={`h-4 w-4 ${activeTab === 'MONEY' ? 'text-blue-500' : 'text-gray-400'}`}
               />
               {campaign.donationMethod === 'PAYOS'
-                ? 'Donate Money (PayOS)'
+                ? currentLang === 'vi'
+                  ? 'Quyên góp tiền (PayOS)'
+                  : 'Donate Money (PayOS)'
                 : campaign.donationMethod === 'MANUAL_QR'
-                  ? 'Donate Money (Manual QR)'
-                  : 'Donate Money'}
+                  ? currentLang === 'vi'
+                    ? 'Quyên góp tiền (QR thủ công)'
+                    : 'Donate Money (Manual QR)'
+                  : currentLang === 'vi'
+                    ? 'Quyên góp tiền'
+                    : 'Donate Money'}
             </button>
 
             <button
@@ -747,7 +816,7 @@ export default function CampaignDonationPage() {
               <Gift
                 className={`h-4 w-4 ${activeTab === 'GOODS' ? 'text-indigo-500' : 'text-gray-400'}`}
               />
-              Donate Goods
+              {currentLang === 'vi' ? 'Quyên góp hiện vật' : 'Donate Goods'}
             </button>
           </div>
         )}
@@ -810,18 +879,12 @@ export default function CampaignDonationPage() {
                       </span>
                       <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50 flex items-center justify-between">
                         <span className="pr-2 whitespace-normal break-words">
-                          {[campaign.bankCode, campaign.bankName].filter(Boolean).join(' - ') ||
-                            campaign.bankBin}
+                          {getBankNameByBin(payOSInfo.bin, banks)}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
-                            handleCopyText(
-                              [campaign.bankCode, campaign.bankName].filter(Boolean).join(' - ') ||
-                                campaign.bankBin ||
-                                '',
-                              'Bank Name',
-                            )
+                            handleCopyText(getBankNameByBin(payOSInfo.bin, banks), 'Bank Name')
                           }
                           className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
                           title="Copy Bank Name"
@@ -912,7 +975,7 @@ export default function CampaignDonationPage() {
                     variant="outline"
                     className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 px-8 py-2.5 rounded-xl cursor-pointer text-sm font-semibold transition-colors"
                   >
-                    Cancel Donation
+                    {currentLang === 'vi' ? 'Hủy quyên góp' : 'Cancel Donation'}
                   </Button>
                 </div>
               </div>
@@ -935,7 +998,8 @@ export default function CampaignDonationPage() {
                           : 'text-gray-500 hover:text-gray-800'
                       }`}
                     >
-                      <Coins className="h-4 w-4" /> Manual QR Transfer
+                      <Coins className="h-4 w-4" />{' '}
+                      {currentLang === 'vi' ? 'QR Chuyển khoản thủ công' : 'Manual QR Transfer'}
                     </button>
                     <button
                       type="button"
@@ -949,7 +1013,8 @@ export default function CampaignDonationPage() {
                           : 'text-gray-500 hover:text-gray-800'
                       }`}
                     >
-                      <QrCode className="h-4 w-4" /> PayOS Gateway
+                      <QrCode className="h-4 w-4" />{' '}
+                      {currentLang === 'vi' ? 'Cổng thanh toán PayOS' : 'PayOS Gateway'}
                     </button>
                   </div>
                 </div>
@@ -960,20 +1025,33 @@ export default function CampaignDonationPage() {
                   <form onSubmit={handlePayOSCheckout} className="space-y-5">
                     <div className="space-y-2">
                       <Label htmlFor="amount">
-                        Donation Amount (VND) <span className="text-red-500">*</span>
+                        {currentLang === 'vi' ? 'Số tiền quyên góp (VNĐ)' : 'Donation Amount (VND)'}{' '}
+                        <span className="text-red-500">*</span>
                       </Label>
                       <NumericFormat
                         id="amount"
                         customInput={Input}
                         thousandSeparator=","
                         decimalSeparator="."
-                        placeholder="e.g. 50,000, 100,000, 200,000"
+                        placeholder={
+                          currentLang === 'vi'
+                            ? 'Nhập số tiền (tối thiểu 2.000 VNĐ)'
+                            : 'Enter amount (minimum 2,000 VND)'
+                        }
                         value={amount !== undefined ? amount : ''}
                         onValueChange={(values) => {
                           setAmount(values.floatValue);
                         }}
                         required
+                        className={amount !== undefined && amount < 2000 ? 'border-red-500' : ''}
                       />
+                      {amount !== undefined && amount < 2000 && (
+                        <p className="text-xs text-red-500 mt-1">
+                          {currentLang === 'vi'
+                            ? 'Số tiền quyên góp tối thiểu là 2.000 VNĐ'
+                            : 'Minimum donation amount is 2,000 VND'}
+                        </p>
+                      )}
 
                       <div className="flex flex-wrap gap-2 mt-2">
                         {QUICK_AMOUNTS.map((amt) => (
@@ -985,7 +1063,10 @@ export default function CampaignDonationPage() {
                             }}
                             className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                           >
-                            {new Intl.NumberFormat('en-US').format(amt)} VND
+                            {new Intl.NumberFormat(currentLang === 'vi' ? 'vi-VN' : 'en-US').format(
+                              amt,
+                            )}{' '}
+                            VNĐ
                           </button>
                         ))}
                       </div>
@@ -994,7 +1075,9 @@ export default function CampaignDonationPage() {
                     <div className="space-y-2">
                       <div className="flex justify-between items-center">
                         <Label htmlFor="moneyMessage" className="font-semibold text-gray-700">
-                          Leave a dedication (optional)
+                          {currentLang === 'vi'
+                            ? 'Lời nhắn / Lời chúc (tùy chọn)'
+                            : 'Leave a dedication (optional)'}
                         </Label>
                         <span
                           className={`text-[10px] ${
@@ -1011,7 +1094,11 @@ export default function CampaignDonationPage() {
                         rows={3}
                         value={message}
                         onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                        placeholder="Leave a dedication (optional)"
+                        placeholder={
+                          currentLang === 'vi'
+                            ? 'Viết lời nhắn gửi đến chiến dịch (tùy chọn)'
+                            : 'Leave a dedication (optional)'
+                        }
                         className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                         maxLength={280}
                       />
@@ -1025,10 +1112,12 @@ export default function CampaignDonationPage() {
                         label={
                           <div className="grid gap-0.5 leading-none">
                             <span className="font-semibold text-gray-700 text-sm">
-                              Donate Anonymously
+                              {currentLang === 'vi' ? 'Quyên góp ẩn danh' : 'Donate Anonymously'}
                             </span>
                             <span className="text-xs text-gray-500 font-normal leading-normal">
-                              Your name will not be shown publicly on the campaign supporters board.
+                              {currentLang === 'vi'
+                                ? 'Tên của bạn sẽ không hiển thị công khai trên bảng nhà hào tâm.'
+                                : 'Your name will not be shown publicly on the campaign supporters board.'}
                             </span>
                           </div>
                         }
@@ -1038,10 +1127,16 @@ export default function CampaignDonationPage() {
                     <div className="pt-2">
                       <Button
                         type="submit"
-                        disabled={isSubmittingPayOS || !amount || amount <= 0}
+                        disabled={isSubmittingPayOS || !amount || amount < 2000}
                         className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {isSubmittingPayOS ? 'Redirecting to PayOS...' : 'Pay with PayOS (VietQR)'}
+                        {isSubmittingPayOS
+                          ? currentLang === 'vi'
+                            ? 'Đang chuyển hướng PayOS...'
+                            : 'Redirecting to PayOS...'
+                          : currentLang === 'vi'
+                            ? 'Thanh toán qua PayOS (VietQR)'
+                            : 'Pay with PayOS (VietQR)'}
                       </Button>
                     </div>
                   </form>
@@ -1050,11 +1145,16 @@ export default function CampaignDonationPage() {
                 <div className="p-6 md:p-8 space-y-6 text-center animate-fadeIn">
                   <div className="flex items-center justify-center gap-2 mb-2">
                     <Coins className="h-6 w-6 text-emerald-600" />
-                    <h2 className="text-xl font-extrabold text-gray-900">Manual Bank Transfer</h2>
+                    <h2 className="text-xl font-extrabold text-gray-900">
+                      {currentLang === 'vi'
+                        ? 'Chuyển khoản ngân hàng thủ công'
+                        : 'Manual Bank Transfer'}
+                    </h2>
                   </div>
                   <p className="text-sm text-gray-550 max-w-md mx-auto mb-6">
-                    Please scan the QR code below or transfer manually using the details provided,
-                    then submit your donation for verification. Receipt upload is optional.
+                    {currentLang === 'vi'
+                      ? 'Vui lòng quét mã QR bên dưới hoặc chuyển khoản thủ công bằng thông tin cung cấp, sau đó gửi xác nhận chuyển khoản. Ảnh biên lai tải lên là tùy chọn.'
+                      : 'Please scan the QR code below or transfer manually using the details provided, then submit your donation for verification. Receipt upload is optional.'}
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
@@ -1067,7 +1167,9 @@ export default function CampaignDonationPage() {
                           campaign?.bankAccountNumber || 'manual-payment',
                         )
                       }
-                      loadingText="No QR Code configured"
+                      loadingText={
+                        currentLang === 'vi' ? 'Chưa cấu hình mã QR' : 'No QR Code configured'
+                      }
                     />
 
                     {/* Transfer Info Column */}
@@ -1075,7 +1177,7 @@ export default function CampaignDonationPage() {
                       {(campaign.bankCode || campaign.bankName) && (
                         <div className="space-y-1">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                            Bank Name
+                            {currentLang === 'vi' ? 'TÊN NGÂN HÀNG' : 'BANK NAME'}
                           </span>
                           <div className="text-sm font-semibold text-gray-800 bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50 flex items-center justify-between">
                             <span className="pr-2 whitespace-normal break-words">
@@ -1088,11 +1190,11 @@ export default function CampaignDonationPage() {
                                   [campaign.bankCode, campaign.bankName]
                                     .filter(Boolean)
                                     .join(' - '),
-                                  'Bank Name',
+                                  currentLang === 'vi' ? 'Tên ngân hàng' : 'Bank Name',
                                 )
                               }
                               className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
-                              title="Copy Bank"
+                              title={currentLang === 'vi' ? 'Sao chép tên ngân hàng' : 'Copy Bank'}
                             >
                               <Copy className="h-3.5 w-3.5" />
                             </button>
@@ -1102,17 +1204,22 @@ export default function CampaignDonationPage() {
 
                       <div className="space-y-1">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                          Account Number
+                          {currentLang === 'vi' ? 'SỐ TÀI KHOẢN' : 'ACCOUNT NUMBER'}
                         </span>
                         <div className="text-sm font-bold text-gray-900 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
                           <span>{campaign.bankAccountNumber}</span>
                           <button
                             type="button"
                             onClick={() =>
-                              handleCopyText(campaign.bankAccountNumber || '', 'Account Number')
+                              handleCopyText(
+                                campaign.bankAccountNumber || '',
+                                currentLang === 'vi' ? 'Số tài khoản' : 'Account Number',
+                              )
                             }
                             className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
-                            title="Copy Account Number"
+                            title={
+                              currentLang === 'vi' ? 'Sao chép số tài khoản' : 'Copy Account Number'
+                            }
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
@@ -1121,17 +1228,24 @@ export default function CampaignDonationPage() {
 
                       <div className="space-y-1">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                          Account Holder
+                          {currentLang === 'vi' ? 'CHỦ TÀI KHOẢN' : 'ACCOUNT HOLDER'}
                         </span>
                         <div className="text-sm font-semibold text-gray-800 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
                           <span>{campaign.bankAccountHolderName}</span>
                           <button
                             type="button"
                             onClick={() =>
-                              handleCopyText(campaign.bankAccountHolderName || '', 'Account Holder')
+                              handleCopyText(
+                                campaign.bankAccountHolderName || '',
+                                currentLang === 'vi' ? 'Chủ tài khoản' : 'Account Holder',
+                              )
                             }
                             className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
-                            title="Copy Account Holder"
+                            title={
+                              currentLang === 'vi'
+                                ? 'Sao chép chủ tài khoản'
+                                : 'Copy Account Holder'
+                            }
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
@@ -1140,15 +1254,25 @@ export default function CampaignDonationPage() {
 
                       <div className="space-y-1">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                          Amount (VND)
+                          {currentLang === 'vi' ? 'SỐ TIỀN (VNĐ)' : 'AMOUNT (VND)'}
                         </span>
                         <div className="text-sm font-bold text-emerald-600 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
-                          <span>{new Intl.NumberFormat('en-US').format(amount || 0)} VND</span>
+                          <span>
+                            {new Intl.NumberFormat(currentLang === 'vi' ? 'vi-VN' : 'en-US').format(
+                              amount || 0,
+                            )}{' '}
+                            VNĐ
+                          </span>
                           <button
                             type="button"
-                            onClick={() => handleCopyText(String(amount || 0), 'Amount')}
+                            onClick={() =>
+                              handleCopyText(
+                                String(amount || 0),
+                                currentLang === 'vi' ? 'Số tiền' : 'Amount',
+                              )
+                            }
                             className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer"
-                            title="Copy Amount"
+                            title={currentLang === 'vi' ? 'Sao chép số tiền' : 'Copy Amount'}
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
@@ -1157,15 +1281,22 @@ export default function CampaignDonationPage() {
 
                       <div className="space-y-1">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                          Transaction Description
+                          {currentLang === 'vi'
+                            ? 'NỘI DUNG CHUYỂN KHOẢN'
+                            : 'TRANSACTION DESCRIPTION'}
                         </span>
                         <div className="text-sm font-bold text-blue-700 flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-gray-200/50">
                           <span className="break-all">{transactionDescription}</span>
                           <button
                             type="button"
-                            onClick={() => handleCopyText(transactionDescription, 'Description')}
+                            onClick={() =>
+                              handleCopyText(
+                                transactionDescription,
+                                currentLang === 'vi' ? 'Nội dung chuyển khoản' : 'Description',
+                              )
+                            }
                             className="text-blue-600 hover:text-blue-700 p-1 hover:bg-blue-50 rounded cursor-pointer shrink-0"
-                            title="Copy Description"
+                            title={currentLang === 'vi' ? 'Sao chép nội dung' : 'Copy Description'}
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </button>
@@ -1174,12 +1305,16 @@ export default function CampaignDonationPage() {
                     </div>
                   </div>
 
-                  {/* Upload Section (aligned nicely below grid, or can be in grid or box) */}
+                  {/* Upload Section */}
                   <div className="max-w-2xl mx-auto space-y-4 pt-6 border-t border-gray-100 text-left w-full">
                     <div className="space-y-2">
                       <Label htmlFor="proofImage">
-                        Transaction Receipt Image
-                        <span className="ml-1 text-xs font-normal text-gray-400">(optional)</span>
+                        {currentLang === 'vi'
+                          ? 'Ảnh biên lai chuyển khoản'
+                          : 'Transaction Receipt Image'}
+                        <span className="ml-1 text-xs font-normal text-gray-400">
+                          {currentLang === 'vi' ? '(tùy chọn)' : '(optional)'}
+                        </span>
                       </Label>
                       <div className="flex flex-col gap-3">
                         {transactionProofUrl ? (
@@ -1193,7 +1328,7 @@ export default function CampaignDonationPage() {
                               type="button"
                               onClick={() => setTransactionProofUrl('')}
                               className="absolute top-2 right-2 bg-red-600 hover:bg-red-750 text-white rounded-full p-1.5 shadow-md cursor-pointer transition-colors"
-                              title="Remove image"
+                              title={currentLang === 'vi' ? 'Xóa ảnh' : 'Remove image'}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1204,14 +1339,16 @@ export default function CampaignDonationPage() {
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
                                 <span className="text-xs text-gray-500 font-semibold">
-                                  Uploading...
+                                  {currentLang === 'vi' ? 'Đang tải lên...' : 'Uploading...'}
                                 </span>
                               </div>
                             ) : (
                               <div className="flex flex-col items-center justify-center p-4 text-center gap-2">
                                 <UploadCloud className="h-8 w-8 text-gray-400" />
                                 <span className="text-xs text-blue-600 font-bold">
-                                  Upload receipt image
+                                  {currentLang === 'vi'
+                                    ? 'Tải ảnh biên lai lên'
+                                    : 'Upload receipt image'}
                                 </span>
                                 <span className="text-[10px] text-gray-400">
                                   JPEG, PNG, WebP (max 15MB)
@@ -1240,7 +1377,7 @@ export default function CampaignDonationPage() {
                       onClick={handleCancelManualTransfer}
                       className="flex-1 border-gray-200 hover:bg-gray-50 text-gray-705 font-semibold py-2.5 rounded-lg shadow-sm cursor-pointer"
                     >
-                      Cancel & Go Back
+                      {currentLang === 'vi' ? 'Hủy & Quay lại' : 'Cancel & Go Back'}
                     </Button>
                     <Button
                       type="button"
@@ -1248,7 +1385,13 @@ export default function CampaignDonationPage() {
                       disabled={isSubmittingManualQR}
                       className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isSubmittingManualQR ? 'Submitting...' : "I've Completed the Transfer"}
+                      {isSubmittingManualQR
+                        ? currentLang === 'vi'
+                          ? 'Đang gửi...'
+                          : 'Submitting...'
+                        : currentLang === 'vi'
+                          ? 'Tôi đã hoàn thành chuyển khoản'
+                          : "I've Completed the Transfer"}
                     </Button>
                   </div>
                 </div>
@@ -1259,20 +1402,33 @@ export default function CampaignDonationPage() {
                 >
                   <div className="space-y-2">
                     <Label htmlFor="manualAmount">
-                      Donation Amount (VND) <span className="text-red-500">*</span>
+                      {currentLang === 'vi' ? 'Số tiền quyên góp (VNĐ)' : 'Donation Amount (VND)'}{' '}
+                      <span className="text-red-500">*</span>
                     </Label>
                     <NumericFormat
                       id="manualAmount"
                       customInput={Input}
                       thousandSeparator=","
                       decimalSeparator="."
-                      placeholder="e.g. 50,000, 100,000, 200,000"
+                      placeholder={
+                        currentLang === 'vi'
+                          ? 'Nhập số tiền (tối thiểu 2.000 VNĐ)'
+                          : 'Enter amount (minimum 2,000 VND)'
+                      }
                       value={amount !== undefined ? amount : ''}
                       onValueChange={(values) => {
                         setAmount(values.floatValue);
                       }}
                       required
+                      className={amount !== undefined && amount < 2000 ? 'border-red-500' : ''}
                     />
+                    {amount !== undefined && amount < 2000 && (
+                      <p className="text-xs text-red-500 mt-1">
+                        {currentLang === 'vi'
+                          ? 'Số tiền quyên góp tối thiểu là 2.000 VNĐ'
+                          : 'Minimum donation amount is 2,000 VND'}
+                      </p>
+                    )}
 
                     <div className="flex flex-wrap gap-2 mt-2">
                       {QUICK_AMOUNTS.map((amt) => (
@@ -1284,7 +1440,10 @@ export default function CampaignDonationPage() {
                           }}
                           className="px-4 py-2 text-xs font-semibold rounded-lg bg-gray-50 text-gray-650 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all border border-gray-200/50 cursor-pointer"
                         >
-                          {new Intl.NumberFormat('en-US').format(amt)} VND
+                          {new Intl.NumberFormat(currentLang === 'vi' ? 'vi-VN' : 'en-US').format(
+                            amt,
+                          )}{' '}
+                          VNĐ
                         </button>
                       ))}
                     </div>
@@ -1293,7 +1452,9 @@ export default function CampaignDonationPage() {
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
                       <Label htmlFor="manualMessage" className="font-semibold text-gray-700">
-                        Leave a dedication (optional)
+                        {currentLang === 'vi'
+                          ? 'Lời nhắn / Lời chúc (tùy chọn)'
+                          : 'Leave a dedication (optional)'}
                       </Label>
                       <span
                         className={`text-[10px] ${
@@ -1310,7 +1471,11 @@ export default function CampaignDonationPage() {
                       rows={3}
                       value={message}
                       onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                      placeholder="Leave a dedication (optional)"
+                      placeholder={
+                        currentLang === 'vi'
+                          ? 'Viết lời nhắn gửi đến chiến dịch (tùy chọn)'
+                          : 'Leave a dedication (optional)'
+                      }
                       className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                       maxLength={280}
                     />
@@ -1324,10 +1489,12 @@ export default function CampaignDonationPage() {
                       label={
                         <div className="grid gap-0.5 leading-none">
                           <span className="font-semibold text-gray-700 text-sm">
-                            Donate Anonymously
+                            {currentLang === 'vi' ? 'Quyên góp ẩn danh' : 'Donate Anonymously'}
                           </span>
                           <span className="text-xs text-gray-500 font-normal leading-normal">
-                            Your name will not be shown publicly on the campaign supporters board.
+                            {currentLang === 'vi'
+                              ? 'Tên của bạn sẽ không hiển thị công khai trên bảng nhà hào tâm.'
+                              : 'Your name will not be shown publicly on the campaign supporters board.'}
                           </span>
                         </div>
                       }
@@ -1337,10 +1504,16 @@ export default function CampaignDonationPage() {
                   <div className="pt-2">
                     <Button
                       type="submit"
-                      disabled={isSubmittingManualQR || !amount || amount <= 0}
+                      disabled={isSubmittingManualQR || !amount || amount < 2000}
                       className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isSubmittingManualQR ? 'Initiating Transfer...' : 'Proceed to Transfer'}
+                      {isSubmittingManualQR
+                        ? currentLang === 'vi'
+                          ? 'Đang khởi tạo chuyển khoản...'
+                          : 'Initiating Transfer...'
+                        : currentLang === 'vi'
+                          ? 'Tiến hành chuyển khoản'
+                          : 'Proceed to Transfer'}
                     </Button>
                   </div>
                 </form>
@@ -1351,14 +1524,19 @@ export default function CampaignDonationPage() {
           <form onSubmit={handleSubmitGoods} className="p-6 md:p-8 space-y-5">
             <div className="space-y-2">
               <Label htmlFor="goodsDescription">
-                Description of Goods <span className="text-red-500">*</span>
+                {currentLang === 'vi' ? 'Mô tả hiện vật' : 'Description of Goods'}{' '}
+                <span className="text-red-500">*</span>
               </Label>
               <textarea
                 id="goodsDescription"
                 rows={3}
                 value={goodsDescription}
                 onChange={(e) => setGoodsDescription(e.target.value)}
-                placeholder="e.g. 10 warm blankets, 5 boxes of canned milk, jackets, clothes..."
+                placeholder={
+                  currentLang === 'vi'
+                    ? 'Ví dụ: 10 chiếc chăn ấm, 5 thùng sữa, áo khoác, quần áo...'
+                    : 'e.g. 10 warm blankets, 5 boxes of canned milk, jackets, clothes...'
+                }
                 className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                 required
               />
@@ -1366,23 +1544,36 @@ export default function CampaignDonationPage() {
 
             <div className="space-y-3">
               <Label className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                Category <span className="text-red-500">*</span>
+                {currentLang === 'vi' ? 'Danh mục hiện vật' : 'Category'}{' '}
+                <span className="text-red-500">*</span>
               </Label>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 {[
-                  { value: 'FOOD', label: 'Food / Foodstuff', icon: Utensils },
+                  {
+                    value: 'FOOD',
+                    label: currentLang === 'vi' ? 'Thực phẩm' : 'Food / Foodstuff',
+                    icon: Utensils,
+                  },
                   {
                     value: 'CLOTHING',
-                    label: 'Clothing / Footwear',
+                    label: currentLang === 'vi' ? 'Quần áo' : 'Clothing / Footwear',
                     icon: Shirt,
                   },
-                  { value: 'MEDICAL', label: 'Medical Supplies', icon: Pill },
+                  {
+                    value: 'MEDICAL',
+                    label: currentLang === 'vi' ? 'Vật tư y tế' : 'Medical Supplies',
+                    icon: Pill,
+                  },
                   {
                     value: 'EDUCATION',
-                    label: 'Education / Books',
+                    label: currentLang === 'vi' ? 'Sách vở' : 'Education / Books',
                     icon: BookOpen,
                   },
-                  { value: 'OTHER', label: 'Other Items', icon: Package2 },
+                  {
+                    value: 'OTHER',
+                    label: currentLang === 'vi' ? 'Khác' : 'Other Items',
+                    icon: Package2,
+                  },
                 ].map((cat) => {
                   const Icon = cat.icon;
                   const isSelected = goodsCategories.includes(cat.value);
@@ -1427,21 +1618,27 @@ export default function CampaignDonationPage() {
 
             <div className="space-y-3">
               <Label className="font-bold text-gray-800 text-sm flex items-center gap-1.5">
-                Delivery Method <span className="text-red-500">*</span>
+                {currentLang === 'vi' ? 'Hình thức vận chuyển' : 'Delivery Method'}{' '}
+                <span className="text-red-500">*</span>
               </Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
                   {
                     value: 'COURIER',
-                    label: 'Ship via carrier',
+                    label: currentLang === 'vi' ? 'Gửi qua đơn vị vận chuyển' : 'Ship via carrier',
                     description:
-                      'Ship items to our office via post or courier service (SPX, VNPost, etc.)',
+                      currentLang === 'vi'
+                        ? 'Gửi hiện vật đến văn phòng qua bưu điện hoặc dịch vụ chuyển phát (SPX, VNPost...)'
+                        : 'Ship items to our office via post or courier service (SPX, VNPost, etc.)',
                     icon: Truck,
                   },
                   {
                     value: 'IN_PERSON',
-                    label: 'Deliver In-Person',
-                    description: 'Bring the donation directly to the mgm collection center office',
+                    label: currentLang === 'vi' ? 'Trao gửi trực tiếp' : 'Deliver In-Person',
+                    description:
+                      currentLang === 'vi'
+                        ? 'Mang hiện vật quyên góp trực tiếp đến văn phòng mgm'
+                        : 'Bring the donation directly to the mgm collection center office',
                     icon: MapPin,
                   },
                 ].map((method) => {
@@ -1500,17 +1697,26 @@ export default function CampaignDonationPage() {
             {deliveryMethod === 'COURIER' && (
               <div className="space-y-2">
                 <Label htmlFor="shippingId">
-                  Shipping Slip / Carrier Tracking ID <span className="text-red-500">*</span>
+                  {currentLang === 'vi'
+                    ? 'Mã vận đơn / Mã vạch giao hàng'
+                    : 'Shipping Slip / Carrier Tracking ID'}{' '}
+                  <span className="text-red-500">*</span>
                 </Label>
                 <Input
                   id="shippingId"
-                  placeholder="e.g. SPX-9382103, VNPOST-83719"
+                  placeholder={
+                    currentLang === 'vi'
+                      ? 'Ví dụ: SPX-9382103, VNPOST-83719'
+                      : 'e.g. SPX-9382103, VNPOST-83719'
+                  }
                   value={transactionId}
                   onChange={(e) => setTransactionId(e.target.value)}
                   required
                 />
                 <p className="text-[11px] text-gray-500 leading-normal">
-                  Enter your courier receipt number, tracking ID, or shipping slip reference.
+                  {currentLang === 'vi'
+                    ? 'Nhập mã biên nhận, mã tra cứu bưu gửi hoặc mã tham chiếu của đơn vị vận chuyển.'
+                    : 'Enter your courier receipt number, tracking ID, or shipping slip reference.'}
                 </p>
               </div>
             )}
@@ -1518,7 +1724,9 @@ export default function CampaignDonationPage() {
             <div className="space-y-2">
               <div className="flex justify-between items-center">
                 <Label htmlFor="goodsMessage" className="font-semibold text-gray-700">
-                  Leave a dedication (optional)
+                  {currentLang === 'vi'
+                    ? 'Lời nhắn / Lời chúc (tùy chọn)'
+                    : 'Leave a dedication (optional)'}
                 </Label>
                 <span
                   className={`text-[10px] ${
@@ -1533,7 +1741,11 @@ export default function CampaignDonationPage() {
                 rows={3}
                 value={message}
                 onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-                placeholder="Leave a dedication (optional)"
+                placeholder={
+                  currentLang === 'vi'
+                    ? 'Viết lời nhắn gửi đến chiến dịch (tùy chọn)'
+                    : 'Leave a dedication (optional)'
+                }
                 className="flex w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                 maxLength={280}
               />
@@ -1546,9 +1758,13 @@ export default function CampaignDonationPage() {
                 onChange={(e) => setGoodsAnonymous(e.target.checked)}
                 label={
                   <div className="grid gap-0.5 leading-none">
-                    <span className="font-semibold text-gray-700 text-sm">Donate Anonymously</span>
+                    <span className="font-semibold text-gray-700 text-sm">
+                      {currentLang === 'vi' ? 'Quyên góp ẩn danh' : 'Donate Anonymously'}
+                    </span>
                     <span className="text-xs text-gray-500 font-normal leading-normal">
-                      Your name will not be shown publicly on the campaign supporters board.
+                      {currentLang === 'vi'
+                        ? 'Tên của bạn sẽ không hiển thị công khai trên bảng nhà hào tâm.'
+                        : 'Your name will not be shown publicly on the campaign supporters board.'}
                     </span>
                   </div>
                 }
@@ -1563,7 +1779,7 @@ export default function CampaignDonationPage() {
                 disabled={isSubmittingGoods}
                 className="flex-1 cursor-pointer"
               >
-                Cancel
+                {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
               </Button>
               <Button
                 type="submit"
@@ -1574,7 +1790,13 @@ export default function CampaignDonationPage() {
                 }
                 className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isSubmittingGoods ? 'Submitting Goods...' : 'Submit Goods Donation'}
+                {isSubmittingGoods
+                  ? currentLang === 'vi'
+                    ? 'Đang gửi hiện vật...'
+                    : 'Submitting Goods...'
+                  : currentLang === 'vi'
+                    ? 'Gửi quyên góp hiện vật'
+                    : 'Submit Goods Donation'}
               </Button>
             </div>
           </form>

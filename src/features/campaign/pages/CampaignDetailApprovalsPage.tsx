@@ -1,10 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Clipboard,
   Coins,
   EyeOff,
   Loader2,
@@ -15,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -64,7 +63,7 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
     label: 'Successful',
     className: 'bg-green-100 text-green-800 hover:bg-green-100 font-semibold border-0',
   },
-  FAILED: {
+  CANCELLED: {
     label: 'Cancelled',
     className: 'bg-gray-100 text-gray-800 hover:bg-gray-100 font-semibold border-0',
   },
@@ -79,6 +78,8 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 };
 
 export default function CampaignDetailApprovalsPage() {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const { id } = useParams<{ id: string }>();
   const { state } = useLocation();
   const campaignId = Number(id);
@@ -105,12 +106,11 @@ export default function CampaignDetailApprovalsPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const [rejectReason, setRejectReason] = useState('');
   const [rejectReasonError, setRejectReasonError] = useState(false);
   const [statusFilter, setStatusFilter] = useState<
-    'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'REJECTED' | 'ALL'
+    'PENDING' | 'SUCCESSFUL' | 'CANCELLED' | 'REJECTED' | 'ALL'
   >('ALL');
   const [detailDonation, setDetailDonation] = useState<DonationResponseData | null>(null);
   const [showRejectForm, setShowRejectForm] = useState(false);
@@ -158,7 +158,11 @@ export default function CampaignDetailApprovalsPage() {
   const confirmMutation = useMutation({
     mutationFn: (id: number) => confirmCampaignDonation(id),
     onSuccess: (data) => {
-      toast.success('Donation approved successfully!');
+      toast.success(
+        currentLang === 'vi'
+          ? 'Duyệt khoản quyên góp thành công!'
+          : 'Donation approved successfully!',
+      );
       const result = data.result;
       if (data.success && result) {
         queryClient.setQueryData(
@@ -190,7 +194,12 @@ export default function CampaignDetailApprovalsPage() {
     },
     onError: (err: unknown) => {
       const error = err as { message?: string };
-      toast.error(error.message || 'Failed to approve donation.');
+      toast.error(
+        error.message ||
+          (currentLang === 'vi'
+            ? 'Duyệt khoản quyên góp thất bại.'
+            : 'Failed to approve donation.'),
+      );
     },
   });
 
@@ -198,7 +207,11 @@ export default function CampaignDetailApprovalsPage() {
     mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
       rejectCampaignDonation(id, reason),
     onSuccess: (data) => {
-      toast.success('Donation rejected successfully!');
+      toast.success(
+        currentLang === 'vi'
+          ? 'Từ chối khoản quyên góp thành công!'
+          : 'Donation rejected successfully!',
+      );
       const result = data.result;
       if (data.success && result) {
         queryClient.setQueryData(
@@ -236,7 +249,13 @@ export default function CampaignDetailApprovalsPage() {
         result?: Record<string, string>;
       };
       const fieldError = error.result ? Object.values(error.result)[0] : undefined;
-      toast.error(fieldError || error.message || 'Failed to reject donation.');
+      toast.error(
+        fieldError ||
+          error.message ||
+          (currentLang === 'vi'
+            ? 'Từ chối khoản quyên góp thất bại.'
+            : 'Failed to reject donation.'),
+      );
     },
   });
 
@@ -244,7 +263,11 @@ export default function CampaignDetailApprovalsPage() {
     mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
       editCampaignDonation(id, { reason }),
     onSuccess: (data) => {
-      toast.success('Donation edited successfully!');
+      toast.success(
+        currentLang === 'vi'
+          ? 'Cập nhật khoản quyên góp thành công!'
+          : 'Donation edited successfully!',
+      );
       const result = data.result;
       if (data.success && result) {
         queryClient.setQueryData(
@@ -282,17 +305,17 @@ export default function CampaignDetailApprovalsPage() {
     },
   });
 
-  const handleCopy = (id: number, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast.success('Copied to clipboard');
-    setTimeout(() => setCopiedId(null), 2000);
-  };
-
   const handleOpenDetail = (donation: DonationResponseData) => {
     setDetailDonation(donation);
     setShowRejectForm(false);
     setRejectReason('');
+    if (donation.status === 'CANCELLED') {
+      setEditReason(donation.rejectReason || '');
+      setEditReasonError(false);
+      setShowEditForm(true);
+    } else {
+      setShowEditForm(false);
+    }
   };
 
   const searchedDonations = filteredDonations.filter((donation) => {
@@ -415,7 +438,7 @@ export default function CampaignDetailApprovalsPage() {
               <Search className="h-4 w-4 text-gray-400" />
             </div>
             <Input
-              placeholder="Search by donor, description, or ID..."
+              placeholder="Search by donor, description,..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -442,7 +465,7 @@ export default function CampaignDetailApprovalsPage() {
             <Select
               value={statusFilter}
               onValueChange={(val) => {
-                setStatusFilter(val as 'PENDING' | 'SUCCESSFUL' | 'FAILED' | 'REJECTED' | 'ALL');
+                setStatusFilter(val as 'PENDING' | 'SUCCESSFUL' | 'CANCELLED' | 'REJECTED' | 'ALL');
                 setCurrentPage(1);
               }}
               modal={false}
@@ -558,29 +581,12 @@ export default function CampaignDetailApprovalsPage() {
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-600 font-mono">
                             {displayDesc !== '—' ? (
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className="bg-slate-100/70 border border-slate-200/50 px-2 py-0.5 rounded text-xs select-all max-w-[150px] truncate"
-                                  title={displayDesc}
-                                >
-                                  {displayDesc}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleCopy(donation.id, displayDesc);
-                                  }}
-                                  className="text-gray-400 hover:text-primary transition-colors cursor-pointer"
-                                  title="Copy Description"
-                                >
-                                  {copiedId === donation.id ? (
-                                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                  ) : (
-                                    <Clipboard className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
-                              </div>
+                              <span
+                                className="inline-block align-middle bg-slate-100/70 border border-slate-200/50 px-2 py-0.5 rounded text-xs select-all max-w-[150px] truncate"
+                                title={displayDesc}
+                              >
+                                {displayDesc}
+                              </span>
                             ) : (
                               '—'
                             )}
@@ -593,14 +599,15 @@ export default function CampaignDetailApprovalsPage() {
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap text-right text-sm font-medium">
                             <div className="flex justify-end gap-1">
-                              {(donation.status === 'PENDING' || donation.status === 'FAILED') && (
+                              {(donation.status === 'PENDING' ||
+                                donation.status === 'CANCELLED') && (
                                 <Button
                                   variant="ghost"
                                   size="icon"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleOpenDetail(donation);
-                                    if (donation.status === 'FAILED') {
+                                    if (donation.status === 'CANCELLED') {
                                       setEditReason(donation.rejectReason || '');
                                       setEditReasonError(false);
                                       setShowEditForm(true);
@@ -698,50 +705,76 @@ export default function CampaignDetailApprovalsPage() {
         <Dialog
           isOpen={!!detailDonation}
           onClose={() => setDetailDonation(null)}
-          title="Donation Details"
+          title={currentLang === 'vi' ? 'Chi tiết khoản quyên góp' : 'Donation Details'}
           className="max-w-lg rounded-3xl"
         >
           <div className="space-y-5">
             <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-3.5 text-sm">
               <div className="flex justify-between items-center pb-2 border-b border-slate-200/50">
-                <span className="text-gray-500 font-medium">Status:</span>
+                <span className="text-gray-500 font-medium">
+                  {currentLang === 'vi' ? 'Trạng thái:' : 'Status:'}
+                </span>
                 <Badge
                   className={
                     STATUS_BADGES[detailDonation.status]?.className || 'bg-slate-100 text-slate-800'
                   }
                 >
-                  {STATUS_BADGES[detailDonation.status]?.label || detailDonation.status}
+                  {currentLang === 'vi'
+                    ? detailDonation.status === 'PENDING'
+                      ? 'Đang chờ'
+                      : detailDonation.status === 'SUCCESSFUL'
+                        ? 'Thành công'
+                        : detailDonation.status === 'CANCELLED'
+                          ? 'Đã hủy'
+                          : detailDonation.status === 'REJECTED'
+                            ? 'Đã từ chối'
+                            : detailDonation.status
+                    : STATUS_BADGES[detailDonation.status]?.label || detailDonation.status}
                 </Badge>
               </div>
 
               <div className="flex justify-between items-start gap-4">
-                <span className="text-gray-500 font-medium shrink-0">Donor:</span>
+                <span className="text-gray-500 font-medium shrink-0">
+                  {currentLang === 'vi' ? 'Nhà hào tâm:' : 'Donor:'}
+                </span>
                 <span className="text-gray-900 font-semibold text-right">
-                  {detailDonation.isAnonymous ? 'Anonymous' : detailDonation.donorName}
+                  {detailDonation.isAnonymous
+                    ? currentLang === 'vi'
+                      ? 'Ẩn danh'
+                      : 'Anonymous'
+                    : detailDonation.donorName}
                   {detailDonation.isAnonymous && (
                     <span className="block text-[10px] text-gray-400 font-normal mt-0.5">
-                      Hidden from public lists
+                      {currentLang === 'vi'
+                        ? 'Ẩn danh trên danh sách công khai'
+                        : 'Hidden from public lists'}
                     </span>
                   )}
                 </span>
               </div>
 
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Amount:</span>
+                <span className="text-gray-500 font-medium">
+                  {currentLang === 'vi' ? 'Số tiền:' : 'Amount:'}
+                </span>
                 <span className="text-emerald-600 font-extrabold text-lg">
                   {detailDonation.amount != null ? formatVND(detailDonation.amount) : '—'}
                 </span>
               </div>
 
               <div className="flex justify-between items-start gap-4">
-                <span className="text-gray-500 font-medium shrink-0">Description:</span>
+                <span className="text-gray-500 font-medium shrink-0">
+                  {currentLang === 'vi' ? 'Nội dung:' : 'Description:'}
+                </span>
                 <span className="text-gray-900 font-mono text-xs text-right bg-white border border-slate-200/60 px-2 py-1 rounded-lg select-all max-w-[240px] break-all">
                   {detailDonation.transactionDescription || '—'}
                 </span>
               </div>
 
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 font-medium">Submitted At:</span>
+                <span className="text-gray-500 font-medium">
+                  {currentLang === 'vi' ? 'Thời gian gửi:' : 'Submitted At:'}
+                </span>
                 <span className="text-gray-900 text-xs font-semibold">
                   {formatDate(detailDonation.createdAt)}
                 </span>
@@ -749,7 +782,9 @@ export default function CampaignDetailApprovalsPage() {
 
               {detailDonation.status === 'SUCCESSFUL' && detailDonation.confirmedAt && (
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-500 font-medium">Approved At:</span>
+                  <span className="text-gray-500 font-medium">
+                    {currentLang === 'vi' ? 'Thời gian duyệt:' : 'Approved At:'}
+                  </span>
                   <span className="text-emerald-700 text-xs font-semibold">
                     {formatDate(detailDonation.confirmedAt)}
                   </span>
@@ -758,16 +793,20 @@ export default function CampaignDetailApprovalsPage() {
 
               {detailDonation.status === 'REJECTED' && detailDonation.confirmedAt && (
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-500 font-medium">Rejected At:</span>
+                  <span className="text-gray-500 font-medium">
+                    {currentLang === 'vi' ? 'Thời gian từ chối:' : 'Rejected At:'}
+                  </span>
                   <span className="text-red-700 text-xs font-semibold">
                     {formatDate(detailDonation.confirmedAt)}
                   </span>
                 </div>
               )}
 
-              {detailDonation.status === 'FAILED' && (
+              {detailDonation.status === 'CANCELLED' && (
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-500 font-medium">Cancelled At:</span>
+                  <span className="text-gray-500 font-medium">
+                    {currentLang === 'vi' ? 'Thời gian hủy:' : 'Cancelled At:'}
+                  </span>
                   <span className="text-gray-900 text-xs font-semibold">
                     {formatDate(detailDonation.updatedAt || detailDonation.createdAt)}
                   </span>
@@ -777,7 +816,9 @@ export default function CampaignDetailApprovalsPage() {
               {detailDonation.updatedAt &&
                 detailDonation.updatedAt !== detailDonation.createdAt && (
                   <div className="flex justify-between items-center">
-                    <span className="text-gray-500 font-medium">Edited At:</span>
+                    <span className="text-gray-500 font-medium">
+                      {currentLang === 'vi' ? 'Thời gian chỉnh sửa:' : 'Edited At:'}
+                    </span>
                     <span className="text-blue-700 text-xs font-semibold">
                       {formatDate(detailDonation.updatedAt)}
                     </span>
@@ -786,7 +827,9 @@ export default function CampaignDetailApprovalsPage() {
 
               {detailDonation.message && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-200/50">
-                  <span className="text-gray-500 font-medium">Donor Message:</span>
+                  <span className="text-gray-500 font-medium">
+                    {currentLang === 'vi' ? 'Lời nhắn từ nhà hào tâm:' : 'Donor Message:'}
+                  </span>
                   <p className="max-w-full whitespace-pre-wrap [overflow-wrap:anywhere] text-gray-700 italic bg-white border border-slate-200/50 rounded-xl p-3 text-xs leading-relaxed">
                     {detailDonation.message}
                   </p>
@@ -804,7 +847,13 @@ export default function CampaignDetailApprovalsPage() {
                         : 'text-blue-650 font-semibold'
                     }
                   >
-                    {detailDonation.status === 'REJECTED' ? 'Rejection Reason:' : 'Admin Note:'}
+                    {detailDonation.status === 'REJECTED'
+                      ? currentLang === 'vi'
+                        ? 'Lý do từ chối:'
+                        : 'Rejection Reason:'
+                      : currentLang === 'vi'
+                        ? 'Ghi chú của quản trị viên:'
+                        : 'Admin Note:'}
                   </span>
                   <p
                     className={`${detailDonation.status === 'REJECTED' ? 'text-red-705 bg-red-50/50 border border-red-105' : 'text-blue-705 bg-blue-50/50 border border-blue-105'} rounded-xl p-3 text-xs leading-relaxed`}
@@ -819,7 +868,7 @@ export default function CampaignDetailApprovalsPage() {
             {detailDonation.transactionProofUrl && (
               <div className="space-y-1.5">
                 <span className="text-xs font-bold text-gray-500 uppercase tracking-wide">
-                  Transaction Receipt Proof
+                  {currentLang === 'vi' ? 'Minh chứng chuyển khoản' : 'Transaction Receipt Proof'}
                 </span>
                 <button
                   type="button"
@@ -846,12 +895,17 @@ export default function CampaignDetailApprovalsPage() {
                     rejectReasonError ? 'text-red-500 font-bold' : 'text-gray-650'
                   }`}
                 >
-                  Reason for Rejection <span className="text-red-500">*</span>
+                  {currentLang === 'vi' ? 'Lý do từ chối' : 'Reason for Rejection'}{' '}
+                  <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   id="modal-reject-reason"
                   rows={3}
-                  placeholder="Enter rejection reason (e.g. transaction ID not found, mismatch)..."
+                  placeholder={
+                    currentLang === 'vi'
+                      ? 'Nhập lý do từ chối (ví dụ: không tìm thấy mã giao dịch, số tiền không khớp)...'
+                      : 'Enter rejection reason (e.g. transaction ID not found, mismatch)...'
+                  }
                   value={rejectReason}
                   onChange={(e) => {
                     setRejectReason(e.target.value);
@@ -893,7 +947,7 @@ export default function CampaignDetailApprovalsPage() {
                     }}
                     className="cursor-pointer text-xs font-semibold px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl"
                   >
-                    Cancel
+                    {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
                   </Button>
                   <Button
                     disabled={rejectMutation.isPending}
@@ -910,7 +964,7 @@ export default function CampaignDetailApprovalsPage() {
                     className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer flex items-center gap-1.5"
                   >
                     {rejectMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    Confirm Reject
+                    {currentLang === 'vi' ? 'Xác nhận từ chối' : 'Confirm Reject'}
                   </Button>
                 </div>
               </div>
@@ -1014,7 +1068,7 @@ export default function CampaignDetailApprovalsPage() {
                 >
                   Close
                 </Button>
-                {detailDonation.status === 'FAILED' && (
+                {detailDonation.status === 'CANCELLED' && (
                   <>
                     <Button
                       variant="outline"

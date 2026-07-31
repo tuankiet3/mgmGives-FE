@@ -4,7 +4,12 @@ import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { Button, Input, Label } from '@/shared/components/ui/';
-import { type ResetPasswordInput, resetPasswordSchema } from '@/shared/utils/validate';
+import {
+  isPasswordValid,
+  passwordRequirements,
+  type ResetPasswordInput,
+  resetPasswordSchema,
+} from '@/shared/utils/validate';
 import { useResetPasswordMutation } from '../hooks/useResetPasswordMutation';
 
 export function ResetPasswordForm() {
@@ -25,10 +30,7 @@ export function ResetPasswordForm() {
   });
 
   const password = watch('newPassword');
-  const hasMinLength = password.length >= 8;
-  const hasUppercase = /[A-Z]/.test(password);
-  const hasNumber = /\d/.test(password);
-  const hasSpecialChar = /[^A-Za-z0-9]/.test(password);
+  const showPasswordRequirements = password.length > 0 && !isPasswordValid(password);
 
   const onSubmit = async (formData: ResetPasswordInput) => {
     if (!token) return;
@@ -100,59 +102,6 @@ export function ResetPasswordForm() {
         <Label htmlFor="newPassword" required>
           New password
         </Label>
-        {/* Dynamic Password Checklist */}
-        <div className="mt-1.5 rounded-lg border border-gray-100 bg-gray-50/50 p-2.5 space-y-1.5 text-xs dark:border-gray-800 dark:bg-gray-900/20">
-          <p className="font-semibold text-muted-foreground">Password must include:</p>
-          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {/* length */}
-            <li
-              className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasMinLength ? 'text-green-600' : 'text-muted-foreground'}`}
-            >
-              {hasMinLength ? (
-                <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-              ) : (
-                <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-              )}
-              At least 8 characters
-            </li>
-
-            {/* uppercase */}
-            <li
-              className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasUppercase ? 'text-green-600' : 'text-muted-foreground'}`}
-            >
-              {hasUppercase ? (
-                <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-              ) : (
-                <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-              )}
-              One uppercase letter
-            </li>
-
-            {/* number */}
-            <li
-              className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasNumber ? 'text-green-600' : 'text-muted-foreground'}`}
-            >
-              {hasNumber ? (
-                <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-              ) : (
-                <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-              )}
-              One number
-            </li>
-
-            {/* special character */}
-            <li
-              className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${hasSpecialChar ? 'text-green-600' : 'text-muted-foreground'}`}
-            >
-              {hasSpecialChar ? (
-                <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
-              ) : (
-                <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
-              )}
-              One special character
-            </li>
-          </ul>
-        </div>
         <Input
           id="newPassword"
           type="password"
@@ -167,6 +116,30 @@ export function ResetPasswordForm() {
           <p id="newPassword-error" className="text-xs text-red-500 font-medium">
             {errors.newPassword.message}
           </p>
+        )}
+        {showPasswordRequirements && (
+          <div className="mt-1.5 rounded-lg border border-gray-100 bg-gray-50/50 p-2.5 space-y-1.5 text-xs dark:border-gray-800 dark:bg-gray-900/20">
+            <p className="font-semibold text-muted-foreground">Password must include:</p>
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {passwordRequirements.map(({ isMet, label }) => {
+                const met = isMet(password);
+
+                return (
+                  <li
+                    key={label}
+                    className={`flex items-center gap-1.5 font-medium transition-colors duration-200 ${met ? 'text-green-600' : 'text-muted-foreground'}`}
+                  >
+                    {met ? (
+                      <Check className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                    ) : (
+                      <Circle className="h-3.5 w-3.5 text-muted-foreground/30 shrink-0" />
+                    )}
+                    {label}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </div>
 

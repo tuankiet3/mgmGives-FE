@@ -8,7 +8,8 @@ import {
   Plus,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { BoardLabel, Task, TaskUser, TaskView } from '../../types/campaignTask';
 import { TaskCard } from './TaskCard';
 import { getColorblindPattern } from './TaskLabel';
@@ -73,7 +74,25 @@ export function TaskColumn({
   onArchive,
   onUnarchive,
 }: TaskColumnProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const { isOver, setNodeRef } = useDroppable({ id });
+
+  const displayTitle = useMemo(() => {
+    if (currentLang === 'vi') {
+      const upperId = id.toUpperCase();
+      if (upperId === 'TODO' || title.toLowerCase() === 'to do') return 'Cần làm';
+      if (upperId === 'IN_PROGRESS' || title.toLowerCase() === 'in progress') return 'Đang làm';
+      if (
+        upperId === 'DONE' ||
+        title.toLowerCase() === 'done' ||
+        title.toLowerCase() === 'completed'
+      )
+        return 'Hoàn thành';
+      if (upperId === 'ARCHIVED' || title.toLowerCase().includes('archive')) return 'Đã lưu trữ';
+    }
+    return title;
+  }, [currentLang, id, title]);
 
   const [menuView, setMenuView] = useState<'main' | 'move-all' | 'sort' | 'sort-by-label'>('main');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -96,10 +115,21 @@ export function TaskColumn({
   // Build the list of valid target columns for "Move all cards"
   const getMoveTargets = () => {
     const targets: { id: string; label: string }[] = [];
-    if (id !== 'TODO') targets.push({ id: 'TODO', label: 'To Do (TODO)' });
+    if (id !== 'TODO')
+      targets.push({
+        id: 'TODO',
+        label: currentLang === 'vi' ? 'Cần làm (TODO)' : 'To Do (TODO)',
+      });
     if (id !== 'IN_PROGRESS')
-      targets.push({ id: 'IN_PROGRESS', label: 'In Progress (IN PROGRESS)' });
-    if (id !== 'DONE') targets.push({ id: 'DONE', label: 'Done (DONE)' });
+      targets.push({
+        id: 'IN_PROGRESS',
+        label: currentLang === 'vi' ? 'Đang làm (IN_PROGRESS)' : 'In Progress (IN_PROGRESS)',
+      });
+    if (id !== 'DONE')
+      targets.push({
+        id: 'DONE',
+        label: currentLang === 'vi' ? 'Hoàn thành (DONE)' : 'Done (DONE)',
+      });
     return targets;
   };
 
@@ -151,7 +181,7 @@ export function TaskColumn({
       <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-200/40 relative">
         <div className="flex items-center gap-2">
           <span className={`h-2.5 w-2.5 rounded-full ${theme.bg}`} />
-          <h3 className="font-extrabold text-slate-800 text-sm">{title}</h3>
+          <h3 className="font-extrabold text-slate-800 text-sm">{displayTitle}</h3>
           <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${theme.badge}`}>
             {tasks.length}
           </span>
@@ -209,7 +239,7 @@ export function TaskColumn({
                             onClick={openQuickAdd}
                             className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                           >
-                            Add card...
+                            {currentLang === 'vi' ? 'Thêm thẻ...' : 'Add card...'}
                           </button>
                         )}
                         {onMoveAllTasks && (
@@ -218,7 +248,9 @@ export function TaskColumn({
                             onClick={() => setMenuView('move-all')}
                             className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                           >
-                            Move all cards in list...
+                            {currentLang === 'vi'
+                              ? 'Di chuyển tất cả thẻ trong danh sách...'
+                              : 'Move all cards in list...'}
                           </button>
                         )}
                         <button
@@ -226,7 +258,7 @@ export function TaskColumn({
                           onClick={() => setMenuView('sort')}
                           className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                         >
-                          Sort by...
+                          {currentLang === 'vi' ? 'Sắp xếp theo...' : 'Sort by...'}
                         </button>
                       </div>
                     </div>
@@ -243,7 +275,9 @@ export function TaskColumn({
                         >
                           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                         </button>
-                        <span className="text-xs font-bold text-slate-800">Move List</span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {currentLang === 'vi' ? 'Di chuyển danh sách' : 'Move List'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onMenuOpenChange?.(false)}
@@ -254,7 +288,7 @@ export function TaskColumn({
                       </div>
                       <div className="space-y-1.5">
                         <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                          Select destination column
+                          {currentLang === 'vi' ? 'Chọn cột đích' : 'Select destination column'}
                         </span>
                         <div className="flex flex-col gap-1">
                           {getMoveTargets().map((target) => (
@@ -286,7 +320,9 @@ export function TaskColumn({
                         >
                           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                         </button>
-                        <span className="text-xs font-bold text-slate-800">Sort List</span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {currentLang === 'vi' ? 'Sắp xếp danh sách' : 'Sort List'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onMenuOpenChange?.(false)}
@@ -304,7 +340,9 @@ export function TaskColumn({
                           }}
                           className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                         >
-                          Due date (earliest first)
+                          {currentLang === 'vi'
+                            ? 'Hạn hoàn thành (sớm nhất trước)'
+                            : 'Due date (earliest first)'}
                         </button>
                         <button
                           type="button"
@@ -314,14 +352,16 @@ export function TaskColumn({
                           }}
                           className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                         >
-                          Due date (latest first)
+                          {currentLang === 'vi'
+                            ? 'Hạn hoàn thành (muộn nhất trước)'
+                            : 'Due date (latest first)'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setMenuView('sort-by-label')}
                           className="w-full text-xs font-semibold text-left py-2 px-2.5 rounded-lg text-slate-700 hover:bg-slate-50 transition-colors"
                         >
-                          Sort by Label...
+                          {currentLang === 'vi' ? 'Sắp xếp theo Nhãn...' : 'Sort by Label...'}
                         </button>
                       </div>
                     </div>
@@ -338,7 +378,9 @@ export function TaskColumn({
                         >
                           <ArrowLeft className="h-3.5 w-3.5 mr-1" />
                         </button>
-                        <span className="text-xs font-bold text-slate-800">Priority Label</span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {currentLang === 'vi' ? 'Nhãn ưu tiên' : 'Priority Label'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onMenuOpenChange?.(false)}
@@ -391,7 +433,7 @@ export function TaskColumn({
             >
               <div className="flex items-center gap-1.5">
                 <ListFilter className="h-3.5 w-3.5 text-slate-400" />
-                <span>Sort by...</span>
+                <span>{currentLang === 'vi' ? 'Sắp xếp...' : 'Sort by...'}</span>
               </div>
               <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
             </button>
@@ -414,7 +456,9 @@ export function TaskColumn({
                   {assigneeSortView === 'sort' ? (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                        <span className="text-xs font-bold text-slate-800">Sort List</span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {currentLang === 'vi' ? 'Sắp xếp danh sách' : 'Sort List'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setIsAssigneeSortOpen(false)}
@@ -432,7 +476,9 @@ export function TaskColumn({
                           }}
                           className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                         >
-                          Due date (earliest first)
+                          {currentLang === 'vi'
+                            ? 'Hạn hoàn thành (sớm nhất trước)'
+                            : 'Due date (earliest first)'}
                         </button>
                         <button
                           type="button"
@@ -442,14 +488,16 @@ export function TaskColumn({
                           }}
                           className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                         >
-                          Due date (latest first)
+                          {currentLang === 'vi'
+                            ? 'Hạn hoàn thành (muộn nhất trước)'
+                            : 'Due date (latest first)'}
                         </button>
                         <button
                           type="button"
                           onClick={() => setAssigneeSortView('sort-by-label')}
                           className="w-full rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                         >
-                          Sort by Label...
+                          {currentLang === 'vi' ? 'Sắp xếp theo Nhãn...' : 'Sort by Label...'}
                         </button>
                       </div>
                     </div>
@@ -461,9 +509,12 @@ export function TaskColumn({
                           onClick={() => setAssigneeSortView('sort')}
                           className="flex cursor-pointer items-center text-xs font-bold text-slate-400 hover:text-slate-700"
                         >
-                          <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back
+                          <ArrowLeft className="mr-1 h-3.5 w-3.5" />{' '}
+                          {currentLang === 'vi' ? 'Quay lại' : 'Back'}
                         </button>
-                        <span className="text-xs font-bold text-slate-800">Priority Label</span>
+                        <span className="text-xs font-bold text-slate-800">
+                          {currentLang === 'vi' ? 'Nhãn ưu tiên' : 'Priority Label'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setIsAssigneeSortOpen(false)}
@@ -532,9 +583,13 @@ export function TaskColumn({
             <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
               <FileQuestion className="h-5 w-5" />
             </div>
-            <p className="text-xs font-semibold text-slate-400 mb-0.5">No tasks yet</p>
+            <p className="text-xs font-semibold text-slate-400 mb-0.5">
+              {currentLang === 'vi' ? 'Chưa có công việc nào' : 'No tasks yet'}
+            </p>
             <p className="text-[10px] text-slate-400 leading-normal max-w-[150px] mx-auto">
-              Drag cards here or click "Add card" to get started.
+              {currentLang === 'vi'
+                ? 'Kéo thẻ vào đây hoặc nhấn "Thêm thẻ" để bắt đầu.'
+                : 'Drag cards here or click "Add card" to get started.'}
             </p>
           </div>
         )}
@@ -560,7 +615,11 @@ export function TaskColumn({
                 void submitQuickAdd(event);
               }
             }}
-            placeholder="Enter a title or paste a link"
+            placeholder={
+              currentLang === 'vi'
+                ? 'Nhập tiêu đề hoặc dán liên kết'
+                : 'Enter a title or paste a link'
+            }
             className="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 outline-none transition focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/15"
           />
           <div className="flex items-center gap-2">
@@ -569,7 +628,13 @@ export function TaskColumn({
               disabled={!quickAddTitle.trim() || isQuickAdding}
               className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isQuickAdding ? 'Adding...' : 'Add card'}
+              {isQuickAdding
+                ? currentLang === 'vi'
+                  ? 'Đang thêm...'
+                  : 'Adding...'
+                : currentLang === 'vi'
+                  ? 'Thêm thẻ'
+                  : 'Add card'}
             </button>
             <button
               type="button"
@@ -591,7 +656,7 @@ export function TaskColumn({
           className="flex items-center gap-1.5 w-full mt-3 py-2 px-2.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors text-xs font-semibold text-left cursor-pointer"
         >
           <Plus className="h-4 w-4 text-slate-450 shrink-0" />
-          <span>Add a card...</span>
+          <span>{currentLang === 'vi' ? 'Thêm thẻ...' : 'Add a card...'}</span>
         </button>
       )}
     </div>

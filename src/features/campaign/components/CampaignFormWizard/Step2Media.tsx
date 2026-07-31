@@ -13,6 +13,7 @@ import type { FileRejection } from 'react-dropzone';
 import { useDropzone } from 'react-dropzone';
 import type { Control, FieldErrors, UseFormTrigger } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
 import { Label } from '@/shared/components/ui/Label';
@@ -45,6 +46,9 @@ export function Step2Media({
   hasAttemptedNext,
   disabled = false,
 }: Step2MediaProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+
   // Filter media into Cover Image vs Gallery Items
   const coverImage = uploadedMedia.find((m) => m.isCover);
   const galleryItems = uploadedMedia.filter((m) => !m.isCover);
@@ -180,13 +184,18 @@ export function Step2Media({
     <div className="space-y-6">
       {/* Media Card */}
       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-6">
-        <h2 className="text-base font-bold text-gray-900 border-b pb-2">Campaign Media</h2>
+        <h2 className="text-base font-bold text-gray-900 border-b pb-2">
+          {currentLang === 'vi' ? 'Hình ảnh chiến dịch' : 'Campaign Media'}
+        </h2>
 
         <div className="space-y-6">
           {/* Cover Image Upload Area */}
           <div className="space-y-2">
             <span className="text-xs font-semibold text-gray-500 block">
-              Cover Image (Required for submission) <span className="text-red-500">*</span>
+              {currentLang === 'vi'
+                ? 'Ảnh bìa (Bắt buộc để gửi duyệt)'
+                : 'Cover Image (Required for submission)'}{' '}
+              <span className="text-red-500">*</span>
             </span>
             <div className="max-w-md mx-auto w-full">
               {coverImage ? (
@@ -205,7 +214,8 @@ export function Step2Media({
                         className="flex items-center gap-1.5 cursor-pointer"
                         onClick={() => handleMediaDelete(coverImage.id)}
                       >
-                        <X className="h-4 w-4" /> Remove Cover Image
+                        <X className="h-4 w-4" />{' '}
+                        {currentLang === 'vi' ? 'Xóa ảnh bìa' : 'Remove Cover Image'}
                       </Button>
                     </div>
                   )}
@@ -228,9 +238,19 @@ export function Step2Media({
                     <Upload className="h-6 w-6 text-gray-400 group-hover:scale-105 transition-transform" />
                   )}
                   <span className="text-sm font-medium text-gray-700">
-                    {disabled ? 'Cover image upload disabled' : 'Drag & drop cover image here'}
+                    {disabled
+                      ? currentLang === 'vi'
+                        ? 'Tải ảnh bìa bị vô hiệu hóa'
+                        : 'Cover image upload disabled'
+                      : currentLang === 'vi'
+                        ? 'Kéo & thả ảnh bìa vào đây'
+                        : 'Drag & drop cover image here'}
                   </span>
-                  <span className="text-xs text-gray-400">Supports JPG, PNG, WEBP (Max 15MB)</span>
+                  <span className="text-xs text-gray-400">
+                    {currentLang === 'vi'
+                      ? 'Hỗ trợ JPG, PNG, WEBP (Tối đa 15MB)'
+                      : 'Supports JPG, PNG, WEBP (Max 15MB)'}
+                  </span>
                 </div>
               )}
             </div>
@@ -240,7 +260,9 @@ export function Step2Media({
           <div className="flex flex-col space-y-2 w-full justify-between">
             <div className="flex items-center justify-between border-b pb-2 border-gray-100 min-h-[40px]">
               <span className="text-xs font-semibold text-gray-500 block">
-                Campaign Gallery (Optional - Add multiple photos/videos)
+                {currentLang === 'vi'
+                  ? 'Thư viện chiến dịch (Tùy chọn - Thêm nhiều ảnh/video)'
+                  : 'Campaign Gallery (Optional - Add multiple photos/videos)'}
               </span>
               {!disabled && (
                 <div {...getGalleryRootProps()}>
@@ -257,7 +279,7 @@ export function Step2Media({
                     ) : (
                       <Upload className="h-3.5 w-3.5" />
                     )}
-                    Add Media
+                    {currentLang === 'vi' ? 'Thêm hình ảnh' : 'Add Media'}
                   </Button>
                 </div>
               )}
@@ -354,10 +376,14 @@ export function Step2Media({
                 <div className="flex flex-col items-center justify-center py-6 px-4 border-2 border-dashed border-gray-150 rounded-xl bg-gray-50/50 text-center gap-1.5 w-full">
                   <ImageIcon className="h-8 w-8 text-gray-300" />
                   <span className="text-xs font-semibold text-gray-500">
-                    No gallery items uploaded yet
+                    {currentLang === 'vi'
+                      ? 'Chưa tải lên mục thư viện nào'
+                      : 'No gallery items uploaded yet'}
                   </span>
                   <span className="text-[10px] text-gray-400">
-                    Add multiple photos/videos to showcase your campaign
+                    {currentLang === 'vi'
+                      ? 'Thêm nhiều ảnh/video để trình bày chiến dịch của bạn'
+                      : 'Add multiple photos/videos to showcase your campaign'}
                   </span>
                 </div>
               )}
@@ -370,10 +396,13 @@ export function Step2Media({
       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
         <div>
           <h2 className="text-base font-bold text-gray-900 border-b pb-2">
-            Campaign Story <span className="text-red-500">*</span>
+            {currentLang === 'vi' ? 'Câu chuyện chiến dịch' : 'Campaign Story'}{' '}
+            <span className="text-red-500">*</span>
           </h2>
           <p className="text-xs text-gray-500 mt-1">
-            Explain why you are raising funds and how the money will be used.
+            {currentLang === 'vi'
+              ? 'Giải thích lý do bạn gây quỹ và số tiền sẽ được sử dụng như thế nào.'
+              : 'Explain why you are raising funds and how the money will be used.'}
           </p>
         </div>
         <div className="space-y-1">
@@ -396,7 +425,11 @@ export function Step2Media({
                 <RichTextEditor
                   value={field.value || ''}
                   onChange={field.onChange}
-                  placeholder="Describe the cause, the plan, and the impact..."
+                  placeholder={
+                    currentLang === 'vi'
+                      ? 'Mô tả lý do, kế hoạch và tác động...'
+                      : 'Describe the cause, the plan, and the impact...'
+                  }
                   disabled={disabled}
                   error={!!errors.description}
                 />

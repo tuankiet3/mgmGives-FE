@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import * as z from 'zod';
-
 import { useCategories } from '@/features/category/hooks/useCategories';
 import { usePayOSStatus } from '@/features/integrations/usePayOSIntegration';
 import { campaignApi } from '../api/campaignApi';
@@ -16,115 +16,138 @@ export const isEmptyHtml = (html?: string | null) => {
   return text.length === 0;
 };
 
-export const campaignSchema = z
-  .object({
-    title: z.string().min(1, 'Title is required').max(255, 'Title is too long'),
-    description: z.string().optional().nullable(),
-    categories: z.array(z.number()).min(1, 'At least one category is required'),
-    acceptsMoney: z.boolean(),
-    acceptsGoods: z.boolean(),
-    target: z.string().or(z.number()).optional().nullable(),
-    startDate: z
-      .string()
-      .min(1, 'Start date is required')
-      .refine(
-        (val) => {
-          if (!val) return true;
-          const today = new Date();
-          const year = today.getFullYear();
-          const month = String(today.getMonth() + 1).padStart(2, '0');
-          const day = String(today.getDate()).padStart(2, '0');
-          const todayStr = `${year}-${month}-${day}`;
-          return val >= todayStr;
-        },
-        { message: 'Start date cannot be in the past' },
-      ),
-    endDate: z.string().min(1, 'End date is required'),
-    priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
-    donationMethod: z.enum(['MANUAL_QR', 'PAYOS', 'HYBRID']),
-    qrImageUrl: z.string().nullable().optional(),
-    qrBankInfo: z.string().max(500).nullable().optional(),
-    bankName: z.string().nullable().optional(),
-    bankCode: z.string().nullable().optional(),
-    bankBin: z.string().nullable().optional(),
-    bankAccountNumber: z.string().nullable().optional(),
-    bankAccountHolderName: z.string().nullable().optional(),
-  })
-  .refine(
-    (data) => {
-      if (data.startDate && data.endDate) {
-        return new Date(data.startDate) < new Date(data.endDate);
-      }
-      return true;
-    },
-    {
-      message: 'Start date must be before end date',
-      path: ['endDate'],
-    },
-  )
-  .refine(
-    (data) => {
-      if (data.acceptsMoney) {
-        const raw =
-          typeof data.target === 'string'
-            ? data.target.replace(/\D/g, '')
-            : String(data.target ?? '');
-        const parsed = raw !== '' ? Number.parseInt(raw, 10) : null;
-        if (parsed === null || parsed < 500000) return false;
-        if (raw.length > 12) return false;
-      }
-      return true;
-    },
-    {
-      message: 'Goal amount is required and must be between 500,000 and 999,999,999,999.',
-      path: ['target'],
-    },
-  )
-  .refine(
-    (data) => {
-      if (
-        data.acceptsMoney &&
-        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
-      ) {
-        return !!data.bankCode && data.bankCode.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message: 'Bank is required',
-      path: ['bankCode'],
-    },
-  )
-  .refine(
-    (data) => {
-      if (
-        data.acceptsMoney &&
-        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
-      ) {
-        return !!data.bankAccountNumber && data.bankAccountNumber.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message: 'Account number is required',
-      path: ['bankAccountNumber'],
-    },
-  )
-  .refine(
-    (data) => {
-      if (
-        data.acceptsMoney &&
-        (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
-      ) {
-        return !!data.bankAccountHolderName && data.bankAccountHolderName.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message: 'Account holder name is required',
-      path: ['bankAccountHolderName'],
-    },
-  );
+export const getCampaignSchema = (lang: string = 'en') => {
+  const isVi = lang === 'vi';
+  return z
+    .object({
+      title: z
+        .string()
+        .min(1, isVi ? 'Vui lòng nhập tên chiến dịch' : 'Title is required')
+        .max(
+          100,
+          isVi
+            ? 'Tên chiến dịch không được vượt quá 100 ký tự'
+            : 'Title must not exceed 100 characters',
+        ),
+      description: z.string().optional().nullable(),
+      categories: z
+        .array(z.number())
+        .min(1, isVi ? 'Vui lòng chọn ít nhất một danh mục' : 'At least one category is required'),
+      acceptsMoney: z.boolean(),
+      acceptsGoods: z.boolean(),
+      target: z.string().or(z.number()).optional().nullable(),
+      startDate: z
+        .string()
+        .min(1, isVi ? 'Vui lòng chọn ngày bắt đầu' : 'Start date is required')
+        .refine(
+          (val) => {
+            if (!val) return true;
+            const today = new Date();
+            const year = today.getFullYear();
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            const todayStr = `${year}-${month}-${day}`;
+            return val >= todayStr;
+          },
+          {
+            message: isVi
+              ? 'Ngày bắt đầu không được trong quá khứ'
+              : 'Start date cannot be in the past',
+          },
+        ),
+      endDate: z.string().min(1, isVi ? 'Vui lòng chọn ngày kết thúc' : 'End date is required'),
+      priority: z.enum(['NORMAL', 'HIGH', 'URGENT']),
+      donationMethod: z.enum(['MANUAL_QR', 'PAYOS', 'HYBRID']),
+      qrImageUrl: z.string().nullable().optional(),
+      qrBankInfo: z.string().max(500).nullable().optional(),
+      bankName: z.string().nullable().optional(),
+      bankCode: z.string().nullable().optional(),
+      bankBin: z.string().nullable().optional(),
+      bankAccountNumber: z.string().nullable().optional(),
+      bankAccountHolderName: z.string().nullable().optional(),
+    })
+    .refine(
+      (data) => {
+        if (data.startDate && data.endDate) {
+          return new Date(data.startDate) < new Date(data.endDate);
+        }
+        return true;
+      },
+      {
+        message: isVi
+          ? 'Ngày bắt đầu phải trước ngày kết thúc'
+          : 'Start date must be before end date',
+        path: ['endDate'],
+      },
+    )
+    .refine(
+      (data) => {
+        if (data.acceptsMoney) {
+          const raw =
+            typeof data.target === 'string'
+              ? data.target.replace(/\D/g, '')
+              : String(data.target ?? '');
+          const parsed = raw !== '' ? Number.parseInt(raw, 10) : null;
+          if (parsed === null || parsed < 500000) return false;
+          if (raw.length > 12) return false;
+        }
+        return true;
+      },
+      {
+        message: isVi
+          ? 'Số tiền mục tiêu là bắt buộc và phải từ 500.000 đến 999.999.999.999 VNĐ'
+          : 'Goal amount is required and must be between 500,000 and 999,999,999,999.',
+        path: ['target'],
+      },
+    )
+    .refine(
+      (data) => {
+        if (
+          data.acceptsMoney &&
+          (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+        ) {
+          return !!data.bankCode && data.bankCode.trim().length > 0;
+        }
+        return true;
+      },
+      {
+        message: isVi ? 'Vui lòng chọn ngân hàng' : 'Bank is required',
+        path: ['bankCode'],
+      },
+    )
+    .refine(
+      (data) => {
+        if (
+          data.acceptsMoney &&
+          (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+        ) {
+          return !!data.bankAccountNumber && data.bankAccountNumber.trim().length > 0;
+        }
+        return true;
+      },
+      {
+        message: isVi ? 'Vui lòng nhập số tài khoản' : 'Account number is required',
+        path: ['bankAccountNumber'],
+      },
+    )
+    .refine(
+      (data) => {
+        if (
+          data.acceptsMoney &&
+          (data.donationMethod === 'MANUAL_QR' || data.donationMethod === 'HYBRID')
+        ) {
+          return !!data.bankAccountHolderName && data.bankAccountHolderName.trim().length > 0;
+        }
+        return true;
+      },
+      {
+        message: isVi ? 'Vui lòng nhập tên chủ tài khoản' : 'Account holder name is required',
+        path: ['bankAccountHolderName'],
+      },
+    );
+};
+
+export const campaignSchema = getCampaignSchema('en');
 
 export type CampaignFormValues = z.infer<typeof campaignSchema>;
 
@@ -222,6 +245,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
   const lastOpenedRef = useRef<boolean>(false);
   const lastCampaignIdRef = useRef<number | null | undefined>(undefined);
 
+  const { i18n } = useTranslation('campaign');
   const { data: approvedCategories = [] } = useCategories();
   const createCampaignMutation = useCreateCampaignMutation();
   const updateCampaignMutation = useUpdateCampaignMutation();
@@ -239,7 +263,7 @@ export function useCampaignForm({ isOpen, onClose, campaign, onSuccess }: UseCam
     trigger,
     formState: { errors, isSubmitting, isDirty, dirtyFields },
   } = useForm<CampaignFormValues>({
-    resolver: zodResolver(campaignSchema),
+    resolver: zodResolver(getCampaignSchema(i18n.language)),
     mode: 'onBlur',
     defaultValues: campaign
       ? getFormValuesFromResponse(campaign)

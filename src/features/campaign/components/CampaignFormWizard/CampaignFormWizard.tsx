@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Save, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { type NavigateFunction, useBlocker, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -30,6 +31,8 @@ interface CampaignFormWizardProps {
 }
 
 export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignFormWizardProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
   const location = useLocation();
   const isEditMode = campaignId !== null;
   const isEditable = campaign ? campaign.isEditable : true;
@@ -100,49 +103,45 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     }
   }, [activeId, campaignId, navigate]);
 
-  // browser beforeunload guard
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!bypassExitGuardRef.current && isDirty && isEditable) {
-        e.preventDefault();
-        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
-      }
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty, isEditable]);
-
-  // SPA route change guard
+  // Unsaved changes navigation guard
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      !bypassExitGuardRef.current &&
-      isDirty &&
-      isEditable &&
-      currentLocation.pathname !== nextLocation.pathname,
+      isDirty && !bypassExitGuardRef.current && currentLocation.pathname !== nextLocation.pathname,
   );
 
   const [showExitDialog, setShowExitDialog] = useState(false);
 
   useEffect(() => {
     if (blocker.state === 'blocked') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setShowExitDialog(true);
     }
   }, [blocker.state]);
 
   const handleStay = () => {
     setShowExitDialog(false);
-    if (blocker.reset) {
+    if (blocker.state === 'blocked') {
       blocker.reset();
     }
   };
 
   const handleLeave = () => {
     setShowExitDialog(false);
-    if (blocker.proceed) {
+    if (blocker.state === 'blocked') {
       blocker.proceed();
     }
   };
+
+  // Warn user on browser close / reload when form is dirty
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty && !bypassExitGuardRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   // Derive dirty state per step
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -165,7 +164,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       const isValid = await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
       if (!isValid) {
         setHasAttemptedNext(true);
-        toast.error('Please resolve Step 1 errors first.');
+        toast.error(
+          currentLang === 'vi'
+            ? 'Vui lòng khắc phục các lỗi ở Bước 1 trước.'
+            : 'Please resolve Step 1 errors first.',
+        );
         return;
       }
     }
@@ -174,7 +177,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     if (!isEditMode && currentStep === 1) {
       const saveResult = await handleAutoSaveDraft();
       if (!saveResult.ok) {
-        toast.error('Failed to auto-save draft. Cannot proceed.');
+        toast.error(
+          currentLang === 'vi'
+            ? 'Tự động lưu bản nháp thất bại. Không thể tiếp tục.'
+            : 'Failed to auto-save draft. Cannot proceed.',
+        );
         return;
       }
     }
@@ -199,7 +206,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       const isValid = await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
       if (!isValid) {
         setHasAttemptedNext(true);
-        toast.error('Please resolve Step 1 errors first.');
+        toast.error(
+          currentLang === 'vi'
+            ? 'Vui lòng khắc phục các lỗi ở Bước 1 trước.'
+            : 'Please resolve Step 1 errors first.',
+        );
         return;
       }
 
@@ -207,7 +218,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       if (!isEditMode) {
         const saveResult = await handleAutoSaveDraft();
         if (!saveResult.ok) {
-          toast.error('Failed to auto-save draft. Cannot proceed.');
+          toast.error(
+            currentLang === 'vi'
+              ? 'Tự động lưu bản nháp thất bại. Không thể tiếp tục.'
+              : 'Failed to auto-save draft. Cannot proceed.',
+          );
           return;
         }
       }
@@ -239,7 +254,11 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     const step1Valid = isStep1Valid(values);
     if (!step1Valid) {
       await trigger(['title', 'categories', 'startDate', 'endDate', 'priority']);
-      toast.error('Please fix the errors in Step 1 before submitting.');
+      toast.error(
+        currentLang === 'vi'
+          ? 'Vui lòng sửa các lỗi ở Bước 1 trước khi gửi.'
+          : 'Please fix the errors in Step 1 before submitting.',
+      );
       setCurrentStep(1);
       return;
     }
@@ -250,11 +269,17 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       const hasCoverImage = uploadedMedia.some((m) => m.isCover);
       if (!hasCoverImage) {
         toast.error(
-          'A cover image is required to submit campaign for approval. Please upload one in Step 2.',
+          currentLang === 'vi'
+            ? 'Cần có ảnh bìa để gửi phê duyệt chiến dịch. Vui lòng tải lên ở Bước 2.'
+            : 'A cover image is required to submit campaign for approval. Please upload one in Step 2.',
         );
       } else {
         setError('description', { message: 'Description is required for submission' });
-        toast.error('Description is required. Please add a story description in Step 2.');
+        toast.error(
+          currentLang === 'vi'
+            ? 'Mô tả là bắt buộc. Vui lòng thêm câu chuyện mô tả ở Bước 2.'
+            : 'Description is required. Please add a story description in Step 2.',
+        );
       }
       setCurrentStep(2);
       return;
@@ -275,12 +300,24 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
       if (values.acceptsMoney) {
         const method = values.donationMethod || 'MANUAL_QR';
         if ((method === 'PAYOS' || method === 'HYBRID') && !payOSConnected) {
-          toast.error('You must connect your PayOS account before submitting.');
+          toast.error(
+            currentLang === 'vi'
+              ? 'Bạn phải kết nối tài khoản PayOS trước khi gửi.'
+              : 'You must connect your PayOS account before submitting.',
+          );
         } else {
-          toast.error('Please fix the errors in Step 3 before submitting.');
+          toast.error(
+            currentLang === 'vi'
+              ? 'Vui lòng sửa các lỗi ở Bước 3 trước khi gửi.'
+              : 'Please fix the errors in Step 3 before submitting.',
+          );
         }
       } else {
-        toast.error('Please fix the errors in Step 3 before submitting.');
+        toast.error(
+          currentLang === 'vi'
+            ? 'Vui lòng sửa các lỗi ở Bước 3 trước khi gửi.'
+            : 'Please fix the errors in Step 3 before submitting.',
+        );
       }
       setCurrentStep(3);
       return;
@@ -302,23 +339,32 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
     isPending,
     isSubmitting,
     submittingType,
+    lang: currentLang,
   });
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
-      {/* Header with Back Button */}
-      <div className="flex flex-col gap-2">
-        <button
+      {/* Top Bar Header */}
+      <div className="flex items-center gap-4">
+        <Button
           type="button"
+          variant="outline"
+          size="sm"
           onClick={handleBackToPreviousPage}
-          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors w-fit group cursor-pointer"
+          className="cursor-pointer"
         >
-          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" />
-          {location.state?.fromDetail ? 'Back to Campaign Details' : 'Back to My Campaigns'}
-        </button>
-        <div className="flex items-center justify-between">
+          <ArrowLeft className="h-4 w-4 mr-1" />
+          {currentLang === 'vi' ? 'Quay lại' : 'Back'}
+        </Button>
+        <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-gray-900">
-            {campaignId ? 'Edit Campaign Idea' : 'Propose a New Campaign'}
+            {campaignId
+              ? currentLang === 'vi'
+                ? 'Chỉnh sửa ý tưởng chiến dịch'
+                : 'Edit Campaign Idea'
+              : currentLang === 'vi'
+                ? 'Đề xuất chiến dịch mới'
+                : 'Propose a New Campaign'}
           </h1>
           {campaignId && (
             <span className="text-xs text-gray-400 bg-gray-100 px-2.5 py-1 rounded-md font-medium">
@@ -333,9 +379,13 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
         <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm flex items-start gap-3 shadow-xs">
           <Lock className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold text-amber-900">Campaign is view-only</p>
+            <p className="font-semibold text-amber-900">
+              {currentLang === 'vi' ? 'Chiến dịch chỉ có thể xem' : 'Campaign is view-only'}
+            </p>
             <p className="text-xs mt-0.5 text-amber-700 leading-relaxed">
-              This campaign has been approved or is in progress and cannot be edited.
+              {currentLang === 'vi'
+                ? 'Chiến dịch này đã được phê duyệt hoặc đang diễn ra và không thể chỉnh sửa.'
+                : 'This campaign has been approved or is in progress and cannot be edited.'}
             </p>
           </div>
         </div>
@@ -346,10 +396,13 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
         <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-4 text-sm flex items-start gap-3 shadow-sm">
           <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold text-amber-900">Pending review warning</p>
+            <p className="font-semibold text-amber-900">
+              {currentLang === 'vi' ? 'Cảnh báo đang chờ duyệt' : 'Pending review warning'}
+            </p>
             <p className="text-xs mt-0.5 text-amber-700 leading-relaxed">
-              This campaign is currently pending review. Saving your changes will unsubmit it and
-              revert it back to draft status.
+              {currentLang === 'vi'
+                ? 'Chiến dịch này hiện đang chờ xem xét. Việc lưu thay đổi của bạn sẽ hủy gửi và chuyển lại về trạng thái bản nháp.'
+                : 'This campaign is currently pending review. Saving your changes will unsubmit it and revert it back to draft status.'}
             </p>
           </div>
         </div>
@@ -518,10 +571,12 @@ export function CampaignFormWizard({ campaign, campaignId, navigate }: CampaignF
         isOpen={showExitDialog}
         onClose={handleStay}
         onConfirm={handleLeave}
-        title="Unsaved Changes"
-        confirmLabel="Leave Page"
+        title={currentLang === 'vi' ? 'Thay đổi chưa lưu' : 'Unsaved Changes'}
+        confirmLabel={currentLang === 'vi' ? 'Rời khỏi trang' : 'Leave Page'}
       >
-        You have unsaved changes. Are you sure you want to leave?
+        {currentLang === 'vi'
+          ? 'Bạn có thay đổi chưa lưu. Bạn có chắc chắn muốn rời đi không?'
+          : 'You have unsaved changes. Are you sure you want to leave?'}
       </ConfirmDialog>
     </div>
   );

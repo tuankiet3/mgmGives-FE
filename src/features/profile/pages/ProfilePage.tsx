@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { ROLES } from '@/shared/constants/role';
 import { getAvatarUrl } from '@/shared/utils/media';
@@ -16,6 +17,7 @@ interface ProfilePageProps {
 }
 
 export default function ProfilePage({ isAdminRoute = false }: ProfilePageProps) {
+  const { t } = useTranslation('profile');
   const {
     user,
     isLoading,
@@ -62,10 +64,8 @@ export default function ProfilePage({ isAdminRoute = false }: ProfilePageProps) 
     <div className="max-w-5xl mx-auto pb-12">
       {/* Page header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">Profile</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Update your personal info, password and notification settings.
-        </p>
+        <h1 className="text-2xl font-bold text-foreground tracking-tight">{t('title')}</h1>
+        <p className="text-sm text-muted-foreground mt-1">{t('subtitle')}</p>
       </div>
 
       {/* Top row: Profile picture + Personal info */}

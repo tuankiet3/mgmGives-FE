@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
+import { CampaignDetailSupporters } from '@/features/campaign';
 import type { CampaignResponse } from '@/features/campaign/types';
 import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { Fancybox } from '@/shared/components/ui/Fancybox';
@@ -23,7 +24,6 @@ import { formatDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getMediaKind } from '../constants/media';
 import { useCampaignDonations } from '../hooks';
-import { CampaignDetailSupporters } from './CampaignDetailSupporters';
 
 interface CampaignFinalReportBodyProps {
   campaign: CampaignResponse;
@@ -311,6 +311,7 @@ export function CampaignFinalReportBody({
         shareUrl={window.location.href}
         announcementTitle={`Final Report — ${campaign.title}`}
         dialogTitle="Share Final Report"
+        imageUrl={campaign.coverImageUrl ? getMediaUrl(campaign.coverImageUrl) : undefined}
       />
     </div>
   );

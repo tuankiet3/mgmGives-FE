@@ -9,6 +9,8 @@ import {
   Flag,
   Heart,
   Hourglass,
+  Loader2,
+  LogOut,
   Pencil,
   Share2,
   ShieldCheck,
@@ -17,10 +19,12 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AnnouncementShareDialog } from '@/features/announcement/components/AnnouncementShareDialog';
 import { useAuthUser } from '@/features/auth/hooks';
+import { CampaignDetailProgress } from '@/features/campaign';
 import {
   cancelUnjoinRequest,
   followCampaign,
@@ -35,24 +39,85 @@ import {
 } from '@/features/campaign/hooks/useCampaigns';
 import type { ApiResponse, CampaignResponse } from '@/features/campaign/types';
 import { useUnjoinRequests } from '@/features/campaign_member/hooks/hooks';
-import { getCampaignDonations } from '@/features/donations/api';
+import { getCampaignDonationsForAdmin } from '@/features/donations/api';
+import type { DonationResponseData } from '@/features/donations/types/types';
+import { Button } from '@/shared/components/ui/Button';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
+import { Dialog } from '@/shared/components/ui/Dialog';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { ROUTES } from '@/shared/constants/routes';
 import { parseUTCDate } from '@/shared/utils/format';
+import { getMediaUrl } from '@/shared/utils/media';
 import { CampaignTags } from './CampaignTags';
 
 interface CampaignDetailSidebarProps {
   campaign: CampaignResponse;
+  donations?: DonationResponseData[];
   onPostReport?: () => void;
+  onVolunteersClick?: () => void;
+  onDonorsClick?: () => void;
   publicMode?: boolean;
 }
 
+type GuestAuthAction = 'follow' | 'support' | 'volunteer';
+
+const guestAuthPromptContent: Record<GuestAuthAction, { title: string; message: string }> = {
+  follow: {
+    title: 'Create an account to follow',
+    message:
+      'Sign up to follow this campaign and receive updates about its progress and announcements.',
+  },
+  support: {
+    title: 'Create an account to support',
+    message:
+      'Sign up to support this cause, keep your donation details connected to your account, and return to this campaign.',
+  },
+  volunteer: {
+    title: 'Create an account to volunteer',
+    message:
+      'Sign up to join this campaign as a volunteer and help the campaign team coordinate with you.',
+  },
+};
+
+const copyTextToClipboard = async (text: string) => {
+  if (window.isSecureContext && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fall back for HTTP deployments or browsers that deny the Clipboard API.
+    }
+  }
+
+  const textArea = document.createElement('textarea');
+  textArea.value = text;
+  textArea.setAttribute('readonly', '');
+  textArea.style.position = 'fixed';
+  textArea.style.left = '-9999px';
+  textArea.style.top = '0';
+  textArea.style.opacity = '0';
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+
+  const copied = document.execCommand('copy');
+  document.body.removeChild(textArea);
+
+  if (!copied) {
+    throw new Error('Unable to copy text to clipboard');
+  }
+};
+
 export function CampaignDetailSidebar({
   campaign,
+  donations = [],
   onPostReport,
+  onVolunteersClick,
+  onDonorsClick,
   publicMode = false,
 }: CampaignDetailSidebarProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: user } = useAuthUser({ enabled: !publicMode });
@@ -64,6 +129,8 @@ export function CampaignDetailSidebar({
   const [isCancellingUnjoin, setIsCancellingUnjoin] = useState(false);
   const [showUnfollowConfirm, setShowUnfollowConfirm] = useState(false);
   const [showUnjoinConfirm, setShowUnjoinConfirm] = useState(false);
+  const [guestAuthAction, setGuestAuthAction] = useState<GuestAuthAction | null>(null);
+  const [isGuestAuthPromptOpen, setIsGuestAuthPromptOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isShareCopied, setIsShareCopied] = useState(false);
 
@@ -75,10 +142,10 @@ export function CampaignDetailSidebar({
   const registerWithRedirect = (redirectPath: string) =>
     `${ROUTES.REGISTER}?redirect=${encodeURIComponent(redirectPath)}`;
 
-  const { data: pendingDonations = [] } = useQuery({
-    queryKey: ['campaignPendingCount', campaign.id],
+  const { data: pendingDonations = [], isLoading: isLoadingPendingDonations } = useQuery({
+    queryKey: ['campaignAdminDonations', campaign.id],
     queryFn: async () => {
-      const res = await getCampaignDonations(campaign.id);
+      const res = await getCampaignDonationsForAdmin(campaign.id);
       if (!res.success) {
         throw new Error(res.message || 'Failed to load donations.');
       }
@@ -89,7 +156,12 @@ export function CampaignDetailSidebar({
     placeholderData: keepPreviousData,
   });
 
-  const { data: unjoinRequestsPage } = useUnjoinRequests(campaign.id, 0, 1, isCampaignAdmin);
+  const { data: unjoinRequestsPage, isLoading: isLoadingUnjoinRequests } = useUnjoinRequests(
+    campaign.id,
+    0,
+    1,
+    isCampaignAdmin,
+  );
   const pendingUnjoinRequestsCount = unjoinRequestsPage?.totalElements ?? 0;
 
   const isEditable = campaign.isEditable;
@@ -104,40 +176,42 @@ export function CampaignDetailSidebar({
     campaign.status === 'COMPLETED' && !campaign.resultPosted && isCampaignAdmin;
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const deleteCampaignMutation = useDeleteCampaignMutation();
-
   const [showEndConfirm, setShowEndConfirm] = useState(false);
-  const endCampaignMutation = useEndCampaignMutation();
 
-  const handleEndConfirm = () => {
-    endCampaignMutation.mutate(campaign.id, {
-      onSuccess: () => {
-        toast.success('Campaign ended successfully!');
-        setShowEndConfirm(false);
-        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.all });
-        queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists });
-      },
-      onError: (err) => {
-        toast.error(err.message || 'Failed to end campaign');
-      },
-    });
+  const deleteCampaignMutation = useDeleteCampaignMutation({
+    onSuccess: () => {
+      toast.success('Campaign deleted successfully');
+      navigate(ROUTES.MY_CAMPAIGNS);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to delete campaign');
+    },
+  });
+
+  const endCampaignMutation = useEndCampaignMutation({
+    onSuccess: () => {
+      toast.success('Campaign ended successfully');
+      void queryClient.invalidateQueries({
+        queryKey: campaignQueryKeys.detail(String(campaign.id)),
+      });
+      setShowEndConfirm(false);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to end campaign');
+    },
+  });
+
+  const handleDelete = () => {
+    deleteCampaignMutation.mutate(campaign.id);
   };
 
-  const handleDeleteConfirm = () => {
-    deleteCampaignMutation.mutate(campaign.id, {
-      onSuccess: () => {
-        toast.success('Campaign deleted successfully!');
-        setShowDeleteConfirm(false);
-        navigate(isOwnCampaign ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS, { replace: true });
-      },
-      onError: (err) => {
-        toast.error(err.message || 'Failed to delete campaign');
-      },
-    });
+  const handleEndCampaign = () => {
+    endCampaignMutation.mutate(campaign.id);
   };
 
   useEffect(() => {
     if (campaign.isFollowed !== undefined) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsFollowed(campaign.isFollowed);
     }
     if (campaign.isJoined !== undefined) {
@@ -148,7 +222,9 @@ export function CampaignDetailSidebar({
     }
   }, [campaign.isFollowed, campaign.isJoined, campaign.hasPendingUnjoinRequest]);
 
+  // eslint-disable-next-line react-hooks/purity
   const endDate = new Date(campaign.endDate || Date.now() + 86400000 * 30);
+  // eslint-disable-next-line react-hooks/purity
   const daysLeft = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
   const isEnded = daysLeft <= 0 || campaign.status === 'COMPLETED';
   const startDate = parseUTCDate(campaign.startDate || campaign.createdAt);
@@ -180,15 +256,26 @@ export function CampaignDetailSidebar({
     navigate(registerWithRedirect(redirectPath));
   };
 
+  const requestGuestAuth = (action: GuestAuthAction) => {
+    setGuestAuthAction(action);
+    setIsGuestAuthPromptOpen(true);
+  };
+
+  const handleGuestAuthConfirm = () => {
+    setIsGuestAuthPromptOpen(false);
+    redirectGuestToRegister();
+  };
+
   const handleShare = async () => {
     const shareUrl = window.location.href;
 
     if (publicMode) {
       try {
-        await navigator.clipboard.writeText(shareUrl);
+        await copyTextToClipboard(shareUrl);
         setIsShareCopied(true);
         toast.success('Campaign link copied');
         window.setTimeout(() => setIsShareCopied(false), 1800);
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
       } catch (_error) {
         toast.error('Failed to copy campaign link');
       }
@@ -200,7 +287,7 @@ export function CampaignDetailSidebar({
 
   const handleToggleFollow = async () => {
     if (publicMode) {
-      redirectGuestToRegister();
+      requestGuestAuth('follow');
       return;
     }
 
@@ -226,9 +313,12 @@ export function CampaignDetailSidebar({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
-      toast.success('Followed campaign');
+      toast.success(currentLang === 'vi' ? 'Đã theo dõi chiến dịch' : 'Followed campaign');
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
-      toast.error('Failed to follow campaign');
+      toast.error(
+        currentLang === 'vi' ? 'Không thể theo dõi chiến dịch' : 'Failed to follow campaign',
+      );
     } finally {
       setIsToggling(false);
     }
@@ -250,10 +340,13 @@ export function CampaignDetailSidebar({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
-      toast.success('Unfollowed campaign');
+      toast.success(currentLang === 'vi' ? 'Đã hủy theo dõi chiến dịch' : 'Unfollowed campaign');
       setShowUnfollowConfirm(false);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
-      toast.error('Failed to unfollow campaign');
+      toast.error(
+        currentLang === 'vi' ? 'Không thể hủy theo dõi chiến dịch' : 'Failed to unfollow campaign',
+      );
     } finally {
       setIsToggling(false);
     }
@@ -261,7 +354,7 @@ export function CampaignDetailSidebar({
 
   const handleToggleJoin = async () => {
     if (publicMode) {
-      redirectGuestToRegister();
+      requestGuestAuth('volunteer');
       return;
     }
 
@@ -296,9 +389,14 @@ export function CampaignDetailSidebar({
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.lists }),
         queryClient.invalidateQueries({ queryKey: campaignQueryKeys.followed }),
       ]);
-      toast.success('Joined campaign as volunteer');
+      toast.success(
+        currentLang === 'vi' ? 'Đã tham gia tình nguyện viên' : 'Joined campaign as volunteer',
+      );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
-      toast.error('Failed to join campaign');
+      toast.error(
+        currentLang === 'vi' ? 'Không thể tham gia chiến dịch' : 'Failed to join campaign',
+      );
     } finally {
       setIsTogglingJoin(false);
     }
@@ -320,7 +418,11 @@ export function CampaignDetailSidebar({
             };
           },
         );
-        toast.info('You still have an assigned task. Your unjoin request needs admin approval.');
+        toast.info(
+          currentLang === 'vi'
+            ? 'Bạn vẫn còn công việc được phân công. Yêu cầu rời cần Quản trị viên duyệt.'
+            : 'You still have an assigned task. Your unjoin request needs admin approval.',
+        );
       } else {
         setIsJoined(false);
         queryClient.setQueryData(
@@ -338,11 +440,16 @@ export function CampaignDetailSidebar({
             };
           },
         );
-        toast.success('Unjoined campaign volunteer');
+        toast.success(
+          currentLang === 'vi'
+            ? 'Đã rời tình nguyện viên chiến dịch'
+            : 'Unjoined campaign volunteer',
+        );
       }
       setShowUnjoinConfirm(false);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
-      toast.error('Failed to unjoin campaign');
+      toast.error(currentLang === 'vi' ? 'Không thể rời chiến dịch' : 'Failed to unjoin campaign');
     } finally {
       setIsTogglingJoin(false);
     }
@@ -360,9 +467,12 @@ export function CampaignDetailSidebar({
           return { ...oldData, result: { ...oldData.result, hasPendingUnjoinRequest: false } };
         },
       );
-      toast.success('Unjoin request cancelled');
+      toast.success(currentLang === 'vi' ? 'Đã hủy yêu cầu rời' : 'Unjoin request cancelled');
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (_error) {
-      toast.error('Failed to cancel unjoin request');
+      toast.error(
+        currentLang === 'vi' ? 'Không thể hủy yêu cầu rời' : 'Failed to cancel unjoin request',
+      );
     } finally {
       setIsCancellingUnjoin(false);
     }
@@ -381,7 +491,7 @@ export function CampaignDetailSidebar({
           <div className="relative rounded-2xl border border-blue-300 bg-white p-5 sm:p-6 shadow-[0_4px_20px_rgba(37,99,235,0.08)]">
             <div className="flex min-h-14 items-center justify-between gap-4 pb-3">
               <h2 className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600">
-                Campaign Management
+                {currentLang === 'vi' ? 'Quản lý chiến dịch' : 'Campaign Management'}
               </h2>
               <div className="flex items-center gap-1.5">
                 {isPostReportable && (
@@ -393,7 +503,7 @@ export function CampaignDetailSidebar({
                     title="Post final report"
                   >
                     <FileText className="h-3.5 w-3.5" />
-                    Post report
+                    {currentLang === 'vi' ? 'Đăng báo cáo' : 'Post report'}
                   </button>
                 )}
                 {isEndable && (
@@ -406,7 +516,7 @@ export function CampaignDetailSidebar({
                     title="End campaign"
                   >
                     <Flag className="h-3.5 w-3.5" />
-                    End campaign
+                    {currentLang === 'vi' ? 'Kết thúc chiến dịch' : 'End campaign'}
                   </button>
                 )}
                 {isEditable && (
@@ -422,7 +532,7 @@ export function CampaignDetailSidebar({
                     title="Edit campaign"
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    Edit
+                    {currentLang === 'vi' ? 'Chỉnh sửa' : 'Edit'}
                   </button>
                 )}
                 {isDeletable && (
@@ -435,7 +545,7 @@ export function CampaignDetailSidebar({
                     title="Delete campaign"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Delete
+                    {currentLang === 'vi' ? 'Xóa' : 'Delete'}
                   </button>
                 )}
               </div>
@@ -449,11 +559,24 @@ export function CampaignDetailSidebar({
                   </span>
                   <div>
                     <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                      Pending QR transfers
+                      {currentLang === 'vi' ? 'Giao dịch QR chờ duyệt' : 'Pending QR transfers'}
                     </p>
-                    <p className="text-sm font-bold text-foreground tabular-nums">
-                      {pendingDonations.length}{' '}
-                      <span className="font-normal text-muted-foreground">transfers</span>
+                    <p className="text-sm font-bold text-foreground tabular-nums flex items-center gap-1.5 mt-0.5">
+                      {isLoadingPendingDonations ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                          <Loader2 className="h-3 w-3 animate-spin text-blue-600" />
+                          {currentLang === 'vi' ? 'Đang kiểm tra...' : 'Checking...'}
+                        </span>
+                      ) : (
+                        <>
+                          {pendingDonations.length}{' '}
+                          <span className="font-normal text-muted-foreground">
+                            {currentLang === 'vi'
+                              ? 'giao dịch'
+                              : `transfer${pendingDonations.length === 1 ? '' : 's'}`}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -462,15 +585,15 @@ export function CampaignDetailSidebar({
                   onClick={() =>
                     navigate(ROUTES.CAMPAIGN_APPROVALS.replace(':id', String(campaign.id)))
                   }
-                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-blue-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 font-medium cursor-pointer"
                 >
                   <ShieldCheck className="h-4 w-4" />
-                  Review Approvals
+                  {currentLang === 'vi' ? 'Duyệt khoản quyên góp' : 'Review Approvals'}
                 </button>
               </div>
             )}
 
-            {isCampaignAdmin && pendingUnjoinRequestsCount > 0 && (
+            {isCampaignAdmin && (isLoadingUnjoinRequests || pendingUnjoinRequestsCount > 0) && (
               <div className="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 rounded-xl border border-border/60 bg-card p-4">
                 <div className="flex flex-1 min-h-14 items-center gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
@@ -478,13 +601,24 @@ export function CampaignDetailSidebar({
                   </span>
                   <div>
                     <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                      Pending unjoin requests
+                      {currentLang === 'vi' ? 'Yêu cầu rời chờ duyệt' : 'Pending unjoin requests'}
                     </p>
-                    <p className="text-sm font-bold text-foreground tabular-nums">
-                      {pendingUnjoinRequestsCount}{' '}
-                      <span className="font-normal text-muted-foreground">
-                        request{pendingUnjoinRequestsCount === 1 ? '' : 's'}
-                      </span>
+                    <p className="text-sm font-bold text-foreground tabular-nums flex items-center gap-1.5 mt-0.5">
+                      {isLoadingUnjoinRequests ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                          <Loader2 className="h-3 w-3 animate-spin text-amber-600" />
+                          {currentLang === 'vi' ? 'Đang kiểm tra...' : 'Checking...'}
+                        </span>
+                      ) : (
+                        <>
+                          {pendingUnjoinRequestsCount}{' '}
+                          <span className="font-normal text-muted-foreground">
+                            {currentLang === 'vi'
+                              ? 'yêu cầu'
+                              : `request${pendingUnjoinRequestsCount === 1 ? '' : 's'}`}
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -493,10 +627,10 @@ export function CampaignDetailSidebar({
                   onClick={() =>
                     navigate(ROUTES.CAMPAIGN_UNJOIN_REQUESTS.replace(':id', String(campaign.id)))
                   }
-                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-amber-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2"
+                  className="flex min-h-14 sm:w-auto items-center justify-center gap-2 rounded-lg bg-amber-600 px-6 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 font-medium cursor-pointer"
                 >
                   <Hourglass className="h-4 w-4" />
-                  Review Unjoin Requests
+                  {currentLang === 'vi' ? 'Duyệt yêu cầu rời' : 'Review Unjoin Requests'}
                 </button>
               </div>
             )}
@@ -530,7 +664,15 @@ export function CampaignDetailSidebar({
               }`}
             >
               <Bookmark className={`h-5 w-5 ${isFollowed ? 'fill-current' : ''}`} />
-              <span className="font-medium">{isFollowed ? 'Followed' : 'Follow'}</span>
+              <span className="font-medium">
+                {isFollowed
+                  ? currentLang === 'vi'
+                    ? 'Đã theo dõi'
+                    : 'Followed'
+                  : currentLang === 'vi'
+                    ? 'Theo dõi'
+                    : 'Follow'}
+              </span>
             </button>
           )}
           <button
@@ -541,14 +683,22 @@ export function CampaignDetailSidebar({
             }`}
           >
             {isShareCopied ? <Check className="h-5 w-5" /> : <Share2 className="h-5 w-5" />}
-            <span className="font-medium">{isShareCopied ? 'Copied!' : 'Share'}</span>
+            <span className="font-medium">
+              {isShareCopied
+                ? currentLang === 'vi'
+                  ? 'Đã sao chép!'
+                  : 'Copied!'
+                : currentLang === 'vi'
+                  ? 'Chia sẻ'
+                  : 'Share'}
+            </span>
           </button>
         </div>
 
         <div className="mt-5 space-y-3 text-base text-[#102820]">
           <div className="flex items-center gap-2.5">
             <UserRound className="h-4 w-4 text-[#102820]/70" />
-            <span>Organized by</span>
+            <span>{currentLang === 'vi' ? 'Người tổ chức:' : 'Organized by'}</span>
             <span className="font-semibold text-[#102820]">{organizerName}</span>
           </div>
           <div className="flex items-center gap-2.5">
@@ -560,24 +710,40 @@ export function CampaignDetailSidebar({
         </div>
 
         <div className="mt-6 grid grid-cols-4 gap-2.5 text-center">
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200/70 bg-rose-50/90 px-2 py-4 shadow-sm shadow-rose-200/20 transition-transform hover:scale-[1.02]">
+          <button
+            type="button"
+            onClick={onDonorsClick}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-2 py-4 shadow-sm shadow-rose-200/25 transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="View supporters list"
+          >
             <Heart className="mb-2 h-5 w-5 text-rose-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">
               {campaign.donorsCount || 0}
             </span>
-            <span className="mt-1 text-[11px] font-semibold text-rose-600">Donors</span>
-          </div>
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-2 py-4 shadow-sm shadow-blue-200/25 transition-transform hover:scale-[1.02]">
+            <span className="mt-1 text-[11px] font-semibold text-rose-600">
+              {currentLang === 'vi' ? 'Người ủng hộ' : 'Donors'}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onVolunteersClick}
+            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-2 py-4 shadow-sm shadow-blue-200/25 transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="View volunteer list"
+          >
             <Users className="mb-2 h-5 w-5 text-blue-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">
               {campaign.volunteersCount || 0}
             </span>
-            <span className="mt-1 text-[11px] font-semibold text-blue-600">Volunteers</span>
-          </div>
+            <span className="mt-1 text-[11px] font-semibold text-blue-600">
+              {currentLang === 'vi' ? 'Tình nguyện viên' : 'Volunteers'}
+            </span>
+          </button>
           <div className="flex flex-col items-center justify-center rounded-2xl border border-amber-200/70 bg-amber-50/90 px-2 py-4 shadow-sm shadow-amber-200/20 transition-transform hover:scale-[1.02]">
             <Clock className="mb-2 h-5 w-5 text-amber-500" />
             <span className="text-xl font-bold text-foreground tabular-nums">{daysLeft}</span>
-            <span className="mt-1 text-[11px] font-semibold text-amber-600">Days left</span>
+            <span className="mt-1 text-[11px] font-semibold text-amber-600">
+              {currentLang === 'vi' ? 'Ngày còn lại' : 'Days left'}
+            </span>
           </div>
           <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-200/70 bg-emerald-50/90 px-2 py-4 shadow-sm shadow-emerald-200/20 transition-transform hover:scale-[1.02]">
             <CreditCard className="mb-2 h-5 w-5 text-emerald-500" />
@@ -592,9 +758,15 @@ export function CampaignDetailSidebar({
                 {donationMethodLabel}
               </span>
             )}
-            <span className="mt-1 text-[11px] font-semibold text-emerald-600">Method</span>
+            <span className="mt-1 text-[11px] font-semibold text-emerald-600">
+              {currentLang === 'vi' ? 'Hình thức' : 'Method'}
+            </span>
           </div>
         </div>
+
+        {campaign.acceptsMoney && (campaign.target ?? 0) > 0 && (
+          <CampaignDetailProgress campaign={campaign} donations={donations} />
+        )}
 
         <div
           className={`mt-5 grid gap-2.5 ${
@@ -606,27 +778,34 @@ export function CampaignDetailSidebar({
               type="button"
               onClick={() =>
                 publicMode
-                  ? redirectGuestToRegister()
+                  ? requestGuestAuth('support')
                   : navigate(ROUTES.CAMPAIGN_DONATE.replace(':id', String(campaign.id)))
               }
-              className="flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer"
             >
-              <Heart className="h-4 w-4 fill-current" /> Support Our Cause
+              <Heart className="h-4 w-4 fill-current" />
+              {currentLang === 'vi' ? 'Ủng hộ chiến dịch' : 'Support Our Cause'}
             </button>
           )}
           {!publicMode && !isEnded && !isOwnCampaign && isJoined && isUnjoinPending ? (
             <div className="flex h-11 items-center justify-between gap-2 rounded-full border border-amber-400 bg-amber-50/70 px-4 text-xs font-semibold text-amber-700">
               <span className="inline-flex items-center gap-2">
                 <Hourglass className="h-4 w-4" />
-                Pending admin approval
+                {currentLang === 'vi' ? 'Chờ Admin phê duyệt' : 'Pending admin approval'}
               </span>
               <button
                 type="button"
                 onClick={handleCancelUnjoinRequest}
                 disabled={isCancellingUnjoin}
-                className="text-amber-700 underline decoration-dotted underline-offset-2 hover:text-amber-900 disabled:opacity-50"
+                className="text-amber-700 underline decoration-dotted underline-offset-2 hover:text-amber-900 disabled:opacity-50 cursor-pointer"
               >
-                {isCancellingUnjoin ? 'Cancelling...' : 'Cancel request'}
+                {isCancellingUnjoin
+                  ? currentLang === 'vi'
+                    ? 'Đang hủy...'
+                    : 'Cancelling...'
+                  : currentLang === 'vi'
+                    ? 'Hủy yêu cầu'
+                    : 'Cancel request'}
               </button>
             </div>
           ) : (
@@ -639,14 +818,20 @@ export function CampaignDetailSidebar({
                   isJoined ? 'Joined as volunteer. Leave volunteer team' : 'Join as volunteer'
                 }
                 title={isJoined ? 'Click to leave the volunteer team' : undefined}
-                className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                className={`flex h-11 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 cursor-pointer ${
                   isJoined
-                    ? 'border border-blue-500 bg-white/75 text-blue-600 hover:bg-blue-50/70'
+                    ? 'border border-destructive bg-white text-destructive hover:bg-destructive/10'
                     : 'border border-transparent bg-white/75 text-[#102820] hover:bg-white'
                 }`}
               >
-                <Users className="h-4 w-4" />
-                {isJoined ? "You're a Volunteer" : 'Join as Volunteer'}
+                {isJoined ? <LogOut className="h-4 w-4" /> : <Users className="h-4 w-4" />}
+                {isJoined
+                  ? currentLang === 'vi'
+                    ? 'Rời nhóm Tình nguyện'
+                    : 'Unjoin Volunteer'
+                  : currentLang === 'vi'
+                    ? 'Tham gia Tình nguyện'
+                    : 'Join as Volunteer'}
               </button>
             )
           )}
@@ -657,54 +842,77 @@ export function CampaignDetailSidebar({
         isOpen={showUnfollowConfirm}
         onClose={() => setShowUnfollowConfirm(false)}
         onConfirm={handleConfirmUnfollow}
-        title="Unfollow Campaign"
-        confirmLabel="Unfollow"
+        title={currentLang === 'vi' ? 'Bỏ theo dõi chiến dịch' : 'Unfollow Campaign'}
+        confirmLabel={currentLang === 'vi' ? 'Bỏ theo dõi' : 'Unfollow'}
         isPending={isToggling}
       >
-        Are you sure you want to unfollow this campaign? You will no longer receive updates about
-        it.
+        {currentLang === 'vi'
+          ? 'Bạn có chắc chắn muốn bỏ theo dõi chiến dịch này không? Bạn sẽ không còn nhận được cập nhật về nó.'
+          : 'Are you sure you want to unfollow this campaign? You will no longer receive updates about it.'}
       </ConfirmDialog>
 
       <ConfirmDialog
         isOpen={showUnjoinConfirm}
         onClose={() => setShowUnjoinConfirm(false)}
         onConfirm={handleConfirmUnjoin}
-        title="Unjoin Volunteer"
-        confirmLabel="Unjoin"
+        title={currentLang === 'vi' ? 'Rời Tình nguyện viên' : 'Unjoin Volunteer'}
+        confirmLabel={currentLang === 'vi' ? 'Rời nhóm' : 'Unjoin'}
+        pendingLabel={currentLang === 'vi' ? 'Đang rời...' : 'Unjoining...'}
         isPending={isTogglingJoin}
       >
-        Are you sure you want to unjoin as a volunteer for this campaign? If you still have an
-        assigned task, this will send a request that requires admin approval instead of leaving
-        immediately.
+        {currentLang === 'vi'
+          ? 'Bạn có chắc chắn muốn rời nhóm tình nguyện viên cho chiến dịch này không? Nếu bạn vẫn còn công việc được giao, hệ thống sẽ gửi yêu cầu cần Quản trị viên duyệt.'
+          : 'Are you sure you want to unjoin as a volunteer for this campaign? If you still have an assigned task, this will send a request that requires admin approval instead of leaving immediately.'}
       </ConfirmDialog>
+
+      <Dialog
+        isOpen={isGuestAuthPromptOpen}
+        onClose={() => setIsGuestAuthPromptOpen(false)}
+        title={
+          guestAuthAction
+            ? guestAuthPromptContent[guestAuthAction].title
+            : 'Create an account to continue'
+        }
+      >
+        <p className="mt-2 text-sm leading-6 text-gray-600">
+          {guestAuthAction
+            ? guestAuthPromptContent[guestAuthAction].message
+            : 'Sign up to continue with this campaign.'}
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <Button variant="outline" onClick={() => setIsGuestAuthPromptOpen(false)}>
+            Cancel
+          </Button>
+          <Button onClick={handleGuestAuthConfirm}>Sign up</Button>
+        </div>
+      </Dialog>
 
       <ConfirmDialog
         isOpen={showEndConfirm}
         onClose={() => setShowEndConfirm(false)}
-        onConfirm={handleEndConfirm}
-        title="End Campaign"
-        confirmLabel="End Campaign"
-        pendingLabel="Ending..."
+        onConfirm={handleEndCampaign}
+        title={currentLang === 'vi' ? 'Kết thúc chiến dịch' : 'End Campaign'}
+        confirmLabel={currentLang === 'vi' ? 'Kết thúc' : 'End Campaign'}
+        pendingLabel={currentLang === 'vi' ? 'Đang kết thúc...' : 'Ending...'}
         isPending={endCampaignMutation.isPending}
       >
-        Are you sure you want to end the campaign{' '}
-        <span className="font-semibold text-gray-900">"{campaign.title}"</span> now? It will be
-        marked as completed, donations and volunteer sign-ups will stop, and this action cannot be
-        undone.
+        {currentLang === 'vi'
+          ? 'Bạn có chắc chắn muốn kết thúc chiến dịch này ngay bây giờ không?'
+          : 'Are you sure you want to end this campaign now?'}
       </ConfirmDialog>
 
       <ConfirmDialog
         isOpen={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
-        onConfirm={handleDeleteConfirm}
-        title="Delete Campaign"
-        confirmLabel="Delete"
-        pendingLabel="Deleting..."
+        onConfirm={handleDelete}
+        title={currentLang === 'vi' ? 'Xóa chiến dịch' : 'Delete Campaign'}
+        confirmLabel={currentLang === 'vi' ? 'Xóa' : 'Delete'}
+        pendingLabel={currentLang === 'vi' ? 'Đang xóa...' : 'Deleting...'}
         isPending={deleteCampaignMutation.isPending}
       >
-        Are you sure you want to delete the campaign{' '}
-        <span className="font-semibold text-gray-900">"{campaign.title}"</span>? This action cannot
-        be undone.
+        {currentLang === 'vi'
+          ? 'Bạn có chắc chắn muốn xóa chiến dịch này không?'
+          : 'Are you sure you want to delete this campaign?'}
       </ConfirmDialog>
 
       <AnnouncementShareDialog
@@ -713,6 +921,7 @@ export function CampaignDetailSidebar({
         shareUrl={window.location.href}
         announcementTitle={campaign.title}
         dialogTitle="Share Campaign"
+        imageUrl={campaign.coverImageUrl ? getMediaUrl(campaign.coverImageUrl) : undefined}
       />
     </div>
   );

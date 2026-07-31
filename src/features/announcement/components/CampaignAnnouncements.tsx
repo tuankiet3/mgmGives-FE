@@ -1,4 +1,5 @@
 import { formatDistanceToNow } from 'date-fns';
+import { enUS, vi } from 'date-fns/locale';
 import {
   ChevronLeft,
   ChevronRight,
@@ -8,19 +9,22 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Send,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { AnnouncementLikeButton, AnnouncementReplySection } from '@/features/announcement';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
 import { UserAvatar } from '@/shared/components/ui/UserAvatar';
 import { ROUTES } from '@/shared/constants/routes';
-import { cn } from '@/shared/utils/cn';
 import { formatDateTime, parseUTCDate } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
+import { getMediaUrl } from '@/shared/utils/media';
 import {
   useAnnouncementsQuery,
   useCreateAnnouncementMutation,
@@ -28,9 +32,7 @@ import {
 } from '../hooks';
 import type { Announcement, AudienceFilter } from '../types';
 import { AnnouncementEditorDialog } from './AnnouncementEditorDialog';
-import { AnnouncementLikeButton } from './AnnouncementLikeButton';
 import { AnnouncementMediaGrid } from './AnnouncementMediaGrid';
-import { AnnouncementReplySection } from './AnnouncementReplySection';
 import { AnnouncementShareDialog } from './AnnouncementShareDialog';
 
 const PAGE_SIZE = 5;
@@ -68,6 +70,10 @@ export function CampaignAnnouncements({
   campaignName: string;
   canManage: boolean;
 }) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+  const dateLocale = currentLang === 'vi' ? vi : enUS;
+
   const [page, setPage] = useState(0);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [expandedAnnouncementId, setExpandedAnnouncementId] = useState<number | null>(null);
@@ -98,32 +104,49 @@ export function CampaignAnnouncements({
     audienceFilter?: AudienceFilter | null;
     mediaIds?: number[];
   }) => {
-    await createAnnouncement.mutateAsync({
-      title: form.title,
-      content: form.content,
-      audienceFilter: form.audienceFilter,
-      mediaIds: form.mediaIds,
-    });
-    setPage(0);
-    setIsEditorOpen(false);
+    await createAnnouncement.mutateAsync(
+      {
+        title: form.title,
+        content: form.content,
+        audienceFilter: form.audienceFilter,
+        mediaIds: form.mediaIds,
+      },
+      {
+        onSuccess: () => {
+          toast.success(
+            currentLang === 'vi' ? 'Tạo thông báo thành công' : 'Announcement created successfully',
+          );
+          setIsEditorOpen(false);
+          setPage(0);
+        },
+      },
+    );
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!announcementToDelete) return;
-    await deleteAnnouncement.mutateAsync(announcementToDelete.id);
-    setAnnouncementToDelete(null);
+    deleteAnnouncement.mutate(announcementToDelete.id, {
+      onSuccess: () => {
+        toast.success(
+          currentLang === 'vi' ? 'Xóa thông báo thành công' : 'Announcement deleted successfully',
+        );
+        setAnnouncementToDelete(null);
+      },
+    });
   };
 
   return (
     <section className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Announcement</h2>
+          <h2 className="text-xl font-bold text-gray-900">
+            {currentLang === 'vi' ? 'Thông báo' : 'Announcement'}
+          </h2>
         </div>
         {canManage && (
           <Button type="button" onClick={openCreateDialog}>
             <Plus className="h-4 w-4" />
-            Post Announcement
+            {currentLang === 'vi' ? 'Đăng thông báo' : 'Post Announcement'}
           </Button>
         )}
       </div>
@@ -131,16 +154,22 @@ export function CampaignAnnouncements({
       {announcementsQuery.isLoading ? (
         <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-4 py-10 text-sm text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading announcements...
+          {currentLang === 'vi' ? 'Đang tải thông báo...' : 'Loading announcements...'}
         </div>
       ) : announcements.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-12 text-center">
           <Megaphone className="mx-auto mb-3 h-9 w-9 text-gray-300" />
-          <h3 className="text-sm font-semibold text-gray-900">No announcements yet</h3>
+          <h3 className="text-sm font-semibold text-gray-900">
+            {currentLang === 'vi' ? 'Chưa có thông báo nào' : 'No announcements yet'}
+          </h3>
           <p className="mt-1 text-sm text-gray-500">
             {canManage
-              ? 'Post the first campaign announcement.'
-              : 'Announcements from this campaign will appear here.'}
+              ? currentLang === 'vi'
+                ? 'Hãy đăng thông báo đầu tiên cho chiến dịch.'
+                : 'Post the first campaign announcement.'
+              : currentLang === 'vi'
+                ? 'Các thông báo từ chiến dịch này sẽ xuất hiện tại đây.'
+                : 'Announcements from this campaign will appear here.'}
           </p>
         </div>
       ) : (
@@ -174,7 +203,9 @@ export function CampaignAnnouncements({
                         <span className="shrink-0 font-bold text-gray-950">
                           {announcement.createdBy?.name || campaignName}
                         </span>
-                        <span className="shrink-0 text-gray-400">posted</span>
+                        <span className="shrink-0 text-gray-400">
+                          {currentLang === 'vi' ? 'đã đăng' : 'posted'}
+                        </span>
                         <Link
                           to={announcementPath}
                           className="min-w-0 max-w-full break-words font-semibold text-gray-800 hover:text-primary"
@@ -192,6 +223,7 @@ export function CampaignAnnouncements({
                     >
                       {formatDistanceToNow(parseUTCDate(announcement.createdAt), {
                         addSuffix: true,
+                        locale: dateLocale,
                       })}
                     </time>
 
@@ -218,7 +250,7 @@ export function CampaignAnnouncements({
                             >
                               <Link to={`${announcementPath}?edit=true`}>
                                 <Pencil className="h-4 w-4" />
-                                Edit
+                                {currentLang === 'vi' ? 'Chỉnh sửa' : 'Edit'}
                               </Link>
                             </Button>
                             <Button
@@ -229,7 +261,7 @@ export function CampaignAnnouncements({
                               className="h-9 w-full justify-start px-3 text-red-600 hover:bg-red-50 hover:text-red-700"
                             >
                               <Trash2 className="h-4 w-4" />
-                              Delete
+                              {currentLang === 'vi' ? 'Xóa' : 'Delete'}
                             </Button>
                           </PopoverContent>
                         </Popover>
@@ -239,13 +271,6 @@ export function CampaignAnnouncements({
 
                   <div className="relative mt-2">
                     <div
-                      className={cn(
-                        'prose prose-sm max-w-none break-words text-[15px] leading-7 text-gray-800 prose-p:my-2',
-                        'prose-img:mx-auto prose-img:my-3 prose-img:max-h-[300px] prose-img:w-auto prose-img:max-w-full prose-img:object-contain prose-img:rounded-lg prose-img:shadow-sm',
-                        '[&_video]:mx-auto [&_video]:my-3 [&_video]:max-h-[300px] [&_video]:w-auto [&_video]:max-w-full [&_video]:object-contain [&_video]:rounded-lg [&_video]:shadow-sm',
-                        "[&_[data-text-align='center']]:text-center [&_[data-text-align='right']]:text-right [&_[data-text-align='justify']]:text-justify",
-                        isCollapsed && 'max-h-[220px] overflow-hidden',
-                      )}
                       // biome-ignore lint/security/noDangerouslySetInnerHtml: Announcement content is sanitized before rendering.
                       dangerouslySetInnerHTML={{
                         __html: sanitizeAnnouncementContent(announcement.content),
@@ -295,7 +320,7 @@ export function CampaignAnnouncements({
                       title="Share"
                       onClick={() => setAnnouncementToShare(announcement)}
                     >
-                      <Send className="h-5 w-5" />
+                      <Share2 className="h-5 w-5" />
                     </button>
                   </div>
 
@@ -361,6 +386,10 @@ export function CampaignAnnouncements({
             : ''
         }
         announcementTitle={announcementToShare?.title ?? ''}
+        imageUrl={(() => {
+          const imgUrl = announcementToShare?.media?.find((m) => m.mediaType === 'IMAGE')?.url;
+          return imgUrl ? getMediaUrl(imgUrl) : undefined;
+        })()}
       />
 
       <Dialog

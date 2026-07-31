@@ -261,6 +261,64 @@
     }
   }
 
+  @keyframes heroFloat {
+    0%,
+    100% {
+      transform: translateY(0px) rotate(var(--rot, 0deg));
+    }
+    50% {
+      transform: translateY(-8px) rotate(var(--rot, 0deg));
+    }
+  }
+
+  @keyframes heroFloatReverse {
+    0%,
+    100% {
+      transform: translateY(0px) rotate(var(--rot, 0deg));
+    }
+    50% {
+      transform: translateY(8px) rotate(var(--rot, 0deg));
+    }
+  }
+
+  @keyframes heroPulseGlow {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.65;
+      transform: scale(1.06);
+    }
+  }
+
+  @keyframes textShimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  .animate-hero-float {
+    animation: heroFloat 5s ease-in-out infinite;
+  }
+
+  .animate-hero-float-reverse {
+    animation: heroFloatReverse 6s ease-in-out infinite;
+  }
+
+  .animate-pulse-glow {
+    animation: heroPulseGlow 4.5s ease-in-out infinite;
+  }
+
+  .animate-shimmer {
+    background-size: 200% auto;
+    animation: textShimmer 4s linear infinite;
+  }
+
   .landing-stat-sticker {
     position: relative;
     border: 1px solid #e3e6f0;

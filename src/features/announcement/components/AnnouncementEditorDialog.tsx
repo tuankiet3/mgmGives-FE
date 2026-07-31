@@ -1,5 +1,6 @@
 import { ImageIcon, Loader2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { deleteCampaignMedia, uploadCampaignMedia } from '@/features/campaign/api/campaignApi';
 import {
@@ -60,6 +61,8 @@ export function AnnouncementEditorDialog({
   onClose,
   onSubmit,
 }: AnnouncementEditorDialogProps) {
+  const { i18n } = useTranslation(['announcement', 'common', 'campaign']);
+  const currentLang = i18n.language;
   const [form, setForm] = useState<AnnouncementForm>(emptyForm);
   const [attachedMedias, setAttachedMedias] = useState<CampaignMedia[]>([]);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
@@ -162,20 +165,32 @@ export function AnnouncementEditorDialog({
     <Dialog
       isOpen={isOpen}
       onClose={onClose}
-      title={isEditing ? 'Edit Announcement' : 'Post Announcement'}
+      title={
+        isEditing
+          ? currentLang === 'vi'
+            ? 'Chỉnh sửa thông báo'
+            : 'Edit Announcement'
+          : currentLang === 'vi'
+            ? 'Tạo thông báo'
+            : 'Post Announcement'
+      }
       className="max-w-3xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="rounded-lg border border-orange-100 bg-orange-50 px-4 py-3 text-sm text-orange-900">
           {isEditing
-            ? `Updating an announcement for ${campaignName}.`
-            : `Posting an announcement to ${campaignName}.`}
+            ? currentLang === 'vi'
+              ? `Cập nhật thông báo cho ${campaignName}.`
+              : `Updating an announcement for ${campaignName}.`
+            : currentLang === 'vi'
+              ? `Đăng thông báo cho ${campaignName}.`
+              : `Posting an announcement to ${campaignName}.`}
         </div>
 
         <div>
           <div className="flex justify-between items-center mb-1.5">
             <Label htmlFor="announcement-title" required className="mb-0">
-              Title
+              {currentLang === 'vi' ? 'Tiêu đề' : 'Title'}
             </Label>
             <span className="text-xs text-gray-400 font-medium">
               {form.title.length} / {ANNOUNCEMENT_TITLE_LIMIT}
@@ -184,7 +199,7 @@ export function AnnouncementEditorDialog({
           <Input
             id="announcement-title"
             type="text"
-            placeholder="Important update..."
+            placeholder={currentLang === 'vi' ? 'Cập nhật quan trọng...' : 'Important update...'}
             value={form.title}
             onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
             maxLength={ANNOUNCEMENT_TITLE_LIMIT}
@@ -195,7 +210,7 @@ export function AnnouncementEditorDialog({
         <div>
           <div className="flex justify-between items-center mb-1.5">
             <Label htmlFor="announcement-content" required className="mb-0">
-              Content
+              {currentLang === 'vi' ? 'Nội dung' : 'Content'}
             </Label>
             <span className="text-xs text-gray-400 font-medium">{form.content.length} / 5000</span>
           </div>
@@ -203,7 +218,11 @@ export function AnnouncementEditorDialog({
             <RichTextEditor
               value={form.content}
               onChange={(value) => setForm((current) => ({ ...current, content: value }))}
-              placeholder="Write announcement content..."
+              placeholder={
+                currentLang === 'vi'
+                  ? 'Viết nội dung thông báo...'
+                  : 'Write announcement content...'
+              }
               disabled={isSaving}
             />
           </div>
@@ -212,25 +231,25 @@ export function AnnouncementEditorDialog({
         {!isEditing && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-gray-100 bg-gray-50/50 p-4">
             <Label className="text-sm font-semibold text-gray-900 mb-0 shrink-0">
-              Target Audience
+              {currentLang === 'vi' ? 'Đối tượng nhận' : 'Target Audience'}
             </Label>
             <div className="flex flex-wrap items-center gap-6 sm:ml-auto">
               <Checkbox
                 checked={form.audienceFilter.includeMembers}
                 onChange={(event) => updateAudience('includeMembers', event.target.checked)}
-                label="Members"
+                label={currentLang === 'vi' ? 'Thành viên' : 'Members'}
                 disabled={isSaving}
               />
               <Checkbox
                 checked={form.audienceFilter.includeFollowers}
                 onChange={(event) => updateAudience('includeFollowers', event.target.checked)}
-                label="Followers"
+                label={currentLang === 'vi' ? 'Người theo dõi' : 'Followers'}
                 disabled={isSaving}
               />
               <Checkbox
                 checked={form.audienceFilter.includeDonors}
                 onChange={(event) => updateAudience('includeDonors', event.target.checked)}
-                label="Donors"
+                label={currentLang === 'vi' ? 'Người ủng hộ' : 'Donors'}
                 disabled={isSaving}
               />
             </div>
@@ -241,7 +260,7 @@ export function AnnouncementEditorDialog({
         <div className="space-y-3 border-t border-gray-100 pt-4">
           <div className="flex items-center justify-between">
             <Label htmlFor="media-file-input" className="mb-0">
-              Media Attachments
+              {currentLang === 'vi' ? 'Tập tin đính kèm' : 'Media Attachments'}
             </Label>
             <Button
               type="button"
@@ -256,7 +275,7 @@ export function AnnouncementEditorDialog({
               ) : (
                 <ImageIcon className="h-4 w-4" />
               )}
-              Add media
+              {currentLang === 'vi' ? 'Thêm hình ảnh' : 'Add media'}
             </Button>
             <input
               ref={fileInputRef}
@@ -286,10 +305,20 @@ export function AnnouncementEditorDialog({
 
         <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-            Cancel
+            {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
           </Button>
           <Button type="submit" disabled={isSaving}>
-            {isSaving ? 'Saving...' : isEditing ? 'Save Changes' : 'Post Announcement'}
+            {isSaving
+              ? currentLang === 'vi'
+                ? 'Đang lưu...'
+                : 'Saving...'
+              : isEditing
+                ? currentLang === 'vi'
+                  ? 'Lưu thay đổi'
+                  : 'Save Changes'
+                : currentLang === 'vi'
+                  ? 'Đăng thông báo'
+                  : 'Post Announcement'}
           </Button>
         </div>
       </form>

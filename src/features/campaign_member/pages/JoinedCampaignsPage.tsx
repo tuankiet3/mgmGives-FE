@@ -1,12 +1,26 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { CampaignEmptyState, CampaignFilters, CampaignSearch } from '@/features/campaign';
 import { useCategories } from '@/features/category';
 import { Button } from '@/shared/components/ui/Button';
 import { JoinedCampaignCard } from '../components/JoinedCampaignCard';
 import { useJoinedCampaigns, useUnjoinCampaign } from '../hooks/hooks';
+
+const VALID_STATUSES = [
+  'ALL',
+  'DRAFT',
+  'PENDING',
+  'APPROVED',
+  'IN_PROGRESS',
+  'REJECTED',
+  'COMPLETED',
+] as const;
+
+type JoinedStatus = (typeof VALID_STATUSES)[number];
 
 const PAGE_SIZE = 9;
 
@@ -20,10 +34,19 @@ const skeletonItems = [
 ];
 
 export function JoinedCampaignsPage() {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawStatus = searchParams.get('status');
+  const statusParam: JoinedStatus =
+    rawStatus && VALID_STATUSES.includes(rawStatus as JoinedStatus)
+      ? (rawStatus as JoinedStatus)
+      : 'ALL';
+
   const [page, setPage] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<JoinedStatus>(statusParam);
   const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
 
@@ -66,9 +89,48 @@ export function JoinedCampaignsPage() {
     selectedCategoryIds.length > 0;
 
   function handleStatusChange(value: string) {
-    setStatusFilter(value);
+    const validValue = VALID_STATUSES.includes(value as JoinedStatus)
+      ? (value as JoinedStatus)
+      : 'ALL';
+    setStatusFilter(validValue);
     setPage(0);
+    setSearchParams(
+      (prev) => {
+        if (validValue === 'ALL') {
+          prev.delete('status');
+        } else {
+          prev.set('status', validValue);
+        }
+        return prev;
+      },
+      { replace: true },
+    );
   }
+
+  useEffect(() => {
+    const rawStatus = searchParams.get('status');
+    if (rawStatus && !VALID_STATUSES.includes(rawStatus as JoinedStatus)) {
+      setSearchParams(
+        (params) => {
+          params.delete('status');
+          return params;
+        },
+        { replace: true },
+      );
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
+    const rawStatus = searchParams.get('status');
+    const currentParam: JoinedStatus =
+      rawStatus && VALID_STATUSES.includes(rawStatus as JoinedStatus)
+        ? (rawStatus as JoinedStatus)
+        : 'ALL';
+    if (currentParam !== statusFilter) {
+      setStatusFilter(currentParam);
+      setPage(0);
+    }
+  }, [searchParams, statusFilter]);
 
   function handlePriorityChange(value: string) {
     setPriorityFilter(value);
@@ -129,20 +191,24 @@ export function JoinedCampaignsPage() {
 
             <div>
               <h2 className="text-lg font-semibold text-red-900">
-                Failed to load joined campaigns
+                {currentLang === 'vi'
+                  ? 'Không thể tải danh sách chiến dịch đã tham gia'
+                  : 'Failed to load joined campaigns'}
               </h2>
 
               <p className="mt-1 text-sm text-red-700">
-                Something went wrong while loading your joined campaigns.
+                {currentLang === 'vi'
+                  ? 'Đã xảy ra lỗi trong quá trình tải danh sách chiến dịch bạn tham gia.'
+                  : 'Something went wrong while loading your joined campaigns.'}
               </p>
 
               <button
                 type="button"
                 onClick={() => void refetch()}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 cursor-pointer"
               >
                 <RefreshCw className="h-4 w-4" />
-                Try again
+                {currentLang === 'vi' ? 'Thử lại' : 'Try again'}
               </button>
             </div>
           </div>
@@ -157,12 +223,20 @@ export function JoinedCampaignsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Joined Campaigns</h1>
-          <p className="mt-1 text-muted-foreground">Campaigns you are volunteering in.</p>
+          <h1 className="text-3xl font-bold tracking-tight">
+            {currentLang === 'vi' ? 'Chiến dịch đã tham gia' : 'Joined Campaigns'}
+          </h1>
+          <p className="mt-1 text-muted-foreground">
+            {currentLang === 'vi'
+              ? 'Các chiến dịch bạn đang tham gia tình nguyện.'
+              : 'Campaigns you are volunteering in.'}
+          </p>
         </div>
 
         <p className="text-sm text-muted-foreground">
-          {totalElements} campaign{totalElements === 1 ? '' : 's'}
+          {currentLang === 'vi'
+            ? `${totalElements} chiến dịch`
+            : `${totalElements} campaign${totalElements === 1 ? '' : 's'}`}
         </p>
       </div>
 
@@ -188,13 +262,21 @@ export function JoinedCampaignsPage() {
         <CampaignEmptyState
           title={
             hasActiveFilters
-              ? 'No campaigns match your filters'
-              : "You haven't joined any campaigns yet"
+              ? currentLang === 'vi'
+                ? 'Không có chiến dịch nào khớp với bộ lọc'
+                : 'No campaigns match your filters'
+              : currentLang === 'vi'
+                ? 'Bạn chưa tham gia chiến dịch nào'
+                : "You haven't joined any campaigns yet"
           }
           message={
             hasActiveFilters
-              ? 'Try adjusting your search or filters.'
-              : 'Campaigns you volunteer in will appear here.'
+              ? currentLang === 'vi'
+                ? 'Hãy thử điều chỉnh từ khóa hoặc bộ lọc của bạn.'
+                : 'Try adjusting your search or filters.'
+              : currentLang === 'vi'
+                ? 'Các chiến dịch bạn tham gia tình nguyện sẽ xuất hiện ở đây.'
+                : 'Campaigns you volunteer in will appear here.'
           }
         />
       ) : (
@@ -234,10 +316,10 @@ export function JoinedCampaignsPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.max(p - 1, 0))}
                 disabled={isFirstPage}
-                className="flex items-center gap-1"
+                className="flex items-center gap-1 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
-                Previous
+                {currentLang === 'vi' ? 'Trang trước' : 'Previous'}
               </Button>
 
               <div className="flex items-center gap-1.5">
@@ -247,7 +329,7 @@ export function JoinedCampaignsPage() {
                     variant={page === pageNum ? 'default' : 'outline'}
                     size="sm"
                     onClick={() => setPage(pageNum)}
-                    className="h-8 w-8 p-0 text-xs font-semibold"
+                    className="h-8 w-8 p-0 text-xs font-semibold cursor-pointer"
                   >
                     {pageNum + 1}
                   </Button>
@@ -259,9 +341,9 @@ export function JoinedCampaignsPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.min(p + 1, totalPages - 1))}
                 disabled={isLastPage}
-                className="flex items-center gap-1"
+                className="flex items-center gap-1 cursor-pointer"
               >
-                Next
+                {currentLang === 'vi' ? 'Trang sau' : 'Next'}
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>

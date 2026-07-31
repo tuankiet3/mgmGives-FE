@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import apiClient from '@/lib/apiClient';
@@ -184,6 +185,8 @@ export function LabelSelector({
   onDeleteBoardLabel,
   onCreateBoardLabel,
 }: LabelSelectorProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [editingLabel, setEditingLabel] = useState<BoardLabel | null>(null);
@@ -216,7 +219,9 @@ export function LabelSelector({
 
   const saveCreate = async () => {
     if (!tempTitle.trim()) {
-      toast.error('Label title is required.');
+      toast.error(
+        currentLang === 'vi' ? 'Tiêu đề nhãn không được để trống.' : 'Label title is required.',
+      );
       return;
     }
 
@@ -228,7 +233,9 @@ export function LabelSelector({
       onChange([...selectedIds, newLabel.id]);
       setIsCreating(false);
     } catch {
-      toast.error('Unable to create this label.');
+      toast.error(
+        currentLang === 'vi' ? 'Không thể tạo nhãn này.' : 'Unable to create this label.',
+      );
     }
   };
 
@@ -240,9 +247,11 @@ export function LabelSelector({
       onChange(selectedIds.filter((sid) => sid !== labelPendingDeletion.id));
       setEditingLabel(null);
       setLabelPendingDeletion(null);
-      toast.success('Label deleted.');
+      toast.success(currentLang === 'vi' ? 'Đã xóa nhãn.' : 'Label deleted.');
     } catch {
-      // The API mutation reports the failure; keep the confirmation dialog open for retry.
+      toast.error(
+        currentLang === 'vi' ? 'Không thể xóa nhãn này.' : 'Unable to delete this label.',
+      );
     } finally {
       setIsDeletingLabel(false);
     }
@@ -291,7 +300,9 @@ export function LabelSelector({
           {!editingLabel && !isCreating && (
             <div className="space-y-3">
               <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-800">Labels</span>
+                <span className="text-xs font-bold text-slate-800">
+                  {currentLang === 'vi' ? 'Nhãn' : 'Labels'}
+                </span>
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
@@ -305,7 +316,7 @@ export function LabelSelector({
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search labels..."
+                  placeholder={currentLang === 'vi' ? 'Tìm kiếm nhãn...' : 'Search labels...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full text-xs pl-8.5 pr-3 py-2.5 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/10 focus:border-primary shadow-2xs bg-slate-50/30 focus:bg-white transition-all duration-200"
@@ -368,7 +379,7 @@ export function LabelSelector({
                 onClick={startCreate}
                 className="w-full text-xs font-bold py-2 border border-slate-200 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors duration-150 cursor-pointer shadow-2xs"
               >
-                Create a new label
+                {currentLang === 'vi' ? 'Tạo nhãn mới' : 'Create a new label'}
               </button>
             </div>
           )}
@@ -385,7 +396,13 @@ export function LabelSelector({
                   ←
                 </button>
                 <span className="text-xs font-bold text-slate-800">
-                  {isCreating ? 'Create label' : 'Edit label'}
+                  {isCreating
+                    ? currentLang === 'vi'
+                      ? 'Tạo nhãn'
+                      : 'Create label'
+                    : currentLang === 'vi'
+                      ? 'Chỉnh sửa nhãn'
+                      : 'Edit label'}
                 </span>
                 <button
                   type="button"
@@ -416,12 +433,14 @@ export function LabelSelector({
                   htmlFor="label-title-edit"
                   className="text-[10px] font-bold text-slate-450 block uppercase tracking-wide"
                 >
-                  Title
+                  {currentLang === 'vi' ? 'Tiêu đề' : 'Title'}
                 </label>
                 <input
                   id="label-title-edit"
                   type="text"
-                  placeholder="Enter label title..."
+                  placeholder={
+                    currentLang === 'vi' ? 'Nhập tiêu đề nhãn...' : 'Enter label title...'
+                  }
                   value={tempTitle}
                   maxLength={255}
                   onChange={(e) => setTempTitle(e.target.value)}
@@ -431,7 +450,7 @@ export function LabelSelector({
 
               <div className="space-y-1">
                 <span className="text-[10px] font-bold text-slate-450 block uppercase tracking-wide">
-                  Select a color
+                  {currentLang === 'vi' ? 'Chọn màu sắc' : 'Select a color'}
                 </span>
                 <div className="grid grid-cols-5 gap-2 p-1.5 bg-slate-50 border border-slate-100 rounded-xl">
                   {TRELLO_COLORS.map((c) => {
@@ -462,7 +481,7 @@ export function LabelSelector({
                 onClick={() => setTempColor('#6b778c')}
                 className="w-full text-[10px] font-bold py-2 border border-slate-200 rounded-xl text-slate-500 hover:bg-slate-50 flex items-center justify-center gap-1 transition-colors duration-150 cursor-pointer shadow-2xs"
               >
-                <X className="h-3 w-3" /> Remove color
+                <X className="h-3 w-3" /> {currentLang === 'vi' ? 'Xóa màu sắc' : 'Remove color'}
               </button>
 
               <div className="flex justify-between items-center gap-2 pt-2 border-t border-slate-100">
@@ -470,9 +489,9 @@ export function LabelSelector({
                   type="button"
                   variant="outline"
                   onClick={back}
-                  className="text-xs px-3.5 py-1.5 rounded-lg border-slate-200"
+                  className="text-xs px-3.5 py-1.5 rounded-lg border-slate-200 cursor-pointer"
                 >
-                  Cancel
+                  {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
                 </Button>
                 <div className="flex gap-1.5">
                   {!isCreating && (
@@ -481,7 +500,7 @@ export function LabelSelector({
                       onClick={() => editingLabel && setLabelPendingDeletion(editingLabel)}
                       className="text-xs px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold cursor-pointer transition-colors"
                     >
-                      Delete
+                      {currentLang === 'vi' ? 'Xóa' : 'Delete'}
                     </button>
                   )}
                   <Button
@@ -489,7 +508,7 @@ export function LabelSelector({
                     onClick={isCreating ? saveCreate : saveEdit}
                     className="text-xs px-4 py-1.5 rounded-lg bg-primary hover:bg-primary/95 text-white cursor-pointer font-bold"
                   >
-                    Save
+                    {currentLang === 'vi' ? 'Lưu' : 'Save'}
                   </Button>
                 </div>
               </div>
@@ -500,13 +519,22 @@ export function LabelSelector({
       <Dialog
         isOpen={!!labelPendingDeletion}
         onClose={() => !isDeletingLabel && setLabelPendingDeletion(null)}
-        title="Delete label"
+        title={currentLang === 'vi' ? 'Xóa nhãn' : 'Delete label'}
         className="max-w-sm"
       >
         <div className="space-y-5 pt-1">
           <p className="text-sm leading-relaxed text-slate-600">
-            This will remove <strong>{labelPendingDeletion?.title}</strong> from all tasks. This
-            action cannot be undone.
+            {currentLang === 'vi' ? (
+              <>
+                Hành động này sẽ xóa nhãn <strong>{labelPendingDeletion?.title}</strong> khỏi tất cả
+                công việc. Hành động này không thể hoàn tác.
+              </>
+            ) : (
+              <>
+                This will remove <strong>{labelPendingDeletion?.title}</strong> from all tasks. This
+                action cannot be undone.
+              </>
+            )}
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -514,16 +542,23 @@ export function LabelSelector({
               variant="outline"
               disabled={isDeletingLabel}
               onClick={() => setLabelPendingDeletion(null)}
+              className="cursor-pointer"
             >
-              Cancel
+              {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
             </Button>
             <Button
               type="button"
               disabled={isDeletingLabel}
               onClick={() => void confirmDeleteLabel()}
-              className="bg-rose-600 text-white hover:bg-rose-700"
+              className="bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
             >
-              {isDeletingLabel ? 'Deleting...' : 'Delete'}
+              {isDeletingLabel
+                ? currentLang === 'vi'
+                  ? 'Đang xóa...'
+                  : 'Deleting...'
+                : currentLang === 'vi'
+                  ? 'Xóa'
+                  : 'Delete'}
             </Button>
           </div>
         </div>
@@ -549,6 +584,8 @@ export function MemberSelector({
   isOpen: controlledIsOpen,
   onOpenChange,
 }: MemberSelectorProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const isOpen = controlledIsOpen ?? uncontrolledIsOpen;
@@ -613,7 +650,9 @@ export function MemberSelector({
         <div className="absolute left-0 mt-1.5 w-72 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-150 shadow-[0_20px_50px_rgba(0,0,0,0.12)] p-4 z-[100] text-slate-800 animate-in fade-in zoom-in-95 duration-200">
           <div className="space-y-3.5">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-              <span className="text-xs font-bold text-slate-800">Members</span>
+              <span className="text-xs font-bold text-slate-800">
+                {currentLang === 'vi' ? 'Thành viên' : 'Members'}
+              </span>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
@@ -627,7 +666,7 @@ export function MemberSelector({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search members..."
+                placeholder={currentLang === 'vi' ? 'Tìm kiếm thành viên...' : 'Search members...'}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full text-xs pl-8.5 pr-3 py-2.5 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-primary/10 focus:border-primary shadow-2xs bg-slate-50/30 focus:bg-white transition-all duration-200"
@@ -637,7 +676,7 @@ export function MemberSelector({
             {/* Card members (assigned) */}
             <div className="space-y-1.5">
               <span className="text-[9px] font-extrabold text-slate-450 block uppercase tracking-wide">
-                Card members
+                {currentLang === 'vi' ? 'Thành viên trong thẻ' : 'Card members'}
               </span>
               {selectedMembers.length > 0 ? (
                 <div className="space-y-1 max-h-28 overflow-y-auto pr-0.5 custom-scrollbar">
@@ -665,7 +704,9 @@ export function MemberSelector({
                 </div>
               ) : (
                 <span className="text-[10px] text-slate-400 italic block pl-1">
-                  No members assigned yet
+                  {currentLang === 'vi'
+                    ? 'Chưa phân công thành viên nào'
+                    : 'No members assigned yet'}
                 </span>
               )}
             </div>
@@ -673,7 +714,7 @@ export function MemberSelector({
             {/* Board members (unassigned) */}
             <div className="space-y-1.5">
               <span className="text-[9px] font-extrabold text-slate-450 block uppercase tracking-wide">
-                Board members
+                {currentLang === 'vi' ? 'Thành viên trong bảng' : 'Board members'}
               </span>
               {unselectedMembers.length > 0 ? (
                 <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5 custom-scrollbar">
@@ -695,7 +736,13 @@ export function MemberSelector({
                           {user.fullName}
                         </span>
                         <span className="text-[9px] text-slate-400">
-                          {user.role === 'CAMPAIGN_ADMIN' ? 'Admin' : 'Volunteer'}
+                          {user.role === 'CAMPAIGN_ADMIN'
+                            ? currentLang === 'vi'
+                              ? 'Quản trị viên'
+                              : 'Admin'
+                            : currentLang === 'vi'
+                              ? 'Tình nguyện viên'
+                              : 'Volunteer'}
                         </span>
                       </div>
                     </div>
@@ -703,7 +750,9 @@ export function MemberSelector({
                 </div>
               ) : (
                 <span className="text-[10px] text-slate-400 italic block pl-1">
-                  No other members found
+                  {currentLang === 'vi'
+                    ? 'Không tìm thấy thành viên khác'
+                    : 'No other members found'}
                 </span>
               )}
             </div>
@@ -733,6 +782,8 @@ export function TaskBoard({
   isCampaignAdmin,
   currentUser,
 }: TaskBoardProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -1359,26 +1410,29 @@ export function TaskBoard({
     <div className="space-y-6">
       {/* ── Toolbar ─────────────────────────────────────────────────── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md py-4 px-5 rounded-2xl border border-slate-150/50 shadow-[0_8px_30px_rgba(0,0,0,0.02)] animate-in fade-in duration-300">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => navigate(ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaignId)))}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer"
+            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-all duration-200 active:scale-95 cursor-pointer shrink-0"
             title="Back to campaign detail"
           >
             <ArrowLeft className="h-4.5 w-4.5" />
           </button>
-          <div>
-            <span className="text-[10px] uppercase font-extrabold tracking-wider text-primary">
-              Campaign task board
+          <div className="min-w-0 flex-1">
+            <span className="text-[10px] uppercase font-extrabold tracking-wider text-primary block">
+              {currentLang === 'vi' ? 'Bảng công việc chiến dịch' : 'Campaign task board'}
             </span>
-            <h2 className="font-extrabold text-slate-800 text-base leading-snug line-clamp-1">
+            <h2
+              className="font-extrabold text-slate-800 text-base leading-snug truncate"
+              title={campaignTitle}
+            >
               {campaignTitle}
             </h2>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           {isCampaignAdmin && (
             <div className="flex bg-slate-100/80 p-0.5 rounded-xl border border-slate-200/50">
               {(['active', 'archived'] as TaskView[]).map((taskView) => (
@@ -1386,9 +1440,15 @@ export function TaskBoard({
                   key={taskView}
                   type="button"
                   onClick={() => setView(taskView)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all ${view === taskView ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${view === taskView ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                 >
-                  {taskView}
+                  {taskView === 'active'
+                    ? currentLang === 'vi'
+                      ? 'Đang hoạt động'
+                      : 'Active'
+                    : currentLang === 'vi'
+                      ? 'Đã lưu trữ'
+                      : 'Archived'}
                 </button>
               ))}
             </div>
@@ -1400,7 +1460,7 @@ export function TaskBoard({
               onClick={() => setFilterType('all')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer ${filterType === 'all' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
             >
-              <Filter className="h-3.5 w-3.5" /> All
+              <Filter className="h-3.5 w-3.5" /> {currentLang === 'vi' ? 'Tất cả' : 'All'}
             </button>
             <button
               type="button"
@@ -1408,7 +1468,8 @@ export function TaskBoard({
               onClick={() => setFilterType('my-tasks')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${filterType === 'my-tasks' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
             >
-              <Users className="h-3.5 w-3.5" /> My tasks
+              <Users className="h-3.5 w-3.5" />{' '}
+              {currentLang === 'vi' ? 'Công việc của tôi' : 'My tasks'}
             </button>
           </div>
           <button
@@ -1423,7 +1484,13 @@ export function TaskBoard({
             }`}
           >
             <Accessibility className="h-3.5 w-3.5" />
-            {isColorblindMode ? 'Colour-blind on' : 'Colour-blind'}
+            {isColorblindMode
+              ? currentLang === 'vi'
+                ? 'Màu hỗ trợ'
+                : 'Colour-blind on'
+              : currentLang === 'vi'
+                ? 'Màu hỗ trợ'
+                : 'Colour-blind'}
           </button>
 
           {/* Create task button */}
@@ -1437,7 +1504,7 @@ export function TaskBoard({
               }}
               className="flex items-center gap-1.5 bg-primary hover:bg-primary/95 text-white font-bold py-2 px-3.5 rounded-xl shadow-md hover:shadow-lg transition-all duration-200 active:scale-[0.97] text-xs cursor-pointer"
             >
-              <Plus className="h-4 w-4" /> Create Task
+              <Plus className="h-4 w-4" /> {currentLang === 'vi' ? 'Tạo công việc' : 'Create Task'}
             </button>
           )}
         </div>
@@ -1523,7 +1590,7 @@ export function TaskBoard({
           setIsCreateDialogOpen(false);
           setActivePicker(null);
         }}
-        title="Create New Task"
+        title={currentLang === 'vi' ? 'Tạo công việc mới' : 'Create New Task'}
         className="max-w-2xl md:max-w-3xl !overflow-visible"
       >
         <form onSubmit={handleCreateTask} noValidate className="space-y-6 pt-2">
@@ -1535,13 +1602,18 @@ export function TaskBoard({
                   htmlFor="new-summary"
                   className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block"
                 >
-                  Task title <span className="text-rose-500">*</span>
+                  {currentLang === 'vi' ? 'TIÊU ĐỀ CÔNG VIỆC' : 'Task title'}{' '}
+                  <span className="text-rose-500">*</span>
                 </label>
                 <input
                   id="new-summary"
                   type="text"
                   required
-                  placeholder="Enter a short task title..."
+                  placeholder={
+                    currentLang === 'vi'
+                      ? 'Nhập tiêu đề công việc ngắn gọn...'
+                      : 'Enter a short task title...'
+                  }
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
                   className="w-full text-sm font-semibold px-4 py-3 border border-slate-200/80 rounded-2xl focus:outline-hidden focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all shadow-2xs bg-slate-50/20 focus:bg-white"
@@ -1549,12 +1621,16 @@ export function TaskBoard({
               </div>
               <div className="space-y-1.5">
                 <span className="text-xs font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Description
+                  {currentLang === 'vi' ? 'MÔ TẢ' : 'Description'}
                 </span>
                 <RichTextEditor
                   value={newDescription}
                   onChange={setNewDescription}
-                  placeholder="Describe the steps required for this task..."
+                  placeholder={
+                    currentLang === 'vi'
+                      ? 'Mô tả các bước cần thực hiện cho công việc này...'
+                      : 'Describe the steps required for this task...'
+                  }
                 />
               </div>
             </div>
@@ -1563,7 +1639,7 @@ export function TaskBoard({
             <div className="space-y-5 bg-slate-50/50 p-5 rounded-2xl border border-slate-150/40">
               <div className="space-y-1.5">
                 <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Labels
+                  {currentLang === 'vi' ? 'NHÃN' : 'Labels'}
                 </span>
                 <LabelSelector
                   selectedIds={selectedLabelIds}
@@ -1579,7 +1655,7 @@ export function TaskBoard({
               </div>
               <div className="space-y-1.5">
                 <span className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block">
-                  Assignees
+                  {currentLang === 'vi' ? 'NGƯỜI THỰC HIỆN' : 'Assignees'}
                 </span>
                 <MemberSelector
                   selectedIds={selectedAssigneeIds}
@@ -1594,7 +1670,7 @@ export function TaskBoard({
                   htmlFor="new-due-date"
                   className="text-[10px] font-extrabold text-slate-450 tracking-wider uppercase block"
                 >
-                  Due date
+                  {currentLang === 'vi' ? 'HẠN HOÀN THÀNH' : 'Due date'}
                 </label>
                 <input
                   id="new-due-date"
@@ -1624,14 +1700,20 @@ export function TaskBoard({
               }}
               className="text-xs px-5 py-2.5 rounded-xl border-slate-250 font-bold cursor-pointer active:scale-95"
             >
-              Cancel
+              {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
             </Button>
             <Button
               type="submit"
               disabled={createTaskMutation.isPending}
               className="text-xs px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white font-bold cursor-pointer active:scale-95 shadow-md shadow-primary/10"
             >
-              {createTaskMutation.isPending ? 'Creating...' : 'Create Task'}
+              {createTaskMutation.isPending
+                ? currentLang === 'vi'
+                  ? 'Đang tạo...'
+                  : 'Creating...'
+                : currentLang === 'vi'
+                  ? 'Tạo công việc'
+                  : 'Create Task'}
             </Button>
           </div>
         </form>

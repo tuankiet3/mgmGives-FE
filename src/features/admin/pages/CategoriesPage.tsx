@@ -1,11 +1,18 @@
-import { Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { Archive, Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CategoryModal, useCategoryMutations, useCategoryQuery } from '@/features/admin';
 
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/Select';
 import {
   Table,
   TableBody,
@@ -18,6 +25,8 @@ import { checkCategoryDeletion } from '../api';
 import type { AdminCategoryResponse } from '../types';
 
 export default function CategoriesPage() {
+  const { t, i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const {
     categories,
     isLoading,
@@ -33,21 +42,46 @@ export default function CategoriesPage() {
     refetch,
   } = useCategoryQuery();
 
-  const { handleRestore, handleDeleteConfirm, handleSaveCategory } = useCategoryMutations({
+  const {
+    handleRestore,
+    handleDeleteConfirm,
+    handlePermanentDeleteConfirm,
+    handleSaveCategory,
+    isMutating,
+  } = useCategoryMutations({
     onSuccess: refetch,
   });
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<AdminCategoryResponse | null>(null);
   const [categoryToDelete, setCategoryToDelete] = useState<AdminCategoryResponse | null>(null);
+  const [categoryToPermanentDelete, setCategoryToPermanentDelete] =
+    useState<AdminCategoryResponse | null>(null);
   const [categoryToRestore, setCategoryToRestore] = useState<{ id: number; name: string } | null>(
     null,
   );
+
+  const categoryToDeleteRef = useRef<AdminCategoryResponse | null>(null);
+  if (categoryToDelete) categoryToDeleteRef.current = categoryToDelete;
+  const activeCategoryToDelete = categoryToDelete || categoryToDeleteRef.current;
+
+  const categoryToRestoreRef = useRef<{ id: number; name: string } | null>(null);
+  if (categoryToRestore) categoryToRestoreRef.current = categoryToRestore;
+  const activeCategoryToRestore = categoryToRestore || categoryToRestoreRef.current;
+
+  // Transition-safe name state helpers to avoid flickering empty strings during modal closing animation
+  const [permanentDeleteName, setPermanentDeleteName] = useState('');
+
   const [deleteCheckLoading, setDeleteCheckLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteCheckData, setDeleteCheckData] = useState<{
     assignedCampaignsCount: number;
     onlyCategoryCampaignsCount: number;
   } | null>(null);
+
+  const deleteCheckDataRef = useRef<typeof deleteCheckData>(null);
+  if (deleteCheckData) deleteCheckDataRef.current = deleteCheckData;
+  const activeDeleteCheckData = deleteCheckData || deleteCheckDataRef.current;
 
   const handleOpenAdd = () => {
     setEditingCategory(null);
@@ -61,6 +95,9 @@ export default function CategoriesPage() {
 
   const handleOpenDelete = async (category: AdminCategoryResponse) => {
     setCategoryToDelete(category);
+    setDeleteCheckData(null);
+    deleteCheckDataRef.current = null;
+    setDeleteError(null);
     setDeleteCheckLoading(true);
     try {
       const response = await checkCategoryDeletion(category.id);
@@ -68,7 +105,24 @@ export default function CategoriesPage() {
         setDeleteCheckData(response.result);
       }
     } catch {
-      toast.error('Failed to retrieve category usage statistics');
+      // Silently catch to satisfy user request of removing the toast error
+    } finally {
+      setDeleteCheckLoading(false);
+    }
+  };
+
+  const handleOpenPermanentDelete = async (category: AdminCategoryResponse) => {
+    setCategoryToPermanentDelete(category);
+    setPermanentDeleteName(category.name);
+    setDeleteCheckData(null);
+    setDeleteCheckLoading(true);
+    try {
+      const response = await checkCategoryDeletion(category.id);
+      if (response.success && response.result) {
+        setDeleteCheckData(response.result);
+      }
+    } catch {
+      // Silently catch
     } finally {
       setDeleteCheckLoading(false);
     }
@@ -84,17 +138,17 @@ export default function CategoriesPage() {
       {/* Header Section */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900">Categories</h1>
-          <p className="text-gray-500 mt-1">
-            Curate the campaign taxonomy employees see when browsing and creating campaigns.
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+            {t('categoryTable.title')}
+          </h1>
+          <p className="text-gray-500 mt-1">{t('categoryTable.subtitle')}</p>
         </div>
         <Button
           onClick={handleOpenAdd}
           className="bg-blue-600 hover:bg-blue-700 text-white shrink-0"
         >
           <Plus className="h-4 w-4 mr-2" />
-          New category
+          {t('categoryTable.addCategory')}
         </Button>
       </div>
 
@@ -106,7 +160,11 @@ export default function CategoriesPage() {
             <Search className="h-4 w-4 text-gray-400" />
           </div>
           <Input
-            placeholder="Search by name or description..."
+            placeholder={
+              currentLang === 'vi'
+                ? 'Tìm kiếm theo tên hoặc mô tả...'
+                : 'Search by name or description...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 pr-10 w-full bg-white"
@@ -124,33 +182,42 @@ export default function CategoriesPage() {
 
         {/* Status Filter */}
         <div className="w-full sm:w-48 shrink-0">
-          <select
+          <Select
             value={showDeleted ? 'Deleted' : 'Active'}
-            onChange={(e) => setShowDeleted(e.target.value === 'Deleted')}
-            className="w-full h-11 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors cursor-pointer"
+            onValueChange={(val) => setShowDeleted(val === 'Deleted')}
+            modal={false}
           >
-            <option value="Active">Active</option>
-            <option value="Deleted">Deleted</option>
-          </select>
+            <SelectTrigger className="h-11 bg-white border-gray-200 text-sm text-gray-900">
+              <SelectValue placeholder={currentLang === 'vi' ? 'Trạng thái' : 'Status'} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Active">{t('categoryTable.activeCategories')}</SelectItem>
+              <SelectItem value="Deleted">{t('categoryTable.deletedCategories')}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-lg border shadow-sm">
+      <div
+        className={`bg-white rounded-lg border shadow-sm transition-opacity duration-200 ${isMutating ? 'pointer-events-none opacity-60' : ''}`}
+      >
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Category Name</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead className="text-center">Campaigns</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t('categoryTable.categoryName')}</TableHead>
+              <TableHead>{t('categoryTable.description')}</TableHead>
+              <TableHead className="text-center">{t('categoryTable.campaignCount')}</TableHead>
+              <TableHead className="text-center">
+                {currentLang === 'vi' ? 'Thao tác' : 'Actions'}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={4} className="h-48 text-center text-gray-500">
-                  Loading categories...
+                  {currentLang === 'vi' ? 'Đang tải danh mục...' : 'Loading categories...'}
                 </TableCell>
               </TableRow>
             ) : categories.length > 0 ? (
@@ -168,23 +235,34 @@ export default function CategoriesPage() {
                   <TableCell className="text-center text-gray-500 font-medium">
                     {category.campaignsCount ?? 0}
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
+                  <TableCell className="text-center">
+                    <div className="flex justify-center gap-2">
                       {category.deletedAt ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleRestore(category.id)}
-                          title="Restore Category"
-                        >
-                          <RotateCcw className="h-4 w-4 text-blue-600 hover:text-blue-700" />
-                        </Button>
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRestore(category.id)}
+                            title="Restore Category"
+                          >
+                            <RotateCcw className="h-4 w-4 text-blue-600 hover:text-blue-700" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenPermanentDelete(category)}
+                            title="Delete Permanently"
+                          >
+                            <Trash2 className="h-4 w-4 text-gray-500 hover:text-red-600" />
+                          </Button>
+                        </>
                       ) : (
                         <>
                           <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleOpenEdit(category)}
+                            title="Edit Category"
                           >
                             <Pencil className="h-4 w-4 text-gray-500 hover:text-blue-600" />
                           </Button>
@@ -192,8 +270,9 @@ export default function CategoriesPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleOpenDelete(category)}
+                            title="Archive Category"
                           >
-                            <Trash2 className="h-4 w-4 text-gray-500 hover:text-red-600" />
+                            <Archive className="h-4 w-4 text-gray-500 hover:text-red-600" />
                           </Button>
                         </>
                       )}
@@ -301,45 +380,60 @@ export default function CategoriesPage() {
           const res = await handleSaveCategory(editingCategory, data);
           if (res?.success) {
             closeAddEdit();
-            return true;
+            return { success: true };
           } else if (res?.isDeletedCollision && res?.deletedId !== undefined) {
             setCategoryToRestore({ id: res.deletedId, name: res.name || '' });
-            closeAddEdit();
-            return true;
+            return {
+              success: false,
+              message: `Category with name '${res.name}' already exists in archives.`,
+            };
           }
-          return false;
+          return { success: false, message: res?.message };
         }}
       />
 
-      {/* Delete Confirmation Modal */}
+      {/* Archive Confirmation Modal */}
       <Dialog
         isOpen={categoryToDelete !== null}
         onClose={() => {
           setCategoryToDelete(null);
           setDeleteCheckData(null);
+          setDeleteError(null);
         }}
-        title="Delete Category"
+        title="Archive Category"
       >
         <div className="mt-2 space-y-4">
           <p className="text-sm text-gray-500">
-            Are you sure you want to delete the category{' '}
-            <span className="font-semibold text-gray-900">"{categoryToDelete?.name}"</span>?
+            Are you sure you want to archive the category{' '}
+            <span className="font-semibold text-gray-900">"{activeCategoryToDelete?.name}"</span>?
           </p>
+
+          {deleteError && (
+            <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs font-semibold text-red-700">
+              {deleteError}
+            </div>
+          )}
 
           {deleteCheckLoading ? (
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-center">
               <p className="text-xs text-amber-700 animate-pulse">Checking category usage...</p>
             </div>
-          ) : deleteCheckData ? (
+          ) : activeDeleteCheckData && activeDeleteCheckData.assignedCampaignsCount > 0 ? (
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800 space-y-2">
               <p className="font-semibold flex items-center gap-1.5 text-amber-900">⚠️ Warning:</p>
               <p className="leading-relaxed">
                 This category is assigned to{' '}
-                <span className="font-bold">{deleteCheckData.assignedCampaignsCount}</span>{' '}
+                <span className="font-bold">{activeDeleteCheckData.assignedCampaignsCount}</span>{' '}
                 campaigns, and is the only category for{' '}
-                <span className="font-bold">{deleteCheckData.onlyCategoryCampaignsCount}</span>{' '}
+                <span className="font-bold">
+                  {activeDeleteCheckData.onlyCategoryCampaignsCount}
+                </span>{' '}
                 campaigns.
               </p>
+            </div>
+          ) : activeDeleteCheckData && activeDeleteCheckData.assignedCampaignsCount === 0 ? (
+            <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">
+              This category is not assigned to any active campaigns and can be safely deleted.
             </div>
           ) : null}
         </div>
@@ -350,7 +444,6 @@ export default function CategoriesPage() {
             variant="outline"
             onClick={() => {
               setCategoryToDelete(null);
-              setDeleteCheckData(null);
             }}
           >
             Cancel
@@ -358,12 +451,85 @@ export default function CategoriesPage() {
           <Button
             type="button"
             variant="destructive"
-            disabled={deleteCheckLoading}
-            onClick={async () => {
-              if (categoryToDelete) {
-                await handleDeleteConfirm(categoryToDelete.id);
-                setCategoryToDelete(null);
+            disabled={deleteCheckLoading || isMutating}
+            onClick={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!categoryToDelete) return;
+              const id = categoryToDelete.id;
+              // Close dialog immediately to prevent ghost clicks
+              setCategoryToDelete(null);
+              await handleDeleteConfirm(id);
+            }}
+          >
+            Archive
+          </Button>
+        </div>
+      </Dialog>
+
+      {/* Permanent Delete Confirmation Modal */}
+      <Dialog
+        isOpen={categoryToPermanentDelete !== null}
+        onClose={() => {
+          setCategoryToPermanentDelete(null);
+          setDeleteCheckData(null);
+        }}
+        title="Delete Category Permanently"
+      >
+        <div className="mt-2 space-y-4">
+          <p className="text-sm text-gray-500">
+            Are you sure you want to permanently delete the category{' '}
+            <span className="font-semibold text-gray-900">"{permanentDeleteName}"</span>? This
+            action cannot be undone.
+          </p>
+
+          {deleteCheckLoading ? (
+            <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-center">
+              <p className="text-xs text-amber-700 animate-pulse">Checking category usage...</p>
+            </div>
+          ) : deleteCheckData && deleteCheckData.assignedCampaignsCount > 0 ? (
+            <div className="rounded-lg bg-red-50 border border-red-200 p-4 text-sm text-red-800 space-y-2">
+              <p className="font-semibold flex items-center gap-1.5 text-red-900">
+                ⚠️ Cannot Delete:
+              </p>
+              <p className="leading-relaxed">
+                This category is currently assigned to{' '}
+                <span className="font-bold">{deleteCheckData.assignedCampaignsCount}</span>{' '}
+                campaigns. You must reassign or remove this category from those campaigns before it
+                can be permanently deleted.
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex justify-end gap-3 mt-6 pt-4 border-t">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setCategoryToPermanentDelete(null);
+              setDeleteCheckData(null);
+              setDeleteError(null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={
+              deleteCheckLoading ||
+              isMutating ||
+              (deleteCheckData !== null && deleteCheckData.assignedCampaignsCount > 0)
+            }
+            onClick={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (categoryToPermanentDelete) {
+                const id = categoryToPermanentDelete.id;
+                setCategoryToPermanentDelete(null);
                 setDeleteCheckData(null);
+                await handlePermanentDeleteConfirm(id);
               }
             }}
           >
@@ -381,8 +547,9 @@ export default function CategoriesPage() {
         <div className="mt-2 space-y-4">
           <p className="text-sm text-gray-500">
             A category named{' '}
-            <span className="font-semibold text-gray-900">"{categoryToRestore?.name}"</span> already
-            exists in the archives. Would you like to restore it instead of creating a new one?
+            <span className="font-semibold text-gray-900">"{activeCategoryToRestore?.name}"</span>{' '}
+            already exists in the archives. Would you like to restore it instead of creating a new
+            one?
           </p>
         </div>
 
@@ -392,10 +559,14 @@ export default function CategoriesPage() {
           </Button>
           <Button
             type="button"
-            onClick={async () => {
+            onClick={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
               if (categoryToRestore) {
-                await handleRestore(categoryToRestore.id);
+                const id = categoryToRestore.id;
                 setCategoryToRestore(null);
+                closeAddEdit();
+                await handleRestore(id);
               }
             }}
           >

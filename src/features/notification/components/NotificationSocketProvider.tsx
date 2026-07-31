@@ -99,8 +99,6 @@ function invalidateRelatedQueries(notification: NotificationPayload, queryClient
       break;
 
     case 'ANNOUNCEMENT_REPLY':
-      queryClient.invalidateQueries({ queryKey: ['announcement-replies'] });
-      queryClient.invalidateQueries({ queryKey: ['announcement-reply-context'] });
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
       break;
 

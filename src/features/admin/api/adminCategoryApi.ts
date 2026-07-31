@@ -9,29 +9,16 @@ import type {
 } from '../types';
 
 export interface GetCategoriesParams {
-  showDeleted?: boolean;
   search?: string;
+  status?: string;
   page?: number;
   size?: number;
-  sort?: string;
-}
-
-export interface CategoryDeleteCheckResponse {
-  assignedCampaignsCount: number;
-  onlyCategoryCampaignsCount: number;
 }
 
 export const getCategories = async (params?: GetCategoriesParams) => {
   const response = await apiClient.get<ApiResponse<PageResponse<AdminCategoryResponse>>>(
     API_ENDPOINTS.ADMIN_CATEGORIES.BASE,
     { params },
-  );
-  return response.data;
-};
-
-export const getCategoryById = async (id: number) => {
-  const response = await apiClient.get<ApiResponse<AdminCategoryResponse>>(
-    `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}`,
   );
   return response.data;
 };
@@ -67,8 +54,18 @@ export const restoreCategory = async (id: number) => {
 };
 
 export const checkCategoryDeletion = async (id: number) => {
-  const response = await apiClient.get<ApiResponse<CategoryDeleteCheckResponse>>(
-    `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}/delete-check`,
+  const response = await apiClient.get<
+    ApiResponse<{
+      assignedCampaignsCount: number;
+      onlyCategoryCampaignsCount: number;
+    }>
+  >(`${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}/delete-check`);
+  return response.data;
+};
+
+export const permanentDeleteCategory = async (id: number) => {
+  const response = await apiClient.delete<ApiResponse<void>>(
+    `${API_ENDPOINTS.ADMIN_CATEGORIES.BASE}/${id}/permanent`,
   );
   return response.data;
 };

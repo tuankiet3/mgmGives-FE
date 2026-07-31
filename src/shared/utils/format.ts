@@ -1,12 +1,18 @@
+import i18n from '@/i18n';
+
 /**
- * Formats a number (or numeric string) with commas as thousand separators.
- * Example: 50000000 -> "50,000,000"
+ * Formats a number (or numeric string) with commas as thousand separators based on current locale.
+ * Example: 50000000 -> "50,000,000" (en) or "50.000.000" (vi)
  */
-export const formatNumberWithCommas = (value: string | number | null | undefined): string => {
+export const formatNumberWithCommas = (
+  value: string | number | null | undefined,
+  locale?: string,
+): string => {
   if (value === null || value === undefined || value === '') return '';
   const cleanValue = typeof value === 'number' ? value.toString() : value.replace(/\D/g, '');
   if (!cleanValue) return '';
-  return new Intl.NumberFormat('en-US').format(Number.parseInt(cleanValue, 10));
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  return new Intl.NumberFormat(currentLocale).format(Number.parseInt(cleanValue, 10));
 };
 
 /**
@@ -22,9 +28,6 @@ export const parseNumberFromCommas = (value: string | null | undefined): number 
 
 /**
  * Safely parses a date representation from the backend.
- * Since the backend stores date-time in UTC and serializes LocalDateTime without a timezone offset (e.g. "2026-07-16T09:54:10"),
- * JS new Date() would interpret it as local time. By appending 'Z' to ISO strings that lack offsets,
- * we force JS to parse them as UTC, which then automatically formats/displays in the user's local timezone.
  */
 export const parseUTCDate = (date: string | number | Date | null | undefined): Date => {
   if (!date) return new Date();
@@ -33,8 +36,6 @@ export const parseUTCDate = (date: string | number | Date | null | undefined): D
 
   let dateStr = date.trim();
 
-  // Check if it looks like an ISO date-time string (e.g. has 'T' or a space and time components)
-  // and does not end with 'Z', '+XX:XX', '-XX:XX', 'GMT', etc.
   const hasTime = dateStr.includes('T') || (dateStr.includes(' ') && /\d{2}:\d{2}/.test(dateStr));
   const hasTimezone = /[Zz]$|GMT|[+-]\d{2}(:?\d{2})?$/.test(dateStr);
 
@@ -49,28 +50,31 @@ export const parseUTCDate = (date: string | number | Date | null | undefined): D
 };
 
 /**
- * Formats a date string as a short date.
- * Example: "2026-07-06" -> "06 Jul 2026"
+ * Formats a date string as a short date respecting active locale.
+ * Example: "2026-07-06" -> "06 Jul 2026" (en-US) or "06 thg 7, 2026" (vi-VN)
  */
-export const formatDate = (date: string): string =>
-  parseUTCDate(date).toLocaleDateString('en-US', {
+export const formatDate = (date: string, locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  return parseUTCDate(date).toLocaleDateString(currentLocale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   });
+};
 
 /**
- * Formats a date string as a short date with time.
- * Example: "2026-07-06T10:30:00" -> "06 Jul 2026, 10:30 AM"
+ * Formats a date string as a short date with time respecting active locale.
  */
-export const formatDateTime = (date: string): string =>
-  parseUTCDate(date).toLocaleString('en-US', {
+export const formatDateTime = (date: string, locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  return parseUTCDate(date).toLocaleString(currentLocale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   });
+};
 
 /**
  * Converts an enum-like value to a readable label.

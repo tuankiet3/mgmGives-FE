@@ -1,5 +1,5 @@
 export type CampaignStatus = 'PENDING' | 'APPROVED' | 'IN_PROGRESS' | 'REJECTED' | 'COMPLETED';
-export type CampaignPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+export type CampaignPriority = 'NORMAL' | 'HIGH' | 'URGENT';
 
 export interface CategoryResponse {
   id: number;

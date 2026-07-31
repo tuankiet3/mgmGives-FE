@@ -1,8 +1,12 @@
-import { formatDistanceToNow } from 'date-fns';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import type React from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { parseUTCDate } from '@/shared/utils/format';
+import {
+  localizeNotificationMessage,
+  localizeNotificationTitle,
+  localizeTimeAgo,
+} from '@/shared/utils/localizeContent';
 import { navigateNotification } from '@/shared/utils/navigation';
 import {
   useDeleteNotificationMutation,
@@ -43,6 +47,7 @@ function getNotificationIcon(type: string): string {
 }
 
 export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onClose }) => {
+  const { t, i18n } = useTranslation('notification');
   const navigate = useNavigate();
 
   const { data, isLoading } = useNotificationsQuery(0, 5);
@@ -72,7 +77,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
   return (
     <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl py-1 z-50 ring-1 ring-black/5 border border-gray-100 divide-y divide-gray-100 overflow-hidden">
       <div className="px-4 py-2.5 flex justify-between items-center bg-gray-50/50">
-        <h3 className="text-sm font-semibold text-gray-900">Notifications</h3>
+        <h3 className="text-sm font-semibold text-gray-900">{t('title')}</h3>
         <button
           type="button"
           onClick={handleMarkAllRead}
@@ -80,20 +85,20 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
           disabled={markAllReadMutation.isPending}
         >
           <Check className="w-3.5 h-3.5 mr-1" />
-          Mark all as read
+          {t('markAllAsRead')}
         </button>
       </div>
 
       <div className="max-h-[350px] overflow-y-auto divide-y divide-gray-100">
         {isLoading ? (
           <div className="px-4 py-8 text-sm text-gray-500 text-center flex flex-col items-center justify-center">
-            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2"></div>
+            <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mb-2" />
             Loading...
           </div>
         ) : data?.content.length === 0 ? (
           <div className="px-4 py-8 text-center text-gray-400 flex flex-col items-center justify-center">
             <Bell className="w-8 h-8 mb-2 text-gray-300 stroke-[1.5]" />
-            <p className="text-sm font-medium">No notifications yet</p>
+            <p className="text-sm font-medium">{t('noNotifications')}</p>
           </div>
         ) : (
           <div>
@@ -123,7 +128,8 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
                           : 'font-semibold text-gray-900'
                       }`}
                     >
-                      {getNotificationIcon(notification.type)} {notification.title}
+                      {getNotificationIcon(notification.type)}{' '}
+                      {localizeNotificationTitle(notification.title, i18n.language)}
                     </p>
                     <p
                       className={`text-sm mt-0.5 line-clamp-2 ${
@@ -132,12 +138,10 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
                           : 'font-medium text-gray-700'
                       }`}
                     >
-                      {notification.message}
+                      {localizeNotificationMessage(notification.message, i18n.language)}
                     </p>
                     <p className="text-[11px] text-gray-400 mt-1 font-medium">
-                      {formatDistanceToNow(parseUTCDate(notification.createdAt), {
-                        addSuffix: true,
-                      })}
+                      {localizeTimeAgo(notification.createdAt, i18n.language)}
                     </p>
                   </div>
                 </button>
@@ -168,7 +172,7 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onCl
             }}
             className="w-full py-1.5 text-xs text-blue-600 hover:text-blue-800 hover:bg-blue-50/50 rounded-lg transition-colors font-semibold cursor-pointer text-center"
           >
-            Load more
+            {t('loadMore')}
           </button>
         </div>
       )}

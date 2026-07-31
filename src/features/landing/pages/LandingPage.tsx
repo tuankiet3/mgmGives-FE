@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRight,
   ArrowUp,
+  Award,
   CalendarDays,
   CheckCircle2,
   ChevronDown,
@@ -20,12 +21,11 @@ import {
   MapPin,
   Search,
   Sparkles,
-  Target,
   Users,
   Waves,
 } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import heroImage from '@/assets/portfolio/charity-hero.svg';
 import causeImageOne from '@/assets/portfolio/charity-hero.svg';
 import storyImage from '@/assets/portfolio/community-support.svg';
@@ -112,6 +112,13 @@ const features = [
     description:
       'One click drafts the campaign result report, and every donor gets a thank-you note written around what they actually gave.',
     tone: 'bg-violet-50 text-violet-600',
+  },
+  {
+    icon: Award,
+    title: 'Personal impact tracking',
+    description:
+      'Keep track of your total contributions, collect milestones, download verified donation receipts, and review your giving history anytime.',
+    tone: 'bg-teal-50 text-teal-600',
   },
 ];
 
@@ -229,6 +236,7 @@ const publicCampaignDetailPath = (id: string | number) =>
 
 const CAMPAIGNS_PER_PAGE = 6;
 const CATEGORIES_PER_PAGE = 8;
+const CATEGORY_DIALOG_CAMPAIGNS_PER_PAGE = 6;
 
 const scrollToSection = (hash: string) => {
   const target = document.querySelector<HTMLElement>(hash);
@@ -253,12 +261,40 @@ const getCampaignMeta = (campaign: Campaign) => {
   return `${diffDays} day${diffDays === 1 ? '' : 's'} left`;
 };
 
+const getCampaignStatusLabel = (campaign: Campaign) => {
+  switch (campaign.status) {
+    case 'COMPLETED':
+      return 'Completed';
+    case 'IN_PROGRESS':
+      return 'In progress';
+    case 'APPROVED':
+      return 'Approved';
+    default:
+      return getCampaignMeta(campaign);
+  }
+};
+
+const getCampaignStatusClass = (campaign: Campaign) => {
+  switch (campaign.status) {
+    case 'COMPLETED':
+      return 'bg-emerald-600 text-white';
+    case 'IN_PROGRESS':
+      return 'bg-blue-600 text-white';
+    case 'APPROVED':
+      return 'bg-amber-500 text-slate-950';
+    default:
+      return 'bg-slate-700 text-white';
+  }
+};
+
 export default function LandingPage() {
+  const location = useLocation();
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeRole, setActiveRole] = useState<RoleKey>('donor');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
   const [campaignPageIndex, setCampaignPageIndex] = useState(0);
   const [categoryPageIndex, setCategoryPageIndex] = useState(0);
+  const [categoryCampaignPageIndex, setCategoryCampaignPageIndex] = useState(0);
   const { data: campaignPage, isLoading: isCampaignsLoading } = useCampaignQuery(
     {
       page: 0,
@@ -319,6 +355,7 @@ export default function LandingPage() {
       { value: new Intl.NumberFormat('en-US').format(totalDonors), label: 'Confirmed donors' },
     ];
   }, [publicCampaigns]);
+
   const browseCategories = categories.map((category, index) => {
     const visual = categoryVisuals[index % categoryVisuals.length] ?? fallbackCategoryVisual;
     const count = campaignCategoryCounts.get(category.id) ?? 0;
@@ -336,18 +373,19 @@ export default function LandingPage() {
         campaign.categories?.some((category) => category.id === selectedCategoryId),
       )
     : [];
+  const categoryCampaignPageCount = Math.max(
+    1,
+    Math.ceil(selectedCategoryCampaigns.length / CATEGORY_DIALOG_CAMPAIGNS_PER_PAGE),
+  );
+  const visibleSelectedCategoryCampaigns = selectedCategoryCampaigns.slice(
+    categoryCampaignPageIndex * CATEGORY_DIALOG_CAMPAIGNS_PER_PAGE,
+    (categoryCampaignPageIndex + 1) * CATEGORY_DIALOG_CAMPAIGNS_PER_PAGE,
+  );
   const categoryPageCount = Math.max(1, Math.ceil(browseCategories.length / CATEGORIES_PER_PAGE));
   const visibleCategories = browseCategories.slice(
     categoryPageIndex * CATEGORIES_PER_PAGE,
     (categoryPageIndex + 1) * CATEGORIES_PER_PAGE,
   );
-  const completedCampaignsCount = publicCampaigns.filter(
-    (campaign) => campaign.status === 'COMPLETED',
-  ).length;
-  const heroProgress =
-    publicCampaigns.length > 0
-      ? Math.round((completedCampaignsCount / publicCampaigns.length) * 100)
-      : 0;
 
   useEffect(() => {
     const handleScroll = () => {
@@ -368,6 +406,20 @@ export default function LandingPage() {
     setCategoryPageIndex((current) => Math.min(current, categoryPageCount - 1));
   }, [categoryPageCount]);
 
+  useEffect(() => {
+    setCategoryCampaignPageIndex((current) => Math.min(current, categoryCampaignPageCount - 1));
+  }, [categoryCampaignPageCount]);
+
+  useEffect(() => {
+    if (!location.hash) return;
+
+    const timeoutId = window.setTimeout(() => {
+      scrollToSection(location.hash);
+    }, 50);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [location.hash]);
+
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#f4f6fb] text-slate-950">
       <header
@@ -377,17 +429,34 @@ export default function LandingPage() {
             : 'border-transparent bg-transparent'
         }`}
       >
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <button
-            type="button"
-            aria-label="mgmGives home"
-            onClick={() => scrollToSection('#home')}
-            className="cursor-pointer"
-          >
-            <Logo className="h-10 w-40" />
-          </button>
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-3 md:py-4 lg:px-8">
+          <div className="flex w-full items-center justify-between gap-3 md:w-auto">
+            <button
+              type="button"
+              aria-label="mgmGives home"
+              onClick={() => scrollToSection('#home')}
+              className="shrink-0 cursor-pointer"
+            >
+              <Logo className="h-10 w-40" />
+            </button>
 
-          <nav className="hidden items-center gap-7 text-sm font-semibold text-slate-600 lg:flex">
+            <div className="flex shrink-0 items-center gap-2 text-sm font-bold md:hidden">
+              <Link
+                to={ROUTES.LOGIN}
+                className="rounded-full px-3 py-2 text-slate-700 transition-colors hover:bg-white/70 hover:text-primary sm:px-4"
+              >
+                Sign in
+              </Link>
+              <Link
+                to={ROUTES.REGISTER}
+                className="rounded-full bg-primary px-3 py-2 text-white shadow-sm transition-colors hover:bg-blue-700 sm:px-4"
+              >
+                Sign up
+              </Link>
+            </div>
+          </div>
+
+          <nav className="flex w-full min-w-0 items-center gap-3 overflow-x-auto pb-1 text-xs font-semibold text-slate-600 md:w-auto md:flex-1 md:justify-center md:pb-0 lg:gap-5 lg:text-sm">
             {navItems.map((item) => (
               <a
                 key={item.href}
@@ -396,23 +465,23 @@ export default function LandingPage() {
                   event.preventDefault();
                   scrollToSection(item.href);
                 }}
-                className="transition-colors hover:text-primary"
+                className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:text-primary"
               >
                 {item.label}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2 text-sm font-bold">
+          <div className="hidden shrink-0 items-center gap-2 text-sm font-bold md:flex">
             <Link
               to={ROUTES.LOGIN}
-              className="rounded-full px-4 py-2 text-slate-700 transition-colors hover:bg-white/70 hover:text-primary"
+              className="rounded-full px-3 py-2 text-slate-700 transition-colors hover:bg-white/70 hover:text-primary sm:px-4"
             >
               Sign in
             </Link>
             <Link
               to={ROUTES.REGISTER}
-              className="rounded-full bg-primary px-4 py-2 text-white shadow-sm transition-colors hover:bg-blue-700"
+              className="rounded-full bg-primary px-3 py-2 text-white shadow-sm transition-colors hover:bg-blue-700 sm:px-4"
             >
               Sign up
             </Link>
@@ -422,24 +491,49 @@ export default function LandingPage() {
 
       <section
         id="home"
-        className="relative overflow-hidden bg-[linear-gradient(135deg,#f8fbff_0%,#eef5ff_48%,#f7fbff_100%)] pt-24"
+        className="relative overflow-hidden bg-[linear-gradient(135deg,#f8fbff_0%,#eef5ff_48%,#f7fbff_100%)] pt-32 md:pt-24"
       >
-        <div className="absolute left-[-8rem] top-24 h-80 w-80 rounded-full bg-blue-200/35 blur-3xl" />
-        <div className="absolute right-[-10rem] top-10 h-[30rem] w-[30rem] rounded-full bg-cyan-200/25 blur-3xl" />
+        <div className="animate-pulse-glow absolute left-[-8rem] top-24 h-80 w-80 rounded-full bg-blue-200/35 blur-3xl" />
+        <div
+          className="animate-pulse-glow absolute right-[-10rem] top-10 h-[30rem] w-[30rem] rounded-full bg-cyan-200/25 blur-3xl"
+          style={{ animationDelay: '1.5s' }}
+        />
         <div className="absolute bottom-0 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(37,99,235,0.10),transparent_30%),radial-gradient(circle_at_82%_74%,rgba(6,182,212,0.12),transparent_34%)]" />
 
         <div className="relative mx-auto grid min-h-[calc(100vh-8px)] max-w-7xl items-center gap-12 px-4 pb-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:pt-4">
           <div className="max-w-2xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-xs font-extrabold uppercase text-primary shadow-sm">
-              <span className="h-2 w-2 rounded-full bg-primary" />
-              Internal giving platform - mgm technology partners
+            <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-blue-200/60 bg-white/80 px-4 py-2 text-xs font-bold text-slate-700 shadow-sm backdrop-blur-md transition-all duration-300 hover:border-blue-300 hover:shadow-md hover:scale-[1.02]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-extrabold text-primary border border-blue-100">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
+                </span>
+                mgmGives
+              </span>
+              <span className="h-3 w-[1px] bg-slate-200" />
+              <span className="tracking-wide text-slate-600 font-semibold">
+                internal giving platform &bull; mgm technology partners
+              </span>
             </div>
 
             <h1 className="text-5xl font-black leading-[1.08] tracking-normal text-slate-950 sm:text-6xl lg:text-7xl">
-              <span className="block">Give More.</span>
-              <span className="block text-primary">Smile More.</span>
-              <span className="block">Change More Lives.</span>
+              <span className="block transition-transform duration-300 hover:translate-x-1">
+                Give More.
+              </span>
+              <span className="relative inline-block my-1">
+                <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 bg-clip-text text-transparent animate-shimmer">
+                  Smile More.
+                </span>
+                <Sparkles className="absolute -right-7 -top-1 h-6 w-6 text-amber-400 animate-bounce" />
+              </span>
+              <span className="block bg-gradient-to-r from-slate-950 via-slate-900 to-blue-900 bg-clip-text text-transparent">
+                Change More{' '}
+                <span className="relative inline-block bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 bg-clip-text text-transparent">
+                  Lives.
+                  <span className="absolute -bottom-1 left-0 h-[4px] w-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 opacity-80" />
+                </span>
+              </span>
             </h1>
 
             <p className="mt-6 max-w-xl text-lg leading-8 text-slate-600">
@@ -451,7 +545,7 @@ export default function LandingPage() {
               {['Raise funds', 'Collect goods', 'Track it live', 'AI reports'].map((item) => (
                 <span
                   key={item}
-                  className="rounded-full border border-blue-100 bg-white px-4 py-2 text-xs font-black text-slate-700 shadow-sm"
+                  className="rounded-full border border-blue-100 bg-white px-4 py-2 text-xs font-black text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-blue-50/50 hover:text-primary hover:shadow"
                 >
                   {item}
                 </span>
@@ -461,15 +555,15 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to={ROUTES.REGISTER}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition-colors hover:bg-blue-700"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-4 text-sm font-extrabold text-white shadow-lg shadow-blue-600/20 transition-all duration-300 hover:scale-[1.02] hover:bg-blue-700 hover:shadow-blue-600/30"
               >
                 Start Giving
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Link>
               <button
                 type="button"
                 onClick={() => scrollToSection('#campaigns')}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-7 py-4 text-sm font-extrabold text-slate-900 shadow-sm transition-colors hover:border-primary hover:text-primary"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-7 py-4 text-sm font-extrabold text-slate-900 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:border-primary hover:text-primary"
               >
                 Browse Campaigns
               </button>
@@ -481,84 +575,89 @@ export default function LandingPage() {
           </div>
 
           <div className="relative z-[1]">
-            <div className="landing-corkboard">
+            <div className="landing-corkboard transition-transform duration-500 hover:shadow-2xl">
               <div className="relative grid grid-cols-2 gap-4">
                 <button
                   type="button"
-                  className="landing-polaroid col-span-2"
+                  className="landing-polaroid col-span-2 group transition-all duration-300 hover:z-30 hover:scale-[1.02] hover:-translate-y-1.5"
                   style={{ '--rot': '-1.2deg' } as CSSProperties}
                 >
-                  <span className="landing-pin" />
+                  <span className="landing-pin animate-pulse" />
                   <img
                     src={heroImage}
                     alt="mgmGives volunteers supporting a charity campaign"
-                    className="h-72"
+                    className="h-72 object-cover transition-transform duration-500 group-hover:scale-[1.01]"
                   />
-                  <span className="landing-polaroid-cap">Community delivery day</span>
-                  <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-[#ff6a53] shadow-sm">
-                    <Heart className="h-3.5 w-3.5 fill-current" />
+                  <span className="landing-polaroid-cap transition-colors group-hover:text-primary">
+                    Community delivery day
+                  </span>
+                  <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-xs font-black text-[#ff6a53] shadow-sm transition-transform duration-200 hover:scale-110">
+                    <Heart className="h-3.5 w-3.5 fill-current animate-pulse" />
                     286
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  className="landing-polaroid"
+                  className="landing-polaroid group transition-all duration-300 hover:z-30 hover:scale-[1.03] hover:-translate-y-2"
                   style={{ '--rot': '2deg', '--ty': '8px' } as CSSProperties}
                 >
-                  <span className="landing-pin" />
-                  <img src={heroImageTwo} alt="Volunteers preparing supplies" className="h-40" />
-                  <span className="landing-polaroid-cap">Packed with care</span>
+                  <span className="landing-pin animate-pulse" />
+                  <img
+                    src={heroImageTwo}
+                    alt="Volunteers preparing supplies"
+                    className="h-40 object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                  <span className="landing-polaroid-cap transition-colors group-hover:text-primary">
+                    Packed with care
+                  </span>
                 </button>
 
                 <button
                   type="button"
-                  className="landing-polaroid"
+                  className="landing-polaroid group transition-all duration-300 hover:z-30 hover:scale-[1.03] hover:-translate-y-2"
                   style={{ '--rot': '-2.5deg', '--ty': '-4px' } as CSSProperties}
                 >
-                  <span className="landing-pin" />
-                  <img src={heroImageThree} alt="Community campaign moment" className="h-40" />
-                  <span className="landing-polaroid-cap">Goods received</span>
+                  <span className="landing-pin animate-pulse" />
+                  <img
+                    src={heroImageThree}
+                    alt="Community campaign moment"
+                    className="h-40 object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                  />
+                  <span className="landing-polaroid-cap transition-colors group-hover:text-primary">
+                    Goods received
+                  </span>
                 </button>
               </div>
 
-              <div className="absolute -right-5 top-8 z-20 hidden w-52 rotate-[2deg] rounded-2xl border border-blue-100 bg-white p-5 shadow-xl shadow-blue-950/10 md:block">
-                <div className="mb-3 flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-primary">
-                    <Target className="h-5 w-5" />
+              <div className="landing-mini-report animate-hero-float-reverse absolute -bottom-10 -left-12 z-20 hidden w-64 rotate-[-3deg] rounded-2xl border border-blue-100/90 bg-white/95 p-3.5 shadow-xl shadow-blue-950/10 backdrop-blur transition-all duration-300 hover:scale-105 md:block lg:-left-16 lg:-bottom-12">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-slate-950">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    <span>Gemini AI & Workflow</span>
                   </div>
-                  <div>
-                    <div className="text-xl font-black">{heroProgress}%</div>
-                    <div className="text-xs font-bold text-slate-500">Completion rate</div>
-                  </div>
+                  <span className="rounded-full bg-violet-50 border border-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-600">
+                    Automated
+                  </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-100">
-                  <div
-                    className="h-2 rounded-full bg-primary"
-                    style={{ width: `${heroProgress}%` }}
-                  />
+                <div className="space-y-1.5 text-[11.5px] font-bold text-slate-600">
+                  <div className="flex items-center gap-2 rounded-lg bg-slate-50/80 px-2 py-1.5 transition-colors hover:bg-slate-100/80">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">Instant QR & Goods Approval</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg bg-slate-50/80 px-2 py-1.5 transition-colors hover:bg-slate-100/80">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">Transparent Ledger & Photo Log</span>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg bg-slate-50/80 px-2 py-1.5 transition-colors hover:bg-slate-100/80">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">Gemini AI Report & Thank-yous</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="landing-mini-report absolute -bottom-6 -left-5 z-20 hidden w-64 rotate-[-2deg] md:block">
-                <div className="mb-3 flex items-center gap-2 text-sm font-black text-slate-950">
-                  <Sparkles className="h-4 w-4 text-[#ffb238]" />
-                  Thank-you drafted
-                </div>
-                <div className="space-y-2 text-xs font-bold text-slate-600">
-                  {['Donation confirmed', 'Photo evidence added', 'Final report ready'].map(
-                    (item) => (
-                      <div key={item} className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                        {item}
-                      </div>
-                    ),
-                  )}
-                </div>
-              </div>
-
-              <div className="absolute -bottom-5 right-16 z-20 hidden rounded-full bg-white p-3 text-[#ff6a53] shadow-lg shadow-slate-900/10 md:block">
-                <Heart className="h-6 w-6 fill-current" />
+              <div className="animate-hero-float absolute -bottom-5 right-10 z-20 hidden rounded-full bg-white p-3 text-[#ff6a53] shadow-lg shadow-slate-900/10 transition-transform duration-300 hover:scale-125 hover:rotate-12 md:block">
+                <Heart className="h-6 w-6 fill-current animate-pulse" />
               </div>
             </div>
           </div>
@@ -614,14 +713,16 @@ export default function LandingPage() {
               return (
                 <article
                   key={feature.title}
-                  className="landing-card min-h-[260px] p-8 lg:min-h-[290px]"
+                  className="landing-card group min-h-[260px] p-8 transition-all duration-300 hover:-translate-y-2 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-950/10 lg:min-h-[290px]"
                 >
                   <div
-                    className={`mb-7 flex h-14 w-14 items-center justify-center rounded-2xl ${feature.tone}`}
+                    className={`mb-7 flex h-14 w-14 items-center justify-center rounded-2xl ${feature.tone} transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3`}
                   >
-                    <Icon className="h-7 w-7" />
+                    <Icon className="h-7 w-7 transition-transform duration-300 group-hover:scale-105" />
                   </div>
-                  <h3 className="text-xl font-black text-slate-950">{feature.title}</h3>
+                  <h3 className="text-xl font-black text-slate-950 transition-colors duration-200 group-hover:text-primary">
+                    {feature.title}
+                  </h3>
                   <p className="mt-4 text-base font-medium leading-7 text-slate-600">
                     {feature.description}
                   </p>
@@ -727,16 +828,33 @@ export default function LandingPage() {
                     <Link
                       key={campaign.id}
                       to={publicCampaignDetailPath(campaign.id)}
-                      className={`landing-card block overflow-hidden p-3 transition-transform hover:-translate-y-1 ${tilt}`}
+                      className={`landing-card group block overflow-hidden p-3 transition-transform hover:-translate-y-1 ${tilt}`}
                     >
                       <div className="relative h-60 overflow-hidden rounded-[1.25rem] bg-slate-100">
                         <img
                           src={image}
                           alt={campaign.title}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover"
                         />
-                        <span className="absolute right-4 top-4 rounded-full bg-[#ff7448] px-4 py-2 text-xs font-black text-white shadow-sm">
-                          {getCampaignMeta(campaign)}
+                        <span
+                          className={`absolute right-4 top-4 rounded-full px-4 py-2 text-xs font-black shadow-sm ${getCampaignStatusClass(
+                            campaign,
+                          )}`}
+                        >
+                          {campaign.status === 'IN_PROGRESS' ? (
+                            <>
+                              <span className="block group-hover:hidden group-focus-visible:hidden">
+                                {getCampaignStatusLabel(campaign)}
+                              </span>
+                              <span className="hidden group-hover:block group-focus-visible:block">
+                                {getCampaignMeta(campaign)}
+                              </span>
+                            </>
+                          ) : (
+                            getCampaignStatusLabel(campaign)
+                          )}
                         </span>
                       </div>
                       <div className="p-4 pt-6">
@@ -833,7 +951,10 @@ export default function LandingPage() {
                     <button
                       key={category.id}
                       type="button"
-                      onClick={() => setSelectedCategoryId(category.id)}
+                      onClick={() => {
+                        setCategoryCampaignPageIndex(0);
+                        setSelectedCategoryId(category.id);
+                      }}
                       className={`landing-card group p-6 text-center ${
                         category.muted ? 'opacity-75' : ''
                       }`}
@@ -842,6 +963,8 @@ export default function LandingPage() {
                         <img
                           src={category.image}
                           alt={category.title}
+                          loading="lazy"
+                          decoding="async"
                           className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-110 ${
                             category.muted ? 'blur-[1px] grayscale' : ''
                           }`}
@@ -906,6 +1029,8 @@ export default function LandingPage() {
             <img
               src={storyImage}
               alt="Volunteers working together"
+              loading="lazy"
+              decoding="async"
               className="h-[520px] w-full object-cover"
             />
           </div>
@@ -1037,12 +1162,16 @@ export default function LandingPage() {
             >
               Log in now
             </Link>
-            <a
-              href="#campaigns"
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                scrollToSection('#campaigns');
+              }}
               className="inline-flex items-center justify-center rounded-full border border-white/35 px-8 py-4 text-sm font-extrabold text-white transition-colors hover:bg-white/10"
             >
               Browse open campaigns
-            </a>
+            </button>
           </div>
         </div>
       </section>
@@ -1054,47 +1183,87 @@ export default function LandingPage() {
         className="max-w-5xl"
       >
         {selectedCategoryCampaigns.length > 0 ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            {selectedCategoryCampaigns.map((campaign) => {
-              const progress = getCampaignProgress(campaign);
-              const image = getMediaUrl(campaign.coverImage) || causeImageTwo;
+          <>
+            <div className="grid gap-3 md:grid-cols-2">
+              {visibleSelectedCategoryCampaigns.map((campaign) => {
+                const progress = getCampaignProgress(campaign);
+                const image = getMediaUrl(campaign.coverImage) || causeImageTwo;
 
-              return (
-                <Link
-                  key={campaign.id}
-                  to={publicCampaignDetailPath(campaign.id)}
-                  onClick={() => setSelectedCategoryId(null)}
-                  className="group flex min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-2.5 transition-colors hover:border-primary hover:bg-blue-50/40"
-                >
-                  <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-28 sm:w-40">
-                    <img src={image} alt={campaign.title} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-black uppercase text-primary">
-                        {getCampaignMeta(campaign)}
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-500">
-                        {progress}% funded
-                      </span>
-                    </div>
-                    <h3 className="mt-2 line-clamp-2 text-base font-black leading-snug text-slate-950 group-hover:text-primary">
-                      {campaign.title}
-                    </h3>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${progress}%` }}
+                return (
+                  <Link
+                    key={campaign.id}
+                    to={publicCampaignDetailPath(campaign.id)}
+                    onClick={() => setSelectedCategoryId(null)}
+                    className="group flex min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-2.5 transition-colors hover:border-primary hover:bg-blue-50/40"
+                  >
+                    <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-28 sm:w-40">
+                      <img
+                        src={image}
+                        alt={campaign.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
                       />
                     </div>
-                    <p className="mt-2 truncate text-xs font-bold text-slate-500">
-                      {formatProgressCurrency(campaign.currentRaised || 0)} raised
-                    </p>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-black uppercase text-primary">
+                          {getCampaignMeta(campaign)}
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          {progress}% funded
+                        </span>
+                      </div>
+                      <h3 className="mt-2 line-clamp-2 text-base font-black leading-snug text-slate-950 group-hover:text-primary">
+                        {campaign.title}
+                      </h3>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${progress}%` }}
+                        />
+                      </div>
+                      <p className="mt-2 truncate text-xs font-bold text-slate-500">
+                        {formatProgressCurrency(campaign.currentRaised || 0)} raised
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {categoryCampaignPageCount > 1 && (
+              <div className="mt-5 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCategoryCampaignPageIndex((current) => Math.max(0, current - 1))
+                  }
+                  disabled={categoryCampaignPageIndex === 0}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-primary shadow-sm transition-colors hover:border-primary hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Previous category campaigns page"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="rounded-full bg-slate-100 px-4 py-2 text-xs font-black text-slate-600">
+                  {categoryCampaignPageIndex + 1} / {categoryCampaignPageCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCategoryCampaignPageIndex((current) =>
+                      Math.min(categoryCampaignPageCount - 1, current + 1),
+                    )
+                  }
+                  disabled={categoryCampaignPageIndex >= categoryCampaignPageCount - 1}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 bg-white text-primary shadow-sm transition-colors hover:border-primary hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label="Next category campaigns page"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center">
             <p className="font-black text-slate-900">No campaigns in this category yet.</p>
@@ -1124,8 +1293,8 @@ export default function LandingPage() {
           <div className="col-span-2">
             <Logo className="mb-5 h-10 w-40" />
             <p className="max-w-xs text-sm leading-6 text-slate-600">
-              The internal giving platform for mgm technology partners, where every donation is one
-              you can actually see.
+              The giving platform of mgm technology partners, where every donation is one you can
+              actually see.
             </p>
             <div className="mt-6 grid gap-2 text-sm text-slate-500">
               <span className="inline-flex items-center gap-2">
@@ -1144,19 +1313,31 @@ export default function LandingPage() {
             </h4>
             <ul className="space-y-3 text-sm font-semibold text-slate-500">
               <li>
-                <a href="#home" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#home')}
+                  className="text-left hover:text-primary"
+                >
                   Home
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#campaigns" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#campaigns')}
+                  className="text-left hover:text-primary"
+                >
                   Campaigns
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#transparency" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#transparency')}
+                  className="text-left hover:text-primary"
+                >
                   Transparency
-                </a>
+                </button>
               </li>
             </ul>
           </div>
@@ -1166,19 +1347,31 @@ export default function LandingPage() {
             </h4>
             <ul className="space-y-3 text-sm font-semibold text-slate-500">
               <li>
-                <a href="#features" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#features')}
+                  className="text-left hover:text-primary"
+                >
                   Features
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#security" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#security')}
+                  className="text-left hover:text-primary"
+                >
                   Security
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#faq" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#faq')}
+                  className="text-left hover:text-primary"
+                >
                   FAQ
-                </a>
+                </button>
               </li>
             </ul>
           </div>
@@ -1205,14 +1398,22 @@ export default function LandingPage() {
             </h4>
             <ul className="space-y-3 text-sm font-semibold text-slate-500">
               <li>
-                <a href="#home" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#home')}
+                  className="text-left hover:text-primary"
+                >
                   Privacy Policy
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#home" className="hover:text-primary">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('#home')}
+                  className="text-left hover:text-primary"
+                >
                   Terms
-                </a>
+                </button>
               </li>
             </ul>
           </div>

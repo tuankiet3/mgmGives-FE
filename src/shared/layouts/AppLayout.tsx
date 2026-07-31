@@ -10,6 +10,7 @@ export default function AppLayout() {
   const isInactive = user?.status === 'INACTIVE';
   const isCampaignDetailRoute = /^\/campaigns\/[^/]+/.test(pathname);
   const mainRef = React.useRef<HTMLElement>(null);
+  const [isHeaderScrolled, setIsHeaderScrolled] = React.useState(false);
 
   React.useEffect(() => {
     // Dynamically lock document root to prevent double outer scrollbars in the app dashboard
@@ -27,17 +28,19 @@ export default function AppLayout() {
     if (mainRef.current) {
       mainRef.current.scrollTop = 0;
     }
+    setIsHeaderScrolled(false);
   }, [pathname]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#eef5ff] text-slate-950">
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Fixed Top Header */}
-        <Header isAdmin={false} />
+        <Header isAdmin={false} isScrolled={isHeaderScrolled} />
 
         {/* Scrollable Content Area */}
         <main
           ref={mainRef}
+          onScroll={(event) => setIsHeaderScrolled(event.currentTarget.scrollTop > 8)}
           className={
             isCampaignDetailRoute
               ? 'flex-1 overflow-auto bg-[#eef5ff] px-5 pb-5 pt-28 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8'

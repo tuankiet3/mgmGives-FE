@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Input } from '@/shared/components/ui/Input';
 
 interface CampaignSearchProps {
@@ -7,10 +8,17 @@ interface CampaignSearchProps {
 }
 
 export function CampaignSearch({ value, onChange }: CampaignSearchProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+
   return (
     <Input
       type="text"
-      placeholder="Which campaign are you looking for..."
+      placeholder={
+        currentLang === 'vi'
+          ? 'Bạn đang tìm kiếm chiến dịch nào...'
+          : 'Which campaign are you looking for...'
+      }
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className="bg-background"

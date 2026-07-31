@@ -1,6 +1,7 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/react';
 import { Activity, ChevronDown, Flag, Search, Tag } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Category } from '@/features/category';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import {
@@ -34,6 +35,8 @@ export function CampaignFilters({
   onPriorityChange,
   allowedStatuses,
 }: CampaignFiltersProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
   const [categorySearch, setCategorySearch] = useState('');
 
   const filteredCategories = categories.filter((c) =>
@@ -41,13 +44,13 @@ export function CampaignFilters({
   );
 
   const allStatusOptions = [
-    { value: 'ALL', label: 'All statuses' },
-    { value: 'DRAFT', label: 'Draft' },
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'APPROVED', label: 'Approved' },
-    { value: 'IN_PROGRESS', label: 'In Progress' },
-    { value: 'REJECTED', label: 'Rejected' },
-    { value: 'COMPLETED', label: 'Completed' },
+    { value: 'ALL', label: currentLang === 'vi' ? 'Tất cả trạng thái' : 'All statuses' },
+    { value: 'DRAFT', label: currentLang === 'vi' ? 'Bản nháp' : 'Draft' },
+    { value: 'PENDING', label: currentLang === 'vi' ? 'Đang chờ duyệt' : 'Pending' },
+    { value: 'APPROVED', label: currentLang === 'vi' ? 'Đã duyệt' : 'Approved' },
+    { value: 'IN_PROGRESS', label: currentLang === 'vi' ? 'Đang diễn ra' : 'In Progress' },
+    { value: 'REJECTED', label: currentLang === 'vi' ? 'Đã từ chối' : 'Rejected' },
+    { value: 'COMPLETED', label: currentLang === 'vi' ? 'Hoàn thành' : 'Completed' },
   ];
 
   const statusOptions = allowedStatuses
@@ -63,10 +66,13 @@ export function CampaignFilters({
               <Tag className="h-4 w-4 opacity-50 shrink-0" />
               <span className="block truncate text-left">
                 {selectedCategoryIds.length === 0
-                  ? 'All categories'
+                  ? currentLang === 'vi'
+                    ? 'Tất cả danh mục'
+                    : 'All categories'
                   : selectedCategoryIds.length === 1
-                    ? categories.find((c) => c.id === selectedCategoryIds[0])?.name || '1 category'
-                    : `${selectedCategoryIds.length} categories`}
+                    ? categories.find((c) => c.id === selectedCategoryIds[0])?.name ||
+                      (currentLang === 'vi' ? '1 danh mục' : '1 category')
+                    : `${selectedCategoryIds.length} ${currentLang === 'vi' ? 'danh mục' : 'categories'}`}
               </span>
             </div>
             <ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
@@ -77,7 +83,7 @@ export function CampaignFilters({
                 <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Search category..."
+                  placeholder={currentLang === 'vi' ? 'Tìm danh mục...' : 'Search category...'}
                   className="h-8 w-full rounded-md border border-input bg-transparent px-3 pl-8 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
                   value={categorySearch}
                   onChange={(e) => setCategorySearch(e.target.value)}
@@ -105,7 +111,7 @@ export function CampaignFilters({
                 }}
               >
                 <div className="w-full flex items-center justify-center rounded-sm px-2 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 cursor-pointer transition-colors">
-                  Clear all selected
+                  {currentLang === 'vi' ? 'Xóa chọn tất cả' : 'Clear all selected'}
                 </div>
               </button>
             )}
@@ -132,7 +138,7 @@ export function CampaignFilters({
                 })
               ) : (
                 <div className="px-3 py-4 text-center text-sm text-muted-foreground">
-                  No category found
+                  {currentLang === 'vi' ? 'Không tìm thấy danh mục' : 'No category found'}
                 </div>
               )}
             </div>
@@ -145,7 +151,7 @@ export function CampaignFilters({
           <SelectTrigger className="h-10 bg-background">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-muted-foreground shrink-0" />
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={currentLang === 'vi' ? 'Trạng thái' : 'Status'} />
             </div>
           </SelectTrigger>
           <SelectContent>
@@ -163,15 +169,18 @@ export function CampaignFilters({
           <SelectTrigger className="h-10 bg-background">
             <div className="flex items-center gap-2">
               <Flag className="h-4 w-4 text-muted-foreground shrink-0" />
-              <SelectValue placeholder="Priority" />
+              <SelectValue placeholder={currentLang === 'vi' ? 'Mức ưu tiên' : 'Priority'} />
             </div>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="ALL">All priorities</SelectItem>
-            <SelectItem value="LOW">Low</SelectItem>
-            <SelectItem value="NORMAL">Normal</SelectItem>
-            <SelectItem value="HIGH">High</SelectItem>
-            <SelectItem value="URGENT">Urgent</SelectItem>
+            <SelectItem value="ALL">
+              {currentLang === 'vi' ? 'Tất cả mức ưu tiên' : 'All priorities'}
+            </SelectItem>
+            <SelectItem value="NORMAL">
+              {currentLang === 'vi' ? 'Bình thường' : 'Normal'}
+            </SelectItem>
+            <SelectItem value="HIGH">{currentLang === 'vi' ? 'Cao' : 'High'}</SelectItem>
+            <SelectItem value="URGENT">{currentLang === 'vi' ? 'Khẩn cấp' : 'Urgent'}</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -187,17 +196,26 @@ export function CampaignSortSelect({
   sortBy: SortOption;
   onSortChange: (sort: SortOption) => void;
 }) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+
   return (
     <div className="flex items-center gap-2">
-      <span className="text-sm text-muted-foreground whitespace-nowrap">Sort:</span>
+      <span className="text-sm text-muted-foreground whitespace-nowrap">
+        {currentLang === 'vi' ? 'Sắp xếp:' : 'Sort:'}
+      </span>
       <Select value={sortBy} onValueChange={(val) => onSortChange(val as SortOption)}>
         <SelectTrigger className="w-[120px] h-9 border-0 shadow-none font-semibold text-foreground focus:ring-0 px-1 gap-1">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="newest">Newest</SelectItem>
-          <SelectItem value="ending_soon">Ending Soon</SelectItem>
-          <SelectItem value="following">Following</SelectItem>
+          <SelectItem value="newest">{currentLang === 'vi' ? 'Mới nhất' : 'Newest'}</SelectItem>
+          <SelectItem value="ending_soon">
+            {currentLang === 'vi' ? 'Sắp kết thúc' : 'Ending Soon'}
+          </SelectItem>
+          <SelectItem value="following">
+            {currentLang === 'vi' ? 'Đang theo dõi' : 'Following'}
+          </SelectItem>
         </SelectContent>
       </Select>
     </div>

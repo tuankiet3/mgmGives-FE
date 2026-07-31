@@ -6,12 +6,13 @@ import {
   MessageCircle,
   MoreHorizontal,
   Pencil,
-  Send,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AnnouncementLikeButton, AnnouncementReplySection } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignQuery } from '@/features/campaign/hooks/useCampaigns';
 import { Button } from '@/shared/components/ui/Button';
@@ -22,10 +23,9 @@ import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { formatDateTime, parseUTCDate } from '@/shared/utils/format';
 import { htmlToText, sanitizeAnnouncementContent } from '@/shared/utils/html';
+import { getMediaUrl } from '@/shared/utils/media';
 import { AnnouncementEditorDialog } from '../components/AnnouncementEditorDialog';
-import { AnnouncementLikeButton } from '../components/AnnouncementLikeButton';
 import { AnnouncementMediaGrid } from '../components/AnnouncementMediaGrid';
-import { AnnouncementReplySection } from '../components/AnnouncementReplySection';
 import { AnnouncementShareDialog } from '../components/AnnouncementShareDialog';
 import {
   useAnnouncementQuery,
@@ -243,8 +243,7 @@ export default function AnnouncementDetailPage() {
                   className="inline-flex items-center gap-2 text-sm transition-colors hover:text-gray-900 focus-visible:outline-none"
                   onClick={() => setIsShareOpen(true)}
                 >
-                  <Send className="h-5 w-5" />
-                  <span>Share</span>
+                  <Share2 className="h-5 w-5" />
                 </button>
               </div>
 
@@ -270,6 +269,10 @@ export default function AnnouncementDetailPage() {
           onClose={() => setIsShareOpen(false)}
           shareUrl={window.location.href}
           announcementTitle={announcement?.title ?? ''}
+          imageUrl={(() => {
+            const imgUrl = announcement?.media?.find((m) => m.mediaType === 'IMAGE')?.url;
+            return imgUrl ? getMediaUrl(imgUrl) : undefined;
+          })()}
         />
 
         <Dialog

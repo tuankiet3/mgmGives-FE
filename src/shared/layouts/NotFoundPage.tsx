@@ -1,4 +1,5 @@
 import { ArrowLeft, FileQuestion, Home } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/components/ui/Button';
 import { ROUTES } from '@/shared/constants/routes';
@@ -11,12 +12,17 @@ interface NotFoundPageProps {
 }
 
 export default function NotFoundPage({
-  title = 'Lost in Space?',
-  description = 'The page you are looking for does not exist, has been moved, or is temporarily unavailable.',
+  title,
+  description,
   backTo = ROUTES.DEFAULT,
-  backToText = 'Back to Home',
+  backToText,
 }: NotFoundPageProps) {
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
+
+  const finalTitle = title || t('notFound.title');
+  const finalDescription = description || t('notFound.description');
+  const finalBackToText = backToText || t('notFound.backToHome');
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-[70vh] w-full py-16 px-6 overflow-hidden rounded-2xl bg-white/40 border border-white/60 shadow-elevated backdrop-blur-md text-center">
@@ -51,11 +57,11 @@ export default function NotFoundPage({
 
         {/* Title */}
         <h2 className="mt-2 font-display text-xl font-bold tracking-tight text-gray-900">
-          {title}
+          {finalTitle}
         </h2>
 
         {/* Description */}
-        <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">{description}</p>
+        <p className="mt-2 text-sm text-gray-500 max-w-xs leading-relaxed">{finalDescription}</p>
 
         {/* Buttons / Actions */}
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full justify-center">
@@ -65,7 +71,7 @@ export default function NotFoundPage({
             className="w-full sm:w-auto px-5 font-semibold gap-2 shadow-sm bg-primary text-white hover:bg-primary/95"
           >
             <Home className="h-4 w-4" />
-            {backToText}
+            {finalBackToText}
           </Button>
 
           <Button
@@ -74,7 +80,7 @@ export default function NotFoundPage({
             className="w-full sm:w-auto px-5 font-semibold gap-2 border-gray-200 text-gray-700 bg-white hover:bg-gray-50 hover:text-gray-900"
           >
             <ArrowLeft className="h-4 w-4" />
-            Go Back
+            {t('notFound.goBack')}
           </Button>
         </div>
       </div>

@@ -17,6 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -81,13 +82,6 @@ const initialForm: MeetingForm = {
   startTime: '',
   endTime: '',
 };
-
-const meetingTabs: Array<{ label: string; value: CampaignMeetingView }> = [
-  { label: 'Upcoming', value: 'upcoming' },
-  { label: 'In Progress', value: 'in-progress' },
-  { label: 'Past', value: 'past' },
-  { label: 'All', value: 'all' },
-];
 
 const detailTabs: Array<{ label: string; value: MeetingDetailTab }> = [
   { label: 'Overview', value: 'overview' },
@@ -316,44 +310,50 @@ function MeetingFormFields({
   errors,
   timeRangeError,
   onChange,
+  currentLang = 'en',
 }: {
   form: MeetingForm;
   errors?: MeetingFormErrors;
   timeRangeError?: string | null;
   onChange: (field: keyof MeetingForm, value: string) => void;
+  currentLang?: string;
 }) {
   return (
     <>
       <div>
         <Label htmlFor="meeting-title" required>
-          Title
+          {currentLang === 'vi' ? 'Tiêu đề' : 'Title'}
         </Label>
         <Input
           id="meeting-title"
           value={form.title}
           onChange={(event) => onChange('title', event.target.value)}
-          placeholder="Campaign Kickoff"
+          placeholder={currentLang === 'vi' ? 'Họp khởi động chiến dịch' : 'Campaign Kickoff'}
           error={!!errors?.title}
         />
         {errors?.title && <p className="mt-1 text-xs font-medium text-red-600">{errors.title}</p>}
       </div>
 
       <div>
-        <Label htmlFor="meeting-description">Description</Label>
+        <Label htmlFor="meeting-description">
+          {currentLang === 'vi' ? 'Mô tả' : 'Description'}
+        </Label>
         <textarea
           id="meeting-description"
           value={form.description}
           onChange={(event) => onChange('description', event.target.value)}
           rows={3}
           className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          placeholder="Discuss campaign plan"
+          placeholder={
+            currentLang === 'vi' ? 'Thảo luận kế hoạch chiến dịch' : 'Discuss campaign plan'
+          }
         />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="meeting-start" required>
-            Start time
+            {currentLang === 'vi' ? 'Thời gian bắt đầu' : 'Start time'}
           </Label>
           <Input
             id="meeting-start"
@@ -368,7 +368,7 @@ function MeetingFormFields({
         </div>
         <div>
           <Label htmlFor="meeting-end" required>
-            End time
+            {currentLang === 'vi' ? 'Thời gian kết thúc' : 'End time'}
           </Label>
           <Input
             id="meeting-end"
@@ -817,6 +817,8 @@ export function CampaignMeetings({
   canManageMeetings,
   campaignName,
 }: CampaignMeetingsProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const location = useLocation();
   const [activeView, setActiveView] = useState<CampaignMeetingView>('upcoming');
   const [showAllMeetings, setShowAllMeetings] = useState(false);
@@ -955,7 +957,11 @@ export function CampaignMeetings({
     event.preventDefault();
     setCreateSubmitted(true);
     if (!webexStatus.data?.connected) {
-      toast.error('Please connect your Webex account before creating a meeting.');
+      toast.error(
+        currentLang === 'vi'
+          ? 'Vui lòng kết nối tài khoản Webex trước khi tạo cuộc họp.'
+          : 'Please connect your Webex account before creating a meeting.',
+      );
       return;
     }
 
@@ -965,7 +971,11 @@ export function CampaignMeetings({
       return;
     }
     if (recipientMode === 'selected' && selectedRecipientIds.length === 0) {
-      toast.error('Select at least one recipient.');
+      toast.error(
+        currentLang === 'vi'
+          ? 'Vui lòng chọn ít nhất một thành viên.'
+          : 'Select at least one member.',
+      );
       return;
     }
     setCreateConflictError(null);
@@ -1023,7 +1033,8 @@ export function CampaignMeetings({
   };
 
   const handleCancel = async (meeting: CampaignMeeting) => {
-    if (!window.confirm('Cancel this meeting?')) return;
+    if (!window.confirm(currentLang === 'vi' ? 'Hủy cuộc họp này?' : 'Cancel this meeting?'))
+      return;
     try {
       await cancelMeeting.mutateAsync(meeting.id);
     } catch {
@@ -1034,9 +1045,15 @@ export function CampaignMeetings({
   const handleCopyLink = async (meetingUrl: string) => {
     try {
       await navigator.clipboard.writeText(meetingUrl);
-      toast.success('Meeting link copied.');
+      toast.success(
+        currentLang === 'vi' ? 'Đã sao chép liên kết cuộc họp.' : 'Meeting link copied.',
+      );
     } catch {
-      toast.error('Unable to copy meeting link.');
+      toast.error(
+        currentLang === 'vi'
+          ? 'Không thể sao chép liên kết cuộc họp.'
+          : 'Unable to copy meeting link.',
+      );
     }
   };
 
@@ -1072,7 +1089,12 @@ export function CampaignMeetings({
   };
 
   const handleDeleteAttachment = async (attachmentId: number) => {
-    if (!window.confirm('Delete this attachment?')) return;
+    if (
+      !window.confirm(
+        currentLang === 'vi' ? 'Xóa tập tin đính kèm này?' : 'Delete this attachment?',
+      )
+    )
+      return;
     try {
       await deleteAttachment.mutateAsync(attachmentId);
     } catch {
@@ -1085,27 +1107,36 @@ export function CampaignMeetings({
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2 text-lg font-bold text-gray-900 font-display">
           <CalendarClock className="h-5 w-5 text-primary" />
-          Campaign Meetings
+          {currentLang === 'vi' ? 'Cuộc họp chiến dịch' : 'Campaign Meetings'}
         </div>
         {canManageMeetings && (
-          <Button onClick={handleOpenCreateMeeting} size="sm" className="rounded-xl shadow-xs">
+          <Button
+            onClick={handleOpenCreateMeeting}
+            size="sm"
+            className="rounded-xl shadow-xs cursor-pointer"
+          >
             <Plus className="h-4 w-4" />
-            Create Meeting
+            {currentLang === 'vi' ? 'Tạo cuộc họp' : 'Create Meeting'}
           </Button>
         )}
       </div>
 
       <div className="sticky top-0 z-20 mb-4 flex overflow-x-auto rounded-lg bg-gray-100 p-1 text-sm font-medium shadow-sm">
-        {meetingTabs.map((tab) => (
+        {[
+          { label: currentLang === 'vi' ? 'Sắp diễn ra' : 'Upcoming', value: 'upcoming' },
+          { label: currentLang === 'vi' ? 'Đang diễn ra' : 'In Progress', value: 'in-progress' },
+          { label: currentLang === 'vi' ? 'Đã diễn ra' : 'Past', value: 'past' },
+          { label: currentLang === 'vi' ? 'Tất cả' : 'All', value: 'all' },
+        ].map((tab) => (
           <button
             key={tab.value}
             type="button"
             onClick={() => {
-              setActiveView(tab.value);
+              setActiveView(tab.value as CampaignMeetingView);
               setShowAllMeetings(false);
             }}
             className={cn(
-              'min-w-fit rounded-md px-3 py-2 transition-colors',
+              'min-w-fit rounded-md px-3 py-2 transition-colors cursor-pointer',
               activeView === tab.value
                 ? 'bg-white text-gray-900 shadow-sm'
                 : 'text-gray-500 hover:text-gray-900',
@@ -1119,7 +1150,7 @@ export function CampaignMeetings({
       {meetingsQuery.isLoading ? (
         <div className="flex items-center gap-2 rounded-2xl bg-slate-50/50 px-4 py-4 text-xs text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Loading meetings...
+          {currentLang === 'vi' ? 'Đang tải danh sách cuộc họp...' : 'Loading meetings...'}
         </div>
       ) : meetings.length === 0 ? (
         <div className="rounded-2xl bg-slate-50/50 px-4 py-4 text-center text-xs font-semibold text-gray-400 border border-slate-100/30">
@@ -1137,8 +1168,15 @@ export function CampaignMeetings({
                 variant="outline"
                 size="sm"
                 onClick={() => setShowAllMeetings((current) => !current)}
+                className="cursor-pointer"
               >
-                {showAllMeetings ? 'Show fewer meetings' : 'View all meetings'}
+                {showAllMeetings
+                  ? currentLang === 'vi'
+                    ? 'Thu gọn danh sách'
+                    : 'Show fewer meetings'
+                  : currentLang === 'vi'
+                    ? 'Xem tất cả cuộc họp'
+                    : 'View all meetings'}
               </Button>
             </div>
           )}
@@ -1148,31 +1186,40 @@ export function CampaignMeetings({
       <Dialog
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="Create Meeting"
+        title={currentLang === 'vi' ? 'Tạo cuộc họp' : 'Create Meeting'}
         className="max-w-2xl"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           {webexStatus.isLoading ? (
             <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-600">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Checking Webex connection...
+              {currentLang === 'vi'
+                ? 'Đang kiểm tra kết nối Webex...'
+                : 'Checking Webex connection...'}
             </div>
           ) : webexStatus.data?.connected ? (
             <div className="flex items-center gap-2 text-sm text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
-              <span className="font-medium">Host:</span>
+              <span className="font-medium">{currentLang === 'vi' ? 'Chủ trì:' : 'Host:'}</span>
               <span className="truncate">{webexStatus.data.webexEmail}</span>
             </div>
           ) : (
             <div className="space-y-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">
               <div className="space-y-2">
-                <div className="font-semibold">Connect Webex before creating meetings</div>
-                <div>
-                  mgmGives uses your connected Webex account as the host for meetings you create.
+                <div className="font-semibold">
+                  {currentLang === 'vi'
+                    ? 'Kết nối Webex trước khi tạo cuộc họp'
+                    : 'Connect Webex before creating meetings'}
                 </div>
                 <div>
-                  If you already have a Webex account, connect it now. If you do not have one yet,
-                  create a free Webex account first, then return here and connect it.
+                  {currentLang === 'vi'
+                    ? 'mgmGives sử dụng tài khoản Webex đã kết nối của bạn làm chủ trì cho các cuộc họp được tạo.'
+                    : 'mgmGives uses your connected Webex account as the host for meetings you create.'}
+                </div>
+                <div>
+                  {currentLang === 'vi'
+                    ? 'Nếu bạn đã có tài khoản Webex, hãy kết nối ngay. Nếu chưa có, vui lòng tạo tài khoản Webex miễn phí trước, sau đó quay lại đây để kết nối.'
+                    : 'If you already have a Webex account, connect it now. If you do not have one yet, create a free Webex account first, then return here and connect it.'}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1181,19 +1228,28 @@ export function CampaignMeetings({
                   size="sm"
                   onClick={() => connectWebex.mutate({ returnTo: webexReturnTo })}
                   disabled={connectWebex.isPending}
+                  className="cursor-pointer"
                 >
                   {connectWebex.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Connect Webex
+                  {currentLang === 'vi' ? 'Kết nối Webex' : 'Connect Webex'}
                 </Button>
-                <Button asChild type="button" size="sm" variant="outline">
+                <Button
+                  asChild
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="cursor-pointer"
+                >
                   <a href={WEBEX_SIGNUP_URL} target="_blank" rel="noreferrer">
                     <ExternalLink className="h-4 w-4" />
-                    Create Webex account
+                    {currentLang === 'vi' ? 'Tạo tài khoản Webex' : 'Create Webex account'}
                   </a>
                 </Button>
               </div>
               <div className="text-xs text-amber-800">
-                After signing up, come back to this modal and click Connect Webex.
+                {currentLang === 'vi'
+                  ? 'Sau khi đăng ký xong, hãy quay lại hộp thoại này và nhấn Kết nối Webex.'
+                  : 'After signing up, come back to this modal and click Connect Webex.'}
               </div>
             </div>
           )}
@@ -1211,10 +1267,11 @@ export function CampaignMeetings({
               errors={createFormErrors}
               timeRangeError={createConflictError}
               onChange={handleCreateFormChange}
+              currentLang={currentLang}
             />
 
             <div>
-              <Label required>Recipients</Label>
+              <Label required>{currentLang === 'vi' ? 'Người nhận thông báo' : 'Recipients'}</Label>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(['all', 'selected'] as const).map((mode) => (
                   <button
@@ -1222,7 +1279,7 @@ export function CampaignMeetings({
                     type="button"
                     onClick={() => setRecipientMode(mode)}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors',
+                      'flex items-center gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer',
                       recipientMode === mode
                         ? 'border-primary bg-primary/5 text-gray-900'
                         : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300',
@@ -1234,7 +1291,13 @@ export function CampaignMeetings({
                       <CheckCircle2 className="h-4 w-4 text-primary" />
                     )}
                     <span className="font-medium">
-                      {mode === 'all' ? 'Invite all campaign members' : 'Select specific members'}
+                      {mode === 'all'
+                        ? currentLang === 'vi'
+                          ? 'Mời tất cả thành viên'
+                          : 'Invite all campaign members'
+                        : currentLang === 'vi'
+                          ? 'Chọn thành viên cụ thể'
+                          : 'Select specific members'}
                     </span>
                   </button>
                 ))}
@@ -1252,8 +1315,13 @@ export function CampaignMeetings({
           </fieldset>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>
-              Close
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsCreateOpen(false)}
+              className="cursor-pointer"
+            >
+              {currentLang === 'vi' ? 'Đóng' : 'Close'}
             </Button>
             <Button
               type="submit"
@@ -1263,9 +1331,10 @@ export function CampaignMeetings({
                 !webexStatus.data?.connected ||
                 !!getFirstMeetingFormError(createFormErrors)
               }
+              className="cursor-pointer"
             >
               {createMeeting.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Create Meeting
+              {currentLang === 'vi' ? 'Tạo cuộc họp' : 'Create Meeting'}
             </Button>
           </div>
         </form>

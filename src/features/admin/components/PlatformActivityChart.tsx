@@ -1,6 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import type { MonthlyActivity } from '../types';
 
 export function PlatformActivityChart({ data }: { data: MonthlyActivity[] }) {
+  const { i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const maxCount = Math.max(...data.map((d) => d.count), 1);
   const step = Math.max(1, Math.ceil(maxCount / 4));
   const yMax = step * 4;
@@ -47,7 +50,9 @@ export function PlatformActivityChart({ data }: { data: MonthlyActivity[] }) {
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-base font-bold text-gray-900 tracking-tight">Platform activity</h3>
+        <h3 className="text-base font-bold text-gray-900 tracking-tight">
+          {currentLang === 'vi' ? 'Hoạt động hệ thống' : 'Platform activity'}
+        </h3>
       </div>
       <div className="flex-1 flex">
         <div className="flex flex-col justify-between pr-3 py-1 text-[11px] text-blue-400 font-semibold min-w-[32px] text-right">
@@ -134,7 +139,9 @@ export function PlatformActivityChart({ data }: { data: MonthlyActivity[] }) {
 
                 <div className="absolute left-1/2 -translate-x-1/2 top-[40%] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 bg-white rounded-lg shadow-[0_4px_20px_rgba(0,0,0,0.08)] border border-gray-100 px-3 py-2 text-left whitespace-nowrap">
                   <p className="text-xs font-bold text-gray-800">{p.month}</p>
-                  <p className="text-[11px] text-blue-600 font-medium">Donations : {p.count}</p>
+                  <p className="text-[11px] text-blue-600 font-medium">
+                    {currentLang === 'vi' ? `Quyên góp: ${p.count}` : `Donations : ${p.count}`}
+                  </p>
                 </div>
               </div>
             ))}

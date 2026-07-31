@@ -52,8 +52,8 @@ export const logoutUser = async (): Promise<void> => {
   await apiClient.post(API_ENDPOINTS.AUTH.LOGOUT);
 };
 
-export const resendActivationEmail = async (): Promise<void> => {
-  await apiClient.post(API_ENDPOINTS.AUTH.RESEND_ACTIVATION);
+export const resendActivationEmail = async (email?: string): Promise<void> => {
+  await apiClient.post(API_ENDPOINTS.AUTH.RESEND_ACTIVATION, email ? { email } : {});
 };
 
 export const forgotPassword = async (payload: ForgotPasswordPayload): Promise<void> => {

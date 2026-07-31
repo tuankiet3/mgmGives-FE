@@ -88,7 +88,7 @@ export default function TempDashboard() {
               )}
 
               <Button
-                onClick={() => resendMutation.mutate()}
+                onClick={() => resendMutation.mutate(user?.email || undefined)}
                 disabled={resendMutation.isPending || countdown > 0}
                 className="h-9 px-5 text-sm font-medium cursor-pointer bg-amber-600 hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-600 text-white border-0"
               >

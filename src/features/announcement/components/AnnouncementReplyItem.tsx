@@ -1,6 +1,7 @@
 import { formatDistanceToNow } from 'date-fns';
 import { Check, Loader2, MoreHorizontal, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
 import { ConfirmDialog } from '@/shared/components/ui/ConfirmDialog';
@@ -36,6 +37,8 @@ export function AnnouncementReplyItem({
   onUpdated,
   onDeleted,
 }: AnnouncementReplyItemProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(reply.content);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -257,12 +260,14 @@ export function AnnouncementReplyItem({
         isOpen={isDeleteDialogOpen}
         onClose={() => setIsDeleteDialogOpen(false)}
         onConfirm={handleDelete}
-        title="Delete Comment"
-        confirmLabel="Delete"
-        pendingLabel="Deleting..."
+        title={currentLang === 'vi' ? 'Xóa bình luận' : 'Delete Comment'}
+        confirmLabel={currentLang === 'vi' ? 'Xóa' : 'Delete'}
+        pendingLabel={currentLang === 'vi' ? 'Đang xóa...' : 'Deleting...'}
         isPending={deleteMutation.isPending}
       >
-        Are you sure you want to delete this comment? This cannot be undone.
+        {currentLang === 'vi'
+          ? 'Bạn có chắc chắn muốn xóa bình luận này không? Hành động này không thể hoàn tác.'
+          : 'Are you sure you want to delete this comment? This cannot be undone.'}
       </ConfirmDialog>
     </div>
   );

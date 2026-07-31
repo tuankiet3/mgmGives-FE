@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Hourglass, Loader2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
@@ -35,6 +35,13 @@ export default function CampaignUnjoinRequestsPage() {
   const [rejectTarget, setRejectTarget] = useState<UnjoinRequestResponse | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectReasonError, setRejectReasonError] = useState(false);
+
+  useEffect(() => {
+    if (rejectTarget) {
+      setRejectReason('');
+      setRejectReasonError(false);
+    }
+  }, [rejectTarget]);
 
   const {
     data: pageData,

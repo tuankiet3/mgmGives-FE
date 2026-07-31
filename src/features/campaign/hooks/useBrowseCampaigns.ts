@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks/useAuthUser';
 import { useCategories } from '@/features/category';
 import type { SortOption } from '../components';
@@ -6,12 +7,17 @@ import type { CampaignPriority, CampaignQueryParams, CampaignStatus } from '../t
 import { useInfiniteCampaignQuery } from './useCampaignQuery';
 
 export function useBrowseCampaigns() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sortParam = searchParams.get('sort') as SortOption | null;
+  const initialSort: SortOption =
+    sortParam === 'following' || sortParam === 'ending_soon' ? sortParam : 'newest';
+
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [sortBy, setSortBy] = useState<SortOption>(initialSort);
 
   const pageSize = 9;
 
@@ -96,7 +102,27 @@ export function useBrowseCampaigns() {
 
   const handleSortChange = (sort: SortOption) => {
     setSortBy(sort);
+    setSearchParams(
+      (prev) => {
+        if (sort === 'newest') {
+          prev.delete('sort');
+        } else {
+          prev.set('sort', sort);
+        }
+        return prev;
+      },
+      { replace: true },
+    );
   };
+
+  useEffect(() => {
+    const sortParam = searchParams.get('sort') as SortOption | null;
+    const currentSort: SortOption =
+      sortParam === 'following' || sortParam === 'ending_soon' ? sortParam : 'newest';
+    if (currentSort !== sortBy) {
+      setSortBy(currentSort);
+    }
+  }, [searchParams, sortBy]);
 
   const isLoading = isCampaignsLoading || isCategoriesLoading;
 

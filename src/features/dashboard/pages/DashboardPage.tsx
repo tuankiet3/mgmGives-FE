@@ -1,11 +1,12 @@
 import DOMPurify from 'dompurify';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowRight,
   ArrowUpRight,
   Award,
   Bell,
+  Bookmark,
   Clock,
   Coins,
   Gift,
@@ -15,8 +16,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-
 import heroImg1 from '@/assets/portfolio/charity-hero.svg';
 import heroImg2 from '@/assets/portfolio/community-support.svg';
 import heroImg3 from '@/assets/portfolio/education-support.svg';
@@ -29,8 +30,15 @@ import { useNotificationSocket } from '@/features/notification/hooks/useNotifica
 import { Tooltip } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatCompactNumber, formatFullCurrency } from '@/shared/utils/currency';
-import { parseUTCDate } from '@/shared/utils/format';
 import { filterCardDescription } from '@/shared/utils/html';
+import {
+  localizeDonationStatus,
+  localizeNotificationMessage,
+  localizeNotificationTitle,
+  localizePaymentMethod,
+  localizeShortDate,
+  localizeTimeAgo,
+} from '@/shared/utils/localizeContent';
 import { getMediaUrl } from '@/shared/utils/media';
 
 const containerVariants = {
@@ -101,32 +109,33 @@ const getActivityIconAndStyle = (act: {
 
 const formatVND = (value: number): string => `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
 
-const formatDate = (dateStr: string): string =>
-  parseUTCDate(dateStr).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-
 const getRemainingDays = (endDateStr: string): number =>
   Math.max(0, Math.ceil((new Date(endDateStr).getTime() - Date.now()) / 86_400_000));
 
-const getTimeAgo = (dateStr: string): string => {
-  const diffMs = Date.now() - parseUTCDate(dateStr).getTime();
-  const diffMins = Math.floor(diffMs / 60_000);
-  const diffHours = Math.floor(diffMs / 3_600_000);
-  const diffDays = Math.floor(diffMs / 86_400_000);
-  if (diffMins < 60) return `${diffMins}m ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  return `${diffDays}d ago`;
-};
-
 export default function DashboardPage() {
+  const { t, i18n } = useTranslation('dashboard');
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const { data: user } = useAuthUser();
   const [data, setData] = useState<DashboardOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveImageIndex((prev) => (prev + 1) % campaignHeroImages.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Auto-refresh relative timestamps every 30 seconds (realtime UX)
+  const [, setTimeTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTimeTick((t) => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   // Fetch Joined Campaigns data using the exact same React Query hook as Joined Campaigns page
   const { data: joinedCampaignsPageData, isLoading: joinedLoading } = useJoinedCampaigns({
@@ -248,198 +257,225 @@ export default function DashboardPage() {
         variants={containerVariants}
         initial="hidden"
         animate="show"
-        className="relative z-10 space-y-8 pb-8"
+        className="relative z-10 space-y-10 pb-10"
       >
         {/* 1. Welcome Banner */}
         <motion.div
           variants={itemVariants}
-          className="group relative h-[380px] overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-br from-[#1E3B8A] via-[#2E2A72] to-[#0F172A] p-6 text-white shadow-[0_18px_55px_rgba(30,59,138,0.18)] md:h-[440px] md:p-8"
+          className="group relative h-[220px] overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1e3a8a] via-[#1e3a5f] to-[#0c1a2e] p-5 text-white shadow-[0_12px_40px_rgba(30,58,138,0.22)] md:h-[260px] md:p-8"
         >
-          <div className="absolute inset-0 bg-slate-950">
-            <motion.div
-              className="flex h-full w-max"
-              animate={{ x: ['0%', '-50%'] }}
-              transition={{
-                duration: Math.max(30, campaignHeroImages.length * 7),
-                ease: 'linear',
-                repeat: Number.POSITIVE_INFINITY,
-              }}
-            >
-              {[0, 1].flatMap((round) =>
-                campaignHeroImages.map((image) => (
-                  <div
-                    key={`${round}-${image}`}
-                    className="h-full w-[680px] shrink-0 overflow-hidden border-r border-white/10 bg-slate-900 md:w-[780px]"
-                  >
-                    <img src={image} alt="" className="h-full w-full object-cover object-center" />
-                  </div>
-                )),
-              )}
-            </motion.div>
+          {/* Background photo slideshow */}
+          <div className="absolute inset-0 overflow-hidden">
+            <AnimatePresence mode="popLayout">
+              <motion.img
+                key={activeImageIndex}
+                src={campaignHeroImages[activeImageIndex]}
+                alt=""
+                initial={{ opacity: 0, scale: 1.06 }}
+                animate={{ opacity: 0.55, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.97 }}
+                transition={{ duration: 1.8, ease: 'easeInOut' }}
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+            </AnimatePresence>
           </div>
 
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(15,23,42,0.76)_0%,rgba(15,23,42,0.34)_45%,rgba(15,23,42,0.58)_100%),linear-gradient(180deg,rgba(15,23,42,0.08)_0%,rgba(15,23,42,0.46)_100%)]" />
+          {/* Deep navy overlay — readable text, right side shows photo */}
+          <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(15,23,65,0.85)_0%,rgba(15,23,65,0.55)_50%,rgba(15,23,65,0.15)_100%)]" />
 
-          <div className="relative z-10 flex h-full flex-col justify-center gap-5 md:flex-row md:items-center md:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/18 bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-white shadow-sm backdrop-blur-md">
-                ✨ Welcome back
-              </span>
-              <h1 className="text-3xl font-black leading-tight tracking-normal text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.45)] md:text-4xl">
-                Welcome back, {user?.fullName ? user.fullName.split(' ').pop() : 'Tan'} 👋
-              </h1>
-              <p className="max-w-xl text-sm font-semibold leading-6 text-white/86 drop-shadow-[0_1px_10px_rgba(0,0,0,0.45)] md:text-base">
-                Explore active campaigns, support your colleagues, and make a positive impact today.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-3">
-              <motion.button
-                whileHover={{ scale: 1.02, y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                type="button"
-                onClick={() => navigate(ROUTES.CAMPAIGNS)}
-                className="flex h-12 items-center gap-1.5 rounded-xl border border-white/28 bg-white/90 px-5 text-sm font-extrabold text-primary shadow-lg shadow-slate-950/12 backdrop-blur-md transition-all hover:bg-white cursor-pointer"
-              >
-                Browse campaigns
-                <ArrowUpRight className="h-4 w-4" />
-              </motion.button>
-              <motion.button
-                whileHover={{ scale: 1.02, y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                type="button"
-                onClick={() => navigate(ROUTES.CREATE_CAMPAIGN)}
-                className="h-12 rounded-xl border border-white/28 bg-white/14 px-5 text-sm font-extrabold text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/22 cursor-pointer"
-              >
-                Start a campaign
-              </motion.button>
+          {/* Subtle bottom vignette */}
+          <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/30 to-transparent" />
+
+          <div className="relative z-10 flex h-full flex-col justify-between">
+            {/* Top row: eyebrow */}
+            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-blue-400/25 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold normal-case tracking-wide text-blue-200 backdrop-blur-sm">
+              {t('bannerEyebrow')}
+            </span>
+
+            {/* Bottom row: content + CTAs */}
+            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div className="space-y-1">
+                <h1 className="text-2xl font-black leading-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.5)] md:text-3xl">
+                  {t('welcomeBanner', {
+                    name: user?.fullName ? user.fullName.split(' ').pop() : '',
+                  })}
+                </h1>
+                <p className="text-xs font-medium text-white/70 md:text-sm">{t('subtitle')}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2.5">
+                <motion.button
+                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={() => navigate(ROUTES.CAMPAIGNS)}
+                  className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-extrabold text-slate-800 shadow-md transition-all hover:bg-slate-50 cursor-pointer"
+                >
+                  {t('browseCampaigns')}
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.03, y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={() => navigate(ROUTES.CREATE_CAMPAIGN)}
+                  className="h-10 rounded-xl border border-white/25 bg-white/12 px-4 text-xs font-extrabold text-white backdrop-blur-md transition-colors hover:bg-white/20 cursor-pointer"
+                >
+                  {t('startCampaign')}
+                </motion.button>
+              </div>
             </div>
           </div>
         </motion.div>
 
-        {/* 2. Overview Stat Cards Redesign - Premium White Glass Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* Card: Total Donated */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ y: -4, scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => navigate(ROUTES.MY_DONATIONS)}
-            className="relative rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] transition-all duration-300 group flex items-center justify-between gap-4 cursor-pointer"
-          >
-            <div className="space-y-1 relative z-10 min-w-0 flex-1 @container">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
-                Total Donated
-              </p>
-              <Tooltip
-                content={`Exact amount: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
-              >
-                {(data?.totalDonatedAmount || 0) >= 1_000_000_000 ? (
-                  <h3
-                    className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[280px]:flex-row @[280px]:items-baseline gap-y-0.5 @[280px]:gap-x-1 focus:outline-hidden cursor-default relative"
-                    aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
-                  >
-                    {/* Compact display shown when text container is narrow (< 280px) */}
-                    <span className="@[280px]:hidden">
-                      {formatCompactNumber(data?.totalDonatedAmount || 0)}
-                    </span>
-                    {/* Full display shown when text container is wide (>= 280px) */}
-                    <span className="hidden @[280px]:inline">
-                      {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
-                    </span>
-                    <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
-                      VND
-                    </span>
-                  </h3>
-                ) : (
-                  <h3
-                    className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[160px]:flex-row @[160px]:items-baseline gap-y-0.5 @[160px]:gap-x-1 focus:outline-hidden cursor-default relative"
-                    aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
-                  >
-                    {/* Compact display shown when text container is narrow (< 160px) */}
-                    <span className="@[160px]:hidden">
-                      {formatCompactNumber(data?.totalDonatedAmount || 0)}
-                    </span>
-                    {/* Full display shown when text container is wide (>= 160px) */}
-                    <span className="hidden @[160px]:inline">
-                      {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
-                    </span>
-                    <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
-                      VND
-                    </span>
-                  </h3>
-                )}
-              </Tooltip>
-              <p className="text-[10px] text-slate-400 font-medium truncate">
-                Total amount contributed
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100/30 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-300">
-              <Heart className="h-5 w-5 fill-current" />
-            </div>
-          </motion.div>
+        {/* 2. Overview Stat Cards */}
+        <div>
+          <div className="flex items-center gap-3 mb-4">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              {t('yourOverview')}
+            </p>
+            <div className="flex-1 h-px bg-slate-100" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* Card: Total Donated */}
+            <motion.div
+              variants={itemVariants}
+              whileHover={{ y: -4, scale: 1.01 }}
+              className="relative rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] hover:border-emerald-200/80 transition-all duration-300 group flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1 relative z-10 min-w-0 flex-1 @container">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                  {t('metrics.totalDonated')}
+                </p>
+                <Tooltip
+                  content={`Exact amount: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
+                >
+                  {(data?.totalDonatedAmount || 0) >= 1_000_000_000 ? (
+                    <h3
+                      className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[280px]:flex-row @[280px]:items-baseline gap-y-0.5 @[280px]:gap-x-1 focus:outline-hidden cursor-default relative"
+                      aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
+                    >
+                      {/* Compact display shown when text container is narrow (< 280px) */}
+                      <span className="@[280px]:hidden">
+                        {formatCompactNumber(data?.totalDonatedAmount || 0)}
+                      </span>
+                      {/* Full display shown when text container is wide (>= 280px) */}
+                      <span className="hidden @[280px]:inline">
+                        {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
+                      </span>
+                      <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
+                        VND
+                      </span>
+                    </h3>
+                  ) : (
+                    <h3
+                      className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight flex flex-col @[160px]:flex-row @[160px]:items-baseline gap-y-0.5 @[160px]:gap-x-1 focus:outline-hidden cursor-default relative"
+                      aria-label={`Total donated: ${formatFullCurrency(data?.totalDonatedAmount || 0, 'VND')}`}
+                    >
+                      {/* Compact display shown when text container is narrow (< 160px) */}
+                      <span className="@[160px]:hidden">
+                        {formatCompactNumber(data?.totalDonatedAmount || 0)}
+                      </span>
+                      {/* Full display shown when text container is wide (>= 160px) */}
+                      <span className="hidden @[160px]:inline">
+                        {new Intl.NumberFormat('en-US').format(data?.totalDonatedAmount || 0)}
+                      </span>
+                      <span className="text-xs md:text-sm font-semibold text-slate-400 shrink-0">
+                        VND
+                      </span>
+                    </h3>
+                  )}
+                </Tooltip>
+                <p className="text-[10px] text-slate-400 font-medium truncate">
+                  {t('metrics.totalDonatedSub')}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100/30 group-hover:bg-emerald-500 group-hover:text-white transition-all duration-300">
+                <Coins className="h-5 w-5 transition-transform duration-300 ease-out group-hover:scale-108 group-hover:-translate-y-0.5" />
+              </div>
+            </motion.div>
 
-          {/* Card: Joined Campaigns (Replaced Active Campaigns) */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ y: -4, scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => navigate(ROUTES.JOINED_CAMPAIGNS)}
-            className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] transition-all duration-300 group flex items-center justify-between gap-4 cursor-pointer"
-          >
-            <div className="space-y-1 relative z-10 min-w-0 flex-1">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
-                Joined Campaigns
-              </p>
-              <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
-                {joinedCount}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-medium truncate">
-                Campaigns you have joined
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100/30 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
-              <Users className="h-5 w-5" />
-            </div>
-          </motion.div>
+            {/* Card: Joined Campaigns (Replaced Active Campaigns) */}
+            <motion.div
+              variants={itemVariants}
+              whileHover={{ y: -4, scale: 1.01 }}
+              className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] hover:border-blue-200/80 transition-all duration-300 group flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1 relative z-10 min-w-0 flex-1">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                  {t('metrics.joinedCampaigns')}
+                </p>
+                <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
+                  {joinedCount}
+                </h3>
+                <p className="text-[10px] text-slate-400 font-medium truncate">
+                  {t('metrics.joinedCampaignsSub')}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100/30 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
+                <Users className="h-5 w-5 transition-transform duration-300 ease-out group-hover:scale-108 group-hover:-translate-y-0.5" />
+              </div>
+            </motion.div>
 
-          {/* Card: Completed Campaigns */}
-          <motion.div
-            variants={itemVariants}
-            whileHover={{ y: -4, scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={() => navigate(ROUTES.MY_CAMPAIGNS)}
-            className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] transition-all duration-300 group flex items-center justify-between gap-4 cursor-pointer"
-          >
-            <div className="space-y-1 relative z-10 min-w-0 flex-1">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
-                Completed Campaigns
-              </p>
-              <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
-                {data?.completedCampaignsCount || 0}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-medium truncate">
-                Completed joined campaigns
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100/30 group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
-              <Award className="h-5 w-5" />
-            </div>
-          </motion.div>
+            <motion.div
+              variants={itemVariants}
+              whileHover={{ y: -4, scale: 1.01 }}
+              className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] hover:border-indigo-200/80 transition-all duration-300 group flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1 relative z-10 min-w-0 flex-1">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                  {t('metrics.followedCampaigns')}
+                </p>
+                <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
+                  {data?.followedCampaignsCount || 0}
+                </h3>
+                <p className="text-[10px] text-slate-400 font-medium truncate">
+                  {t('metrics.followedCampaignsSub')}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 border border-indigo-100/30 group-hover:bg-indigo-500 group-hover:text-white transition-all duration-300">
+                <Bookmark className="h-5 w-5 transition-transform duration-300 ease-out group-hover:scale-108 group-hover:-translate-y-0.5" />
+              </div>
+            </motion.div>
+
+            <motion.div
+              variants={itemVariants}
+              whileHover={{ y: -4, scale: 1.01 }}
+              className="relative overflow-hidden rounded-2xl border border-slate-100 bg-white p-6 shadow-[0_8px_30px_rgb(0,0,0,0.015)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.03)] hover:border-purple-200/80 transition-all duration-300 group flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1 relative z-10 min-w-0 flex-1">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                  {t('metrics.completedCampaigns')}
+                </p>
+                <h3 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight truncate">
+                  {data?.completedCampaignsCount || 0}
+                </h3>
+                <p className="text-[10px] text-slate-400 font-medium truncate">
+                  {t('metrics.completedCampaignsSub')}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100/30 group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
+                <Award className="h-5 w-5 transition-transform duration-300 ease-out group-hover:scale-108 group-hover:-translate-y-0.5" />
+              </div>
+            </motion.div>
+          </div>
         </div>
 
         {/* 3. Recommended Campaigns */}
-        <motion.div variants={itemVariants} className="space-y-5 pt-2">
-          <div className="flex justify-between items-center">
-            <h2 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-              <Heart className="h-4.5 w-4.5 text-red-500 fill-red-500 animate-pulse" />
-              Recommended Campaigns
-            </h2>
+        <motion.div variants={itemVariants} className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Heart className="h-4 w-4 text-red-500 fill-red-500 animate-pulse" />
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                {t('sections.recommendedForYou')}
+              </p>
+            </div>
+            <div className="flex-1 h-px bg-slate-100" />
             <button
               type="button"
               onClick={() => navigate(ROUTES.CAMPAIGNS)}
-              className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 group cursor-pointer transition-colors duration-200"
+              className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 group cursor-pointer transition-colors duration-200 shrink-0"
             >
-              See all
+              {t('viewAll')}
               <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
             </button>
           </div>
@@ -471,12 +507,18 @@ export default function DashboardPage() {
                   >
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-50 shrink-0">
                       <img
-                        src={coverImage}
+                        src={coverImage || undefined}
                         alt={c.title}
                         className="h-full w-full object-cover group-hover:scale-102 transition-transform duration-700"
                       />
                       <div className="absolute top-3.5 right-3.5 bg-white/95 backdrop-blur-md px-3 py-1 rounded-xl text-[10px] font-bold text-blue-600 shadow-sm border border-blue-50/20">
-                        {remainingDays === 0 ? 'Ends Today' : `${remainingDays} days left`}
+                        {currentLang === 'vi'
+                          ? remainingDays === 0
+                            ? 'Hết hạn hôm nay'
+                            : `Còn ${remainingDays} ngày`
+                          : remainingDays === 0
+                            ? 'Ends Today'
+                            : `${remainingDays} days left`}
                       </div>
                     </div>
 
@@ -497,7 +539,11 @@ export default function DashboardPage() {
                       {/* Progress */}
                       <div className="space-y-2.5 pt-2.5 border-t border-slate-50">
                         <div className="flex justify-between text-[10px] font-bold">
-                          <span className="text-blue-600">{progressPercent}% raised</span>
+                          <span className="text-blue-600">
+                            {currentLang === 'vi'
+                              ? `Đã đạt ${progressPercent}%`
+                              : `${progressPercent}% raised`}
+                          </span>
                           <span className="text-slate-800">{formatVND(raisedVal)}</span>
                         </div>
                         <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden relative">
@@ -507,7 +553,10 @@ export default function DashboardPage() {
                           />
                         </div>
                         <div className="flex justify-between text-[9px] text-slate-400 font-semibold">
-                          <span>Target: {formatVND(targetVal)}</span>
+                          <span>
+                            {currentLang === 'vi' ? 'Mục tiêu: ' : 'Target: '}
+                            {formatVND(targetVal)}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -519,180 +568,204 @@ export default function DashboardPage() {
         </motion.div>
 
         {/* 4 & 5. Balanced 2-Column Scrollable: Recent Donations & Activities */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Recent Donations */}
-          <motion.div variants={itemVariants} className="space-y-4 flex flex-col">
-            <div className="flex justify-between items-center">
-              <h2 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-                <Coins className="h-4.5 w-4.5 text-emerald-500" />
-                Recent Donations
-              </h2>
-              <button
-                type="button"
-                onClick={() => navigate(ROUTES.MY_DONATIONS)}
-                className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 group cursor-pointer transition-colors duration-200"
-              >
-                View All
-                <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.01)] flex flex-col justify-between h-[380px]">
-              {!data?.recentDonations || data.recentDonations.length === 0 ? (
-                <div className="flex-1 flex flex-col justify-center items-center text-slate-400 text-sm p-8 text-center">
-                  <p className="mb-2">You haven't made any donations yet.</p>
-                  <button
-                    type="button"
-                    onClick={() => navigate(ROUTES.CAMPAIGNS)}
-                    className="text-blue-600 font-bold cursor-pointer hover:underline bg-transparent border-none p-0 inline text-left text-xs"
-                  >
-                    Explore campaigns
-                  </button>
-                </div>
-              ) : (
-                <div className="overflow-y-auto flex-1 divide-y divide-slate-50 h-[330px] custom-scrollbar scroll-smooth">
-                  {data.recentDonations.map((d) => (
-                    <div
-                      key={d.id}
-                      className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition-colors duration-200 group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                            d.type === 'MONEY'
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-100/30'
-                              : 'bg-amber-50 text-amber-600 border-amber-100/30'
-                          }`}
-                        >
-                          {d.type === 'MONEY' ? (
-                            <Coins className="h-4.5 w-4.5" />
-                          ) : (
-                            <Gift className="h-4.5 w-4.5" />
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-slate-700 truncate max-w-[150px] sm:max-w-xs group-hover:text-blue-600 transition-colors duration-200">
-                            {d.campaignName}
-                          </h4>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <span
-                              className={`text-[8px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                                d.status === 'SUCCESSFUL'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-100/10'
-                                  : d.status === 'PENDING'
-                                    ? 'bg-amber-50 text-amber-700 border border-amber-100/10'
-                                    : 'bg-red-50 text-red-700 border border-red-100/10'
-                              }`}
-                            >
-                              {d.status}
-                            </span>
-                            <span className="text-[9px] text-slate-400 font-medium">
-                              {formatDate(d.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-xs font-extrabold text-slate-800">
-                          {d.type === 'MONEY'
-                            ? d.amount != null
-                              ? formatVND(Number(d.amount))
-                              : '*****'
-                            : d.detail || 'Goods Donation'}
-                        </p>
-                        <p className="text-[9px] text-slate-400 mt-0.5 font-medium">
-                          {d.type === 'MONEY' ? 'Via Bank Transfer' : 'Hand delivered'}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="border-t border-slate-50 px-5 py-3 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/30 rounded-b-2xl">
-                <span className="flex items-center gap-1.5">
-                  <Coins className="h-3.5 w-3.5 text-emerald-500" /> Money Donation
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+              {t('sections.recentActivity')}
+            </p>
+            <div className="flex-1 h-px bg-slate-100" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Recent Donations */}
+            <motion.div variants={itemVariants} className="space-y-3 flex flex-col">
+              <div className="flex justify-between items-center">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+                  <Coins className="h-4 w-4 text-emerald-500" />
+                  {t('sections.myRecentDonations')}
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <Gift className="h-3.5 w-3.5 text-amber-500" /> Goods Donation
-                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.MY_DONATIONS)}
+                  className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 group cursor-pointer transition-colors duration-200"
+                >
+                  {t('viewAll')}
+                  <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </button>
               </div>
-            </div>
-          </motion.div>
-
-          {/* Recent Activities */}
-          <motion.div variants={itemVariants} className="space-y-4 flex flex-col">
-            <h2 className="text-base font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-              <Clock className="h-4.5 w-4.5 text-blue-500" />
-              Recent Activities
-            </h2>
-
-            <div className="rounded-2xl border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.01)] flex flex-col justify-between h-[380px]">
-              {!data?.recentActivities || data.recentActivities.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center text-slate-400 text-sm py-12">
-                  No recent activities recorded.
-                </div>
-              ) : (
-                <div className="overflow-y-auto flex-1 divide-y divide-slate-50 h-[330px] custom-scrollbar scroll-smooth">
-                  {data.recentActivities.map((act) => {
-                    const { icon, style } = getActivityIconAndStyle(act);
-
-                    return (
-                      // biome-ignore lint/a11y/noStaticElementInteractions: Interactive list item element
-                      // biome-ignore lint/a11y/useKeyWithClickEvents: Click handler is handled appropriately via cursor style
+              <div className="rounded-2xl border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.01)] flex flex-col justify-between h-[380px]">
+                {!data?.recentDonations || data.recentDonations.length === 0 ? (
+                  <div className="flex-1 flex flex-col justify-center items-center text-slate-400 text-sm p-8 text-center">
+                    <p className="mb-2">
+                      {currentLang === 'vi'
+                        ? 'Bạn chưa thực hiện khoản quyên góp nào.'
+                        : "You haven't made any donations yet."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate(ROUTES.CAMPAIGNS)}
+                      className="text-blue-600 font-bold cursor-pointer hover:underline bg-transparent border-none p-0 inline text-left text-xs"
+                    >
+                      {t('browseCampaigns')}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overflow-y-auto flex-1 divide-y divide-slate-50 h-[330px] custom-scrollbar scroll-smooth">
+                    {data.recentDonations.map((d) => (
                       <div
-                        key={act.id}
-                        onClick={() => act.linkUrl && navigate(act.linkUrl)}
-                        className={`p-4 flex items-start gap-3 hover:bg-slate-50/50 transition-colors duration-200 group relative overflow-hidden ${
-                          act.linkUrl ? 'cursor-pointer' : ''
-                        }`}
+                        key={d.id}
+                        className="p-4 flex items-center justify-between hover:bg-slate-50/70 hover:translate-x-0.5 transition-all duration-200 group cursor-pointer"
                       >
-                        {/* Type indicator vertical bar */}
-                        <div
-                          className={`absolute left-0 top-0 bottom-0 w-[2.5px] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-center ${
-                            act.type === 'DONATION'
-                              ? 'bg-rose-400'
-                              : act.type === 'ANNOUNCEMENT'
-                                ? 'bg-emerald-400'
-                                : 'bg-amber-400'
-                          }`}
-                        />
-                        <div
-                          className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border border-slate-100 ${style}`}
-                        >
-                          {icon}
-                        </div>
-                        <div className="flex-1 min-w-0 space-y-0.5">
-                          <div className="flex justify-between items-baseline gap-4">
-                            <h4 className="text-xs font-bold text-slate-700 truncate group-hover:text-blue-600 transition-colors duration-200">
-                              {act.title}
-                            </h4>
-                            <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap shrink-0">
-                              {getTimeAgo(act.createdAt)}
-                            </span>
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                              d.type === 'MONEY'
+                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100/30'
+                                : 'bg-amber-50 text-amber-600 border-amber-100/30'
+                            }`}
+                          >
+                            {d.type === 'MONEY' ? (
+                              <Coins className="h-4.5 w-4.5" />
+                            ) : (
+                              <Gift className="h-4.5 w-4.5" />
+                            )}
                           </div>
-
-                          <p className="text-[10px] text-slate-400 leading-relaxed line-clamp-2 font-medium">
-                            {act.message}
+                          <div className="min-w-0">
+                            <h4 className="text-xs font-bold text-slate-700 truncate max-w-[150px] sm:max-w-xs group-hover:text-blue-600 transition-colors duration-200">
+                              {d.campaignName}
+                            </h4>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span
+                                className={`text-[8px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                                  d.status === 'SUCCESSFUL'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-100/10'
+                                    : d.status === 'PENDING'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-100/10'
+                                      : 'bg-red-50 text-red-700 border border-red-100/10'
+                                }`}
+                              >
+                                {localizeDonationStatus(d.status, currentLang)}
+                              </span>
+                              <span className="text-[9px] text-slate-400 font-medium">
+                                {localizeShortDate(d.createdAt, currentLang)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-xs font-extrabold text-slate-800">
+                            {d.type === 'MONEY'
+                              ? d.amount != null
+                                ? formatVND(Number(d.amount))
+                                : '*****'
+                              : d.detail ||
+                                (currentLang === 'vi' ? 'Quyên góp hiện vật' : 'Goods Donation')}
+                          </p>
+                          <p className="text-[9px] text-slate-400 mt-0.5 font-medium">
+                            {d.type === 'MONEY'
+                              ? localizePaymentMethod('Via Bank Transfer', currentLang)
+                              : localizePaymentMethod('Hand delivered', currentLang)}
                           </p>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                  </div>
+                )}
+                <div className="border-t border-slate-50 px-5 py-3 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/30 rounded-b-2xl">
+                  <span className="flex items-center gap-1.5">
+                    <Coins className="h-3.5 w-3.5 text-emerald-500" />{' '}
+                    {currentLang === 'vi' ? 'Quyên góp tiền' : 'Money Donation'}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Gift className="h-3.5 w-3.5 text-amber-500" />{' '}
+                    {currentLang === 'vi' ? 'Quyên góp hiện vật' : 'Goods Donation'}
+                  </span>
                 </div>
-              )}
+              </div>
+            </motion.div>
 
-              <div className="border-t border-slate-50 px-5 py-3 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/30 rounded-b-2xl">
-                <span className="flex items-center gap-1.5">
-                  <Bell className="h-3.5 w-3.5 text-amber-500" /> Notification
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" /> Donation
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Megaphone className="h-3.5 w-3.5 text-emerald-500" /> Announcement
+            {/* Recent Activities */}
+            <motion.div variants={itemVariants} className="space-y-3 flex flex-col">
+              <div className="flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-blue-500" />
+                <span className="text-xs font-bold text-slate-600">
+                  {t('sections.recentActivity')}
                 </span>
               </div>
-            </div>
-          </motion.div>
+
+              <div className="rounded-2xl border border-slate-100 bg-white shadow-[0_8px_30px_rgb(0,0,0,0.01)] flex flex-col justify-between h-[380px]">
+                {!data?.recentActivities || data.recentActivities.length === 0 ? (
+                  <div className="flex-1 flex items-center justify-center text-slate-400 text-sm py-12">
+                    {currentLang === 'vi'
+                      ? 'Chưa có hoạt động gần đây.'
+                      : 'No recent activities recorded.'}
+                  </div>
+                ) : (
+                  <div className="overflow-y-auto flex-1 divide-y divide-slate-50 h-[330px] custom-scrollbar scroll-smooth">
+                    {data.recentActivities.map((act) => {
+                      const { icon, style } = getActivityIconAndStyle(act);
+
+                      return (
+                        // biome-ignore lint/a11y/noStaticElementInteractions: Interactive list item element
+                        // biome-ignore lint/a11y/useKeyWithClickEvents: Click handler is handled appropriately via cursor style
+                        <div
+                          key={act.id}
+                          onClick={() => act.linkUrl && navigate(act.linkUrl)}
+                          className={`p-4 flex items-start gap-3 hover:bg-slate-50/70 hover:translate-x-0.5 transition-all duration-200 group relative overflow-hidden ${
+                            act.linkUrl ? 'cursor-pointer' : ''
+                          }`}
+                        >
+                          {/* Type indicator vertical bar */}
+                          <div
+                            className={`absolute left-0 top-0 bottom-0 w-[2.5px] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-center ${
+                              act.type === 'DONATION'
+                                ? 'bg-rose-400'
+                                : act.type === 'ANNOUNCEMENT'
+                                  ? 'bg-emerald-400'
+                                  : 'bg-amber-400'
+                            }`}
+                          />
+                          <div
+                            className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 border border-slate-100 ${style}`}
+                          >
+                            {icon}
+                          </div>
+                          <div className="flex-1 min-w-0 space-y-0.5">
+                            <div className="flex justify-between items-baseline gap-4">
+                              <h4 className="text-xs font-bold text-slate-700 truncate group-hover:text-blue-600 transition-colors duration-200">
+                                {localizeNotificationTitle(act.title, currentLang)}
+                              </h4>
+                              <span className="text-[9px] text-slate-400 font-medium whitespace-nowrap shrink-0">
+                                {localizeTimeAgo(act.createdAt, currentLang)}
+                              </span>
+                            </div>
+
+                            <p className="text-[10px] text-slate-400 leading-relaxed line-clamp-2 font-medium">
+                              {localizeNotificationMessage(act.message, currentLang)}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="border-t border-slate-50 px-5 py-3 flex justify-between text-[9px] text-slate-400 font-bold shrink-0 bg-slate-50/30 rounded-b-2xl">
+                  <span className="flex items-center gap-1.5">
+                    <Bell className="h-3.5 w-3.5 text-amber-500" />{' '}
+                    {currentLang === 'vi' ? 'Thông báo' : 'Notification'}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />{' '}
+                    {currentLang === 'vi' ? 'Quyên góp' : 'Donation'}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Megaphone className="h-3.5 w-3.5 text-emerald-500" />{' '}
+                    {currentLang === 'vi' ? 'Thông báo' : 'Announcement'}
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </motion.div>
     </div>

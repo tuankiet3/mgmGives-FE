@@ -8,6 +8,25 @@ export interface UnjoinRequestResponse {
   activeTaskCount: number;
 }
 
+export type MemberListVisibility = 'MEMBERS_ONLY' | 'PUBLIC';
+
+export interface CampaignRosterMember {
+  userId: number;
+  fullName: string;
+  avatarUrl: string | null;
+  joinedAt: string;
+}
+
+export interface CampaignRosterResponse {
+  visibility: MemberListVisibility;
+  totalVolunteers: number;
+  membersVisible: boolean;
+  members: CampaignRosterMember[];
+  viewerIsAdmin: boolean;
+  viewerIsMember: boolean;
+  viewerHidden: boolean | null;
+}
+
 export interface JoinedCampaignResponse {
   campaignId: number;
   title: string;

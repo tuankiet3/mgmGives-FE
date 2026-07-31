@@ -6,6 +6,7 @@ import {
   HeartHandshake,
   Image as ImageIcon,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@/shared/utils/cn';
 
 interface FormStepperProps {
@@ -15,19 +16,22 @@ interface FormStepperProps {
   dirtySteps: Record<number, boolean>;
 }
 
-const STEPS = [
-  { number: 1, label: 'Basic Info' },
-  { number: 2, label: 'Media & Story' },
-  { number: 3, label: 'Donation' },
-  { number: 4, label: 'Review & Submit' },
-];
-
 export function FormStepper({
   currentStep,
   onStepClick,
   stepStates,
   dirtySteps,
 }: FormStepperProps) {
+  const { i18n } = useTranslation('campaign');
+  const currentLang = i18n.language;
+
+  const STEPS = [
+    { number: 1, label: currentLang === 'vi' ? 'Thông tin cơ bản' : 'Basic Info' },
+    { number: 2, label: currentLang === 'vi' ? 'Hình ảnh & Câu chuyện' : 'Media & Story' },
+    { number: 3, label: currentLang === 'vi' ? 'Hình thức quyên góp' : 'Donation' },
+    { number: 4, label: currentLang === 'vi' ? 'Xem lại & Gửi duyệt' : 'Review & Submit' },
+  ];
+
   return (
     <div className="w-full bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
       <div className="relative flex items-center justify-between w-full max-w-3xl mx-auto">

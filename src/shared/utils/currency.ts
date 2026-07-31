@@ -1,16 +1,17 @@
-export const formatCurrency = (amount: number): string => {
-  return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
+import i18n from '@/i18n';
+
+export const formatCurrency = (amount: number, locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  return `${new Intl.NumberFormat(currentLocale).format(amount)} VND`;
 };
 
-export const formatVND = (value: number): string =>
-  `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
+export const formatVND = (value: number, locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  return `${new Intl.NumberFormat(currentLocale).format(value)} VND`;
+};
 
 /**
  * Formats a raw number into a compact format using K, M, B, T suffixes.
- * - Under 1000: returns the number as a string (e.g. 950 -> "950")
- * - 1,250 -> "1.3K" (1 decimal max for K/M)
- * - 2,450,000,000 -> "2.45B" (2 decimals max for B/T)
- * - Removes unnecessary trailing zeroes.
  */
 export const formatCompactNumber = (value: number): string => {
   const absValue = Math.abs(value);
@@ -35,20 +36,19 @@ export const formatCompactNumber = (value: number): string => {
 };
 
 /**
- * Formats a raw number with commas as thousands separators (English style) and adds currency code.
- * Example: 9200000 -> "9,200,000 VND"
+ * Formats a raw number with thousand separators based on active locale.
  */
-export const formatFullCurrency = (value: number, currency = 'VND'): string => {
-  const formatted = new Intl.NumberFormat('en-US').format(value);
+export const formatFullCurrency = (value: number, currency = 'VND', locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
+  const formatted = new Intl.NumberFormat(currentLocale).format(value);
   return `${formatted} ${currency}`;
 };
 
 /**
  * Formats a currency amount specifically for progress displays.
- * Uses VND as currency code instead of ₫/đ symbol.
- * Converts amounts >= 1,000,000,000 (1 billion) to 'B VND' suffix (e.g. 3,000,000,000 -> '3B VND').
  */
-export const formatProgressCurrency = (amount: number): string => {
+export const formatProgressCurrency = (amount: number, locale?: string): string => {
+  const currentLocale = locale || (i18n.language === 'vi' ? 'vi-VN' : 'en-US');
   const absAmount = Math.abs(amount);
   if (absAmount >= 1e9) {
     const val = amount / 1e9;
@@ -60,11 +60,14 @@ export const formatProgressCurrency = (amount: number): string => {
     const formattedVal = parseFloat(val.toFixed(2));
     return `${formattedVal}M VND`;
   }
-  return `${new Intl.NumberFormat('vi-VN').format(amount)} VND`;
+  return `${new Intl.NumberFormat(currentLocale).format(amount)} VND`;
 };
 
-export const formatProgressCurrencyParts = (amount: number): { number: string; unit: string } => {
-  const formatted = formatProgressCurrency(amount);
+export const formatProgressCurrencyParts = (
+  amount: number,
+  locale?: string,
+): { number: string; unit: string } => {
+  const formatted = formatProgressCurrency(amount, locale);
   const index = formatted.lastIndexOf(' VND');
   if (index !== -1) {
     return {

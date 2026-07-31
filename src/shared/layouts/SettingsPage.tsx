@@ -1,5 +1,6 @@
 import { CheckCircle2, Loader2, PlugZap, RefreshCw, Settings, Unplug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -20,10 +21,10 @@ import { parseUTCDate } from '@/shared/utils/format';
 
 const WEBEX_SIGNUP_URL = 'https://signup.webex.com/sign-up';
 
-const formatConnectedAt = (value: string | null) => {
+const formatConnectedAt = (value: string | null, lang: string) => {
   if (!value) return null;
 
-  return parseUTCDate(value).toLocaleString('en-US', {
+  return parseUTCDate(value).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -33,6 +34,8 @@ const formatConnectedAt = (value: string | null) => {
 };
 
 export default function SettingsPage() {
+  const { t, i18n } = useTranslation(['settings', 'common']);
+  const currentLang = i18n.language;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const webexStatus = useWebexStatus();
@@ -40,7 +43,7 @@ export default function SettingsPage() {
   const disconnectWebex = useDisconnectWebex();
 
   const status = webexStatus.data;
-  const connectedAt = formatConnectedAt(status?.connectedAt ?? null);
+  const connectedAt = formatConnectedAt(status?.connectedAt ?? null, currentLang);
   const [isWebexDisconnectModalOpen, setIsWebexDisconnectModalOpen] = useState(false);
 
   useEffect(() => {
@@ -48,14 +51,14 @@ export default function SettingsPage() {
     if (!webexResult) return;
 
     if (webexResult === 'success') {
-      toast.success('Webex connected successfully.');
+      toast.success(t('webex.successConnect'));
     } else if (webexResult === 'error') {
-      toast.error(searchParams.get('message') || 'Unable to connect Webex.');
+      toast.error(searchParams.get('message') || t('webex.errorConnect'));
     }
 
     webexStatus.refetch();
     navigate(getStoredWebexReturnTo() ?? ROUTES.INTEGRATION_SETTINGS, { replace: true });
-  }, [navigate, searchParams, webexStatus]);
+  }, [navigate, searchParams, webexStatus, t]);
 
   const handleDisconnect = () => {
     if (!status?.connected) return;
@@ -73,7 +76,7 @@ export default function SettingsPage() {
   const disconnectPayOS = useDisconnectPayOS();
 
   const payOSData = payOSStatus.data;
-  const payOSConnectedAt = formatConnectedAt(payOSData?.connectedAt ?? null);
+  const payOSConnectedAt = formatConnectedAt(payOSData?.connectedAt ?? null, currentLang);
 
   const [showPayOSForm, setShowPayOSForm] = useState(false);
   const [payOSClientIdInput, setPayOSClientIdInput] = useState('');
@@ -94,7 +97,7 @@ export default function SettingsPage() {
   const handleConnectPayOSSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!payOSClientIdInput.trim() || !payOSApiKeyInput.trim() || !payOSChecksumKeyInput.trim()) {
-      toast.error('All PayOS credential fields are required.');
+      toast.error(t('payos.requiredError'));
       return;
     }
 
@@ -140,10 +143,10 @@ export default function SettingsPage() {
             <Settings className="h-5 w-5" />
           </div>
 
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Settings</h1>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{t('title')}</h1>
         </div>
 
-        <p className="text-sm text-gray-500 mt-1">Manage your account preferences.</p>
+        <p className="text-sm text-gray-500 mt-1">{t('subtitle')}</p>
       </div>
 
       <div className="rounded-xl border border-border bg-white p-6 shadow-card">
@@ -155,35 +158,35 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Webex</h2>
-                <p className="text-sm text-gray-500">
-                  Connect your Webex account so meetings you create are hosted by you.
-                </p>
+                <h2 className="text-lg font-semibold text-gray-900">{t('webex.title')}</h2>
+                <p className="text-sm text-gray-500">{t('webex.subtitle')}</p>
               </div>
             </div>
 
             {webexStatus.isLoading ? (
               <div className="flex items-center gap-2 text-sm text-gray-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Checking Webex status...
+                {t('webex.checkingStatus')}
               </div>
             ) : status?.connected ? (
               <div className="space-y-1 text-sm text-gray-700">
                 <div className="flex items-center gap-2 font-medium text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" />
-                  Connected to {status.webexEmail}
+                  {t('webex.connectedTo', { email: status.webexEmail })}
                 </div>
 
-                {connectedAt && <div className="text-gray-500">Connected at {connectedAt}</div>}
+                {connectedAt && (
+                  <div className="text-gray-500">
+                    {t('webex.connectedAt', { date: connectedAt })}
+                  </div>
+                )}
 
-                <div className="text-gray-500">
-                  Meeting invitations from Webex will be sent with this account as host.
-                </div>
+                <div className="text-gray-500">{t('webex.connectedNote')}</div>
               </div>
             ) : (
               <div className="space-y-1 text-sm text-gray-600">
-                <div className="font-medium text-gray-900">Status: Not connected</div>
-                <div>Use your Webex account to host meetings you create.</div>
+                <div className="font-medium text-gray-900">{t('webex.notConnected')}</div>
+                <div>{t('webex.notConnectedNote')}</div>
               </div>
             )}
           </div>
@@ -202,13 +205,13 @@ export default function SettingsPage() {
                 <PlugZap className="h-4 w-4" />
               )}
 
-              {status?.connected ? 'Reconnect' : 'Connect Webex'}
+              {status?.connected ? t('webex.reconnect') : t('webex.connect')}
             </Button>
 
             {!webexStatus.isLoading && !status?.connected && (
               <Button asChild type="button" variant="outline">
                 <a href={WEBEX_SIGNUP_URL} target="_blank" rel="noreferrer">
-                  Create a Webex account
+                  {t('webex.createAccount')}
                 </a>
               </Button>
             )}
@@ -225,7 +228,7 @@ export default function SettingsPage() {
                 ) : (
                   <Unplug className="h-4 w-4" />
                 )}
-                Disconnect
+                {t('webex.disconnect')}
               </Button>
             )}
           </div>
@@ -242,43 +245,40 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">PayOS</h2>
-                <p className="text-sm text-gray-500">
-                  Connect your custom PayOS credentials to receive donations directly to your own
-                  account.
-                </p>
+                <h2 className="text-lg font-semibold text-gray-900">{t('payos.title')}</h2>
+                <p className="text-sm text-gray-500">{t('payos.subtitle')}</p>
               </div>
             </div>
 
             {payOSStatus.isLoading ? (
               <div className="flex items-center gap-2 text-sm text-gray-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Checking PayOS status...
+                {t('payos.checkingStatus')}
               </div>
             ) : isVerifyingPayOS ? (
               <div className="flex items-center gap-2 text-sm text-amber-600 font-medium animate-pulse">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Verifying connection status with PayOS (3s)...
+                {t('payos.verifying')}
               </div>
             ) : payOSData?.connected ? (
               <div className="space-y-1 text-sm text-gray-700">
                 <div className="flex items-center gap-2 font-medium text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" />
-                  Connected (Client ID: {payOSData.clientId})
+                  {t('payos.connectedClientId', { clientId: payOSData.clientId })}
                 </div>
 
                 {payOSConnectedAt && (
-                  <div className="text-gray-500">Connected at {payOSConnectedAt}</div>
+                  <div className="text-gray-500">
+                    {t('payos.connectedAt', { date: payOSConnectedAt })}
+                  </div>
                 )}
 
-                <div className="text-gray-500">
-                  Donations will be paid directly to your custom registered PayOS account details.
-                </div>
+                <div className="text-gray-500">{t('payos.connectedNote')}</div>
               </div>
             ) : (
               <div className="space-y-1 text-sm text-gray-600">
-                <div className="font-medium text-gray-900">Status: Not connected</div>
-                <div>Use your custom PayOS credentials to receive donations dynamically.</div>
+                <div className="font-medium text-gray-900">{t('payos.notConnected')}</div>
+                <div>{t('payos.notConnectedNote')}</div>
               </div>
             )}
           </div>
@@ -296,14 +296,14 @@ export default function SettingsPage() {
                 ) : (
                   <PlugZap className="h-4 w-4" />
                 )}
-                {payOSData?.connected ? 'Reconnect' : 'Connect PayOS'}
+                {payOSData?.connected ? t('payos.reconnect') : t('payos.connect')}
               </Button>
             )}
 
             {!payOSStatus.isLoading && !payOSData?.connected && !isVerifyingPayOS && (
               <Button asChild type="button" variant="outline">
                 <a href="https://my.payos.vn/register" target="_blank" rel="noreferrer">
-                  Create a PayOS account
+                  {t('payos.createAccount')}
                 </a>
               </Button>
             )}
@@ -320,7 +320,7 @@ export default function SettingsPage() {
                 ) : (
                   <Unplug className="h-4 w-4" />
                 )}
-                Disconnect
+                {t('payos.disconnect')}
               </Button>
             )}
           </div>
@@ -330,20 +330,22 @@ export default function SettingsPage() {
         {showPayOSForm && !isVerifyingPayOS && (
           <div className="mt-6 border-t border-gray-100 pt-6">
             <form onSubmit={handleConnectPayOSSubmit} className="space-y-4 max-w-lg">
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">PayOS Credentials</h3>
+              <h3 className="text-sm font-semibold text-gray-900 mb-2">
+                {t('payos.credentialsTitle')}
+              </h3>
 
               <div>
                 <label
                   htmlFor="payosClientId"
                   className="block text-xs font-medium text-gray-700 mb-1"
                 >
-                  Client ID
+                  {t('payos.clientIdLabel')}
                 </label>
                 <input
                   id="payosClientId"
                   type="text"
                   required
-                  placeholder="Enter your PayOS Client ID"
+                  placeholder={t('payos.clientIdPlaceholder')}
                   value={payOSClientIdInput}
                   onChange={(e) => setPayOSClientIdInput(e.target.value)}
                   className="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -355,13 +357,13 @@ export default function SettingsPage() {
                   htmlFor="payosApiKey"
                   className="block text-xs font-medium text-gray-700 mb-1"
                 >
-                  API Key
+                  {t('payos.apiKeyLabel')}
                 </label>
                 <input
                   id="payosApiKey"
                   type="password"
                   required
-                  placeholder="Enter your PayOS API Key"
+                  placeholder={t('payos.apiKeyPlaceholder')}
                   value={payOSApiKeyInput}
                   onChange={(e) => setPayOSApiKeyInput(e.target.value)}
                   className="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -373,13 +375,13 @@ export default function SettingsPage() {
                   htmlFor="payosChecksumKey"
                   className="block text-xs font-medium text-gray-700 mb-1"
                 >
-                  Checksum Key
+                  {t('payos.checksumKeyLabel')}
                 </label>
                 <input
                   id="payosChecksumKey"
                   type="password"
                   required
-                  placeholder="Enter your PayOS Checksum Key"
+                  placeholder={t('payos.checksumKeyPlaceholder')}
                   value={payOSChecksumKeyInput}
                   onChange={(e) => setPayOSChecksumKeyInput(e.target.value)}
                   className="w-full text-sm px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -389,11 +391,11 @@ export default function SettingsPage() {
               <div className="flex gap-2 pt-2">
                 <Button type="submit" disabled={connectPayOS.isPending}>
                   {connectPayOS.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Verify & Save Credentials
+                  {t('payos.verifySave')}
                 </Button>
 
                 <Button type="button" variant="outline" onClick={() => setShowPayOSForm(false)}>
-                  Cancel
+                  {t('common:actions.cancel', 'Cancel')}
                 </Button>
               </div>
             </form>
@@ -404,13 +406,10 @@ export default function SettingsPage() {
       <Dialog
         isOpen={isWebexDisconnectModalOpen}
         onClose={() => setIsWebexDisconnectModalOpen(false)}
-        title="Disconnect Webex Account"
+        title={t('webex.disconnectTitle')}
       >
         <div className="space-y-4 pt-2">
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Are you sure you want to disconnect your Webex account? You won't be able to create
-            Webex-hosted campaign meetings until you reconnect.
-          </p>
+          <p className="text-sm text-gray-500 leading-relaxed">{t('webex.disconnectDesc')}</p>
 
           <div className="flex justify-end gap-3 pt-2">
             <Button
@@ -419,7 +418,7 @@ export default function SettingsPage() {
               onClick={() => setIsWebexDisconnectModalOpen(false)}
               className="px-4 py-2 border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl"
             >
-              Cancel
+              {t('common:actions.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
@@ -427,7 +426,7 @@ export default function SettingsPage() {
               className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl flex items-center gap-2"
             >
               <Unplug className="h-4 w-4" />
-              Disconnect
+              {t('webex.disconnect')}
             </Button>
           </div>
         </div>
@@ -436,14 +435,10 @@ export default function SettingsPage() {
       <Dialog
         isOpen={isDisconnectModalOpen}
         onClose={() => setIsDisconnectModalOpen(false)}
-        title="Disconnect PayOS Connection"
+        title={t('payos.disconnectTitle')}
       >
         <div className="space-y-4 pt-2">
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Are you sure you want to disconnect your PayOS credentials? You won't be able to receive
-            custom money donations for your campaigns directly to your bank account until you
-            reconnect.
-          </p>
+          <p className="text-sm text-gray-500 leading-relaxed">{t('payos.disconnectDesc')}</p>
 
           <div className="flex justify-end gap-3 pt-2">
             <Button
@@ -452,7 +447,7 @@ export default function SettingsPage() {
               onClick={() => setIsDisconnectModalOpen(false)}
               className="px-4 py-2 border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl"
             >
-              Cancel
+              {t('common:actions.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
@@ -460,7 +455,7 @@ export default function SettingsPage() {
               className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl flex items-center gap-2"
             >
               <Unplug className="h-4 w-4" />
-              Disconnect
+              {t('payos.disconnect')}
             </Button>
           </div>
         </div>

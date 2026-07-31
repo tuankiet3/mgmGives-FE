@@ -32,7 +32,7 @@ export interface Campaign {
   roleInCampaign?: 'CAMPAIGN_ADMIN' | 'VOLUNTEER' | string | null;
 }
 
-export type CampaignPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+export type CampaignPriority = 'NORMAL' | 'HIGH' | 'URGENT';
 
 export type UnjoinCampaignStatus = 'LEFT' | 'PENDING_APPROVAL';
 

@@ -9,6 +9,7 @@ import {
   ClipboardList,
   ExternalLink,
   FileText,
+  HeartHandshake,
   Megaphone,
   Pencil,
   Users,
@@ -16,18 +17,21 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { CampaignAnnouncements } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';
 import { FinalPostEditorDialog, useCampaignResult } from '@/features/campaign';
+import { CampaignVolunteerRoster } from '@/features/campaign_member/components/CampaignVolunteerRoster';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';
-import { getMyDonations } from '@/features/donations/api';
+import { getMyDonations, verifyPayOSDonation } from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import type { DonationResponseData } from '@/features/donations/types/types';
 import { Button } from '@/shared/components/ui/Button';
 import { Dialog } from '@/shared/components/ui/Dialog';
+import { Logo } from '@/shared/components/ui/Logo';
 import { ROUTES } from '@/shared/constants/routes';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
 import { formatDateTime } from '@/shared/utils/format';
@@ -42,12 +46,72 @@ import {
 } from '../components';
 import { useCampaignDetails, useCampaignDonations, useCampaignQuery } from '../hooks';
 
-type CampaignDetailTab = 'details' | 'announcements' | 'meetings' | 'supporters' | 'spending';
+type CampaignDetailTab =
+  | 'details'
+  | 'announcements'
+  | 'meetings'
+  | 'supporters'
+  | 'spending'
+  | 'volunteers';
 
 const PUBLIC_CAMPAIGN_STATUSES = new Set(['APPROVED', 'IN_PROGRESS', 'COMPLETED']);
 
 interface CampaignDetailPageProps {
   publicMode?: boolean;
+}
+
+const PUBLIC_CAMPAIGNS_RETURN_PATH = `${ROUTES.DEFAULT}#campaigns`;
+
+function PublicCampaignHeader() {
+  return (
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-slate-100 bg-white/95 shadow-sm backdrop-blur">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+        <Link
+          to={`${ROUTES.DEFAULT}#home`}
+          className="flex shrink-0 items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          aria-label="Back to mgmGives home"
+        >
+          <Logo className="h-10 w-40" />
+        </Link>
+
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-3 overflow-x-auto text-xs font-semibold text-slate-600 md:flex lg:gap-5 lg:text-sm">
+          <Link
+            to={PUBLIC_CAMPAIGNS_RETURN_PATH}
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:text-primary"
+          >
+            Campaigns
+          </Link>
+          <Link
+            to={`${ROUTES.DEFAULT}#transparency`}
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:text-primary"
+          >
+            Transparency
+          </Link>
+          <Link
+            to={`${ROUTES.DEFAULT}#security`}
+            className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:text-primary"
+          >
+            Security & Roles
+          </Link>
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2 text-sm font-bold">
+          <Link
+            to={ROUTES.LOGIN}
+            className="rounded-full px-3 py-2 text-slate-700 transition-colors hover:bg-blue-50 hover:text-primary sm:px-4"
+          >
+            Sign in
+          </Link>
+          <Link
+            to={ROUTES.REGISTER}
+            className="rounded-full bg-primary px-3 py-2 text-white shadow-sm transition-colors hover:bg-blue-700 sm:px-4"
+          >
+            Sign up
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
 }
 
 export default function CampaignDetailPage({ publicMode = false }: CampaignDetailPageProps) {
@@ -79,13 +143,24 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<CampaignDetailTab>('details');
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
 
   const tabs = [
-    { id: 'details', label: 'Description', icon: FileText },
-    { id: 'announcements', label: 'Announcement', icon: Megaphone },
-    { id: 'meetings', label: 'Meeting', icon: CalendarRange },
-    { id: 'supporters', label: 'Supporters', icon: Users },
-    { id: 'spending', label: 'Spending', icon: Wallet },
+    { id: 'details', label: currentLang === 'vi' ? 'Mô tả' : 'Description', icon: FileText },
+    {
+      id: 'announcements',
+      label: currentLang === 'vi' ? 'Thông báo' : 'Announcement',
+      icon: Megaphone,
+    },
+    { id: 'spending', label: currentLang === 'vi' ? 'Thu chi' : 'Spending', icon: Wallet },
+    { id: 'supporters', label: currentLang === 'vi' ? 'Người ủng hộ' : 'Supporters', icon: Users },
+    {
+      id: 'volunteers',
+      label: currentLang === 'vi' ? 'Tình nguyện viên' : 'Volunteers',
+      icon: HeartHandshake,
+    },
+    { id: 'meetings', label: currentLang === 'vi' ? 'Cuộc họp' : 'Meeting', icon: CalendarRange },
   ];
 
   const isCompleted = campaign?.status === 'COMPLETED';
@@ -97,6 +172,36 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
   );
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const tabsSectionRef = useRef<HTMLElement>(null);
+
+  // Public mode gets the same tab-switch behavior as the authenticated view (just a
+  // smaller tab set) so the Volunteers view replaces the panel content instead of being
+  // appended below the description - that's what lets both modes scroll to the exact
+  // same place: the top of a panel that contains nothing but the roster.
+  const visibleTabs = publicMode
+    ? tabs.filter((tab) => tab.id === 'details' || tab.id === 'volunteers')
+    : tabs.filter((tab) => {
+        if (tab.id === 'meetings') {
+          return isCampaignAdmin || campaign?.isJoined;
+        }
+        return true;
+      });
+
+  const handleVolunteersCardClick = () => {
+    setActiveTab('volunteers');
+    if (!publicMode) {
+      handleTabChange('volunteers');
+    }
+    tabsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleDonorsCardClick = () => {
+    setActiveTab('supporters');
+    if (!publicMode) {
+      handleTabChange('supporters');
+    }
+    tabsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const scroll = (direction: 'left' | 'right') => {
     if (scrollRef.current) {
@@ -122,9 +227,20 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
 
   const topRef = useRef<HTMLElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset scroll to top on campaign id change
   useEffect(() => {
-    if (!id || !loadedCampaignId) return;
-    topRef.current?.parentElement?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    if (topRef.current) {
+      topRef.current.scrollTop = 0;
+      if (topRef.current.parentElement) {
+        topRef.current.parentElement.scrollTop = 0;
+        topRef.current.parentElement.scrollTo({
+          top: 0,
+          left: 0,
+          behavior: 'instant' as ScrollBehavior,
+        });
+      }
+    }
   }, [id, loadedCampaignId]);
 
   useEffect(() => {
@@ -142,23 +258,40 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
 
   useEffect(() => {
     const payment = searchParams.get('payment');
+    const donationIdParam = searchParams.get('donationId');
     if (payment === 'success' && !toastShown.current) {
       toastShown.current = true;
-      toast.success('Thank you! Your donation was successful.', {
-        duration: 5000,
-      });
       const campaignIdNum = Number(id);
-      queryClient.invalidateQueries({
-        queryKey: donationQueryKeys.campaignDonations(campaignIdNum),
-      });
-      queryClient.invalidateQueries({ queryKey: ['campaign', id] });
-      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
-      setSearchParams({}, { replace: true });
+
+      const completeVerification = () => {
+        toast.success('Thank you! Your donation was successful.', {
+          duration: 5000,
+        });
+        queryClient.invalidateQueries({
+          queryKey: donationQueryKeys.campaignDonations(campaignIdNum),
+        });
+        queryClient.invalidateQueries({ queryKey: ['campaign', id] });
+        queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+        setSearchParams({}, { replace: true });
+      };
+
+      const donationIdNum = donationIdParam ? Number(donationIdParam) : null;
+      if (donationIdNum && !Number.isNaN(donationIdNum)) {
+        verifyPayOSDonation(donationIdNum)
+          .then(completeVerification)
+          .catch((err) => {
+            console.error('Failed to active-verify donation on landing:', err);
+            completeVerification();
+          });
+      } else {
+        completeVerification();
+      }
     }
   }, [searchParams, id, queryClient, setSearchParams]);
 
   useEffect(() => {
     if (publicMode) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('details');
       return;
     }
@@ -167,7 +300,7 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
     if (tabParam === 'announcements') {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('announcements');
-    } else if (tabParam === 'meetings') {
+    } else if (tabParam === 'meetings' && (isCampaignAdmin || campaign?.isJoined)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('meetings');
     } else if (tabParam === 'supporters') {
@@ -177,7 +310,15 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
     } else if (tabParam === 'approvals') {
       navigate(`/campaigns/${id}/approvals`, { replace: true });
     }
-  }, [searchParams, id, navigate, donationsProps.setMainTab, publicMode]);
+  }, [
+    searchParams,
+    id,
+    navigate,
+    donationsProps.setMainTab,
+    publicMode,
+    isCampaignAdmin,
+    campaign?.isJoined,
+  ]);
 
   useEffect(() => {
     const webexResult = searchParams.get('webex');
@@ -251,7 +392,10 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-surface px-4 py-8 sm:px-6 lg:px-8">
+      <div
+        className={`min-h-screen bg-surface px-4 py-8 sm:px-6 lg:px-8 ${publicMode ? 'pt-28' : ''}`}
+      >
+        {publicMode && <PublicCampaignHeader />}
         <div className="mx-auto max-w-7xl animate-pulse space-y-8">
           <div className="h-5 w-56 rounded bg-secondary" />
           <div className="grid overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-2">
@@ -272,6 +416,20 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
   }
 
   if (error || !campaign) {
+    if (publicMode) {
+      return (
+        <div className="min-h-screen bg-[#eef5ff] pt-20">
+          <PublicCampaignHeader />
+          <NotFoundPage
+            title="Campaign Not Found"
+            description="The campaign you are looking for does not exist, has been removed, or is temporarily unavailable."
+            backTo={PUBLIC_CAMPAIGNS_RETURN_PATH}
+            backToText="Back to Campaigns"
+          />
+        </div>
+      );
+    }
+
     return (
       <NotFoundPage
         title="Campaign Not Found"
@@ -310,8 +468,13 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
   return (
     <main
       ref={topRef}
-      className="min-h-screen -m-5 overflow-x-hidden bg-[#eef5ff] p-5 text-[#102820] sm:-m-6 sm:p-6 lg:-m-8 lg:p-8"
+      className={
+        publicMode
+          ? 'min-h-screen overflow-x-hidden bg-[#eef5ff] px-5 pb-5 pt-28 text-[#102820] sm:px-6 sm:pb-6 lg:px-8 lg:pb-8'
+          : 'min-h-screen -m-5 overflow-x-hidden bg-[#eef5ff] p-5 text-[#102820] sm:-m-6 sm:p-6 lg:-m-8 lg:p-8'
+      }
     >
+      {publicMode && <PublicCampaignHeader />}
       <div className="mx-auto max-w-7xl">
         <nav
           aria-label="Breadcrumb"
@@ -320,7 +483,7 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
           <Link
             to={
               publicMode
-                ? ROUTES.DEFAULT
+                ? PUBLIC_CAMPAIGNS_RETURN_PATH
                 : isCampaignCreator
                   ? ROUTES.MY_CAMPAIGNS
                   : ROUTES.CAMPAIGNS
@@ -343,9 +506,11 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
         {campaign.status === 'REJECTED' && (
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 px-5 py-4 text-red-700 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-500">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-500" />
-            <div className="text-sm leading-6">
+            <div className="text-sm leading-6 min-w-0 flex-1">
               <p className="font-semibold">Campaign Rejected</p>
-              <p>{campaign.rejectionReason || 'No rejection feedback was provided.'}</p>
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                {campaign.rejectionReason || 'No rejection feedback was provided.'}
+              </p>
             </div>
           </div>
         )}
@@ -420,66 +585,70 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
           <CampaignDetailHeader campaign={campaign} />
           <CampaignDetailSidebar
             campaign={campaign}
+            donations={donationsProps.donations}
             onPostReport={() => setIsEditorOpen(true)}
+            onVolunteersClick={handleVolunteersCardClick}
+            onDonorsClick={handleDonorsCardClick}
             publicMode={publicMode}
           />
         </div>
 
         <div className="mt-14">
           <section
+            ref={tabsSectionRef}
             className={`min-w-0 p-4 sm:p-5 ${
               activeTab === 'details'
                 ? 'bg-transparent shadow-none'
                 : 'rounded-3xl border border-blue-100/80 bg-[#eef5ff] shadow-[0_24px_70px_rgba(37,99,235,0.05)]'
             }`}
           >
-            {!publicMode && (
-              <div className="py-2">
-                <div
-                  className="flex gap-1 overflow-x-auto scrollbar-none"
-                  role="tablist"
-                  aria-label="Campaign information"
-                >
-                  {tabs.map((tab) => {
-                    const TabIcon = tab.icon;
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          const tabId = tab.id as CampaignDetailTab;
-                          setActiveTab(tabId);
+            <div className="py-2">
+              <div
+                className="flex gap-1 overflow-x-auto scrollbar-none"
+                role="tablist"
+                aria-label="Campaign information"
+              >
+                {visibleTabs.map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        const tabId = tab.id as CampaignDetailTab;
+                        setActiveTab(tabId);
+                        if (!publicMode) {
                           handleTabChange(tabId);
-                        }}
-                        role="tab"
-                        aria-selected={isActive}
-                        className={`flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          isActive
-                            ? 'bg-primary text-primary-foreground font-semibold'
-                            : 'bg-white/75 text-[#102820] font-medium hover:bg-primary-soft hover:text-primary'
-                        }`}
-                      >
-                        <TabIcon className="h-4 w-4" />
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                  {(isCampaignAdmin || campaign.isJoined) && (
-                    <Link
-                      to={ROUTES.CAMPAIGN_TASKS.replace(':campaignId', String(campaign.id))}
-                      state={state}
+                        }
+                      }}
                       role="tab"
-                      aria-selected="false"
-                      className="flex shrink-0 items-center gap-2 rounded-full bg-white/75 px-5 py-2.5 text-sm font-medium text-[#102820] transition-colors duration-200 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-selected={isActive}
+                      className={`flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        isActive
+                          ? 'bg-primary text-primary-foreground font-semibold'
+                          : 'bg-white/75 text-[#102820] font-medium hover:bg-primary-soft hover:text-primary'
+                      }`}
                     >
-                      <ClipboardList className="h-4 w-4" />
-                      Task Board
-                    </Link>
-                  )}
-                </div>
+                      <TabIcon className="h-4 w-4" />
+                      {tab.label}
+                    </button>
+                  );
+                })}
+                {!publicMode && (isCampaignAdmin || campaign.isJoined) && (
+                  <Link
+                    to={ROUTES.CAMPAIGN_TASKS.replace(':campaignId', String(campaign.id))}
+                    state={state}
+                    role="tab"
+                    aria-selected="false"
+                    className="flex shrink-0 items-center gap-2 rounded-full bg-white/75 px-5 py-2.5 text-sm font-medium text-[#102820] transition-colors duration-200 hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ClipboardList className="h-4 w-4" />
+                    Task Board
+                  </Link>
+                )}
               </div>
-            )}
+            </div>
 
             <div
               className={`motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 ${
@@ -489,6 +658,7 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
               role="tabpanel"
             >
               {activeTab === 'details' && <CampaignDetailAbout campaign={campaign} />}
+              {activeTab === 'volunteers' && <CampaignVolunteerRoster campaignId={campaign.id} />}
               {!publicMode && activeTab === 'announcements' && (
                 <CampaignAnnouncements
                   campaignId={campaign.id}
@@ -496,18 +666,21 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
                   canManage={canManageAnnouncements}
                 />
               )}
-              {!publicMode && activeTab === 'meetings' && (
-                <CampaignMeetings
-                  campaignId={campaign.id}
-                  canManageMeetings={isCampaignAdmin}
-                  campaignName={campaign.title}
-                />
-              )}
+              {!publicMode &&
+                activeTab === 'meetings' &&
+                (isCampaignAdmin || campaign?.isJoined) && (
+                  <CampaignMeetings
+                    campaignId={campaign.id}
+                    canManageMeetings={isCampaignAdmin}
+                    campaignName={campaign.title}
+                  />
+                )}
               {!publicMode && activeTab === 'supporters' && (
                 <CampaignDetailSupporters
                   {...donationsProps}
                   isCampaignAdmin={isCampaignAdmin}
                   hideTabSelector={true}
+                  currentUserEmail={user?.email}
                 />
               )}
               {activeTab === 'spending' && (
@@ -529,6 +702,7 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
               isCampaignAdmin={isCampaignAdmin}
               hideTabSelector={true}
               mainTab="WALL"
+              currentUserEmail={user?.email}
             />
           </section>
         )}
@@ -542,10 +716,12 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
             <div className="@container relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <div className="mb-9 text-center">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
-                  Keep making an impact
+                  {currentLang === 'vi' ? 'Tiếp tục lan tỏa yêu thương' : 'Keep making an impact'}
                 </p>
                 <h2 className="mx-auto mt-2 max-w-xl text-balance font-display text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl">
-                  More Campaigns You May Like
+                  {currentLang === 'vi'
+                    ? 'Các chiến dịch khác bạn có thể quan tâm'
+                    : 'More Campaigns You May Like'}
                 </h2>
               </div>
 
@@ -630,27 +806,38 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
           <Dialog
             isOpen={!!rejectedDonationId}
             onClose={closeRejectModal}
-            title="Donation Rejected"
+            title={currentLang === 'vi' ? 'Khoản quyên góp bị từ chối' : 'Donation Rejected'}
             className="max-w-md"
           >
             <div className="space-y-4 text-center">
               <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4">
                 <XCircle className="h-6 w-6 text-red-600" />
               </div>
-              <h3 className="text-lg font-medium text-gray-900">Your donation was rejected</h3>
-              <p className="text-sm text-gray-500">
-                We're sorry, but the campaign administrator has rejected your recent manual donation
-                transfer for <span className="font-semibold text-gray-700">{campaign.title}</span>.
+              <h3 className="text-lg font-medium text-gray-900">
+                {currentLang === 'vi'
+                  ? 'Khoản quyên góp của bạn đã bị từ chối'
+                  : 'Your donation was rejected'}
+              </h3>
+              <p className="text-sm text-gray-500 break-words">
+                {currentLang === 'vi'
+                  ? 'Rất tiếc, quản trị viên chiến dịch đã từ chối khoản quyên góp trực tiếp gần đây của bạn cho chiến dịch '
+                  : "We're sorry, but the campaign administrator has rejected your recent manual donation transfer for "}
+                <span className="font-semibold text-gray-700 break-words" title={campaign.title}>
+                  "{campaign.title}"
+                </span>
+                .
               </p>
               {displayDonation?.rejectReason && (
                 <div className="mt-4 p-4 bg-red-50 rounded-lg text-left border border-red-100 space-y-2">
                   <div>
-                    <p className="text-sm font-semibold text-red-800 mb-1">Reason from Admin:</p>
+                    <p className="text-sm font-semibold text-red-800 mb-1">
+                      {currentLang === 'vi' ? 'Lý do từ Quản trị viên:' : 'Reason from Admin:'}
+                    </p>
                     <p className="text-sm text-red-705">{displayDonation.rejectReason}</p>
                   </div>
                   {displayDonation.confirmedAt && (
                     <div className="pt-2 border-t border-red-200/50 flex justify-between items-center text-[11px] text-red-650 font-medium">
-                      <span>Rejected At:</span>
+                      <span>{currentLang === 'vi' ? 'Thời gian từ chối:' : 'Rejected At:'}</span>
                       <span>{formatDateTime(displayDonation.confirmedAt)}</span>
                     </div>
                   )}
@@ -661,7 +848,7 @@ export default function CampaignDetailPage({ publicMode = false }: CampaignDetai
                   onClick={closeRejectModal}
                   className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white cursor-pointer px-8 py-2 rounded-xl"
                 >
-                  Close
+                  {currentLang === 'vi' ? 'Đóng' : 'Close'}
                 </Button>
               </div>
             </div>

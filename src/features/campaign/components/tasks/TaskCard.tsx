@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { Archive, Calendar, Lock, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { BoardLabel, Task, TaskUser, TaskView } from '../../types/campaignTask';
 import { getTaskDragPermissionState } from '../../utils/taskDragPermissions';
 import { AssigneeAvatarGroup } from './AssigneeAvatarGroup';
@@ -43,7 +44,7 @@ function getDueDateStatus(dateStr: string) {
   return { text: dateStr, bg: 'bg-slate-50 text-slate-500 border-slate-100' };
 }
 
-// ─── Inline delete-confirmation dialog ────────────────────────────────────────
+// ─── Inline Delete Confirm Dialog ──────────────────────────────────────────────
 
 interface DeleteConfirmProps {
   taskTitle: string;
@@ -52,6 +53,9 @@ interface DeleteConfirmProps {
 }
 
 function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmProps) {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
+
   return (
     <div
       role="dialog"
@@ -67,10 +71,23 @@ function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmPr
     >
       <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] border border-slate-100 p-6 max-w-sm w-full space-y-4 animate-in zoom-in-95 duration-200">
         <div className="space-y-1.5">
-          <h3 className="text-sm font-bold text-slate-800">Delete Task</h3>
+          <h3 className="text-sm font-bold text-slate-800">
+            {currentLang === 'vi' ? 'Xóa công việc' : 'Delete Task'}
+          </h3>
           <p className="text-xs text-slate-500 leading-relaxed break-words [overflow-wrap:anywhere]">
-            Permanently delete <span className="font-semibold text-slate-700">"{taskTitle}"</span>?
-            This action cannot be undone.
+            {currentLang === 'vi' ? (
+              <>
+                Xóa vĩnh viễn công việc{' '}
+                <span className="font-semibold text-slate-700">"{taskTitle}"</span>? Hành động này
+                không thể hoàn tác.
+              </>
+            ) : (
+              <>
+                Permanently delete{' '}
+                <span className="font-semibold text-slate-700">"{taskTitle}"</span>? This action
+                cannot be undone.
+              </>
+            )}
           </p>
         </div>
         <div className="flex justify-end gap-2 pt-1">
@@ -79,14 +96,14 @@ function DeleteConfirmDialog({ taskTitle, onConfirm, onCancel }: DeleteConfirmPr
             onClick={onCancel}
             className="text-xs px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer transition-all active:scale-95"
           >
-            Cancel
+            {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             className="text-xs px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer transition-all active:scale-95 shadow-md shadow-rose-200"
           >
-            Delete
+            {currentLang === 'vi' ? 'Xóa' : 'Delete'}
           </button>
         </div>
       </div>

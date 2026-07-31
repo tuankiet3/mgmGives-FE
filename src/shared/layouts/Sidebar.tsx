@@ -1,22 +1,26 @@
 import { Compass, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
 import { Logo } from '@/shared/components/ui/Logo';
 import { ROUTES } from '@/shared/constants/routes';
+import { useActiveRoleTheme } from '@/shared/hooks/useActiveRoleTheme';
 import { cn } from '@/shared/utils/cn';
 
-const navItems = [
-  { label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard },
-  { label: 'Browse Campaigns', to: ROUTES.CAMPAIGNS, icon: Compass },
-  { label: 'My Campaigns', to: ROUTES.MY_CAMPAIGNS, icon: Star },
-  { label: 'Joined Campaigns', to: ROUTES.JOINED_CAMPAIGNS, icon: Users },
-];
-
 export default function Sidebar() {
+  const { t } = useTranslation('common');
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
   const { data: user } = useAuthUser();
+  const activeRoleTheme = useActiveRoleTheme();
+
+  const navItems = [
+    { label: t('nav.dashboard'), to: ROUTES.DASHBOARD, icon: LayoutDashboard },
+    { label: t('nav.browseCampaigns'), to: ROUTES.CAMPAIGNS, icon: Compass },
+    { label: t('nav.myCampaigns'), to: ROUTES.MY_CAMPAIGNS, icon: Star },
+    { label: t('nav.joinedCampaigns'), to: ROUTES.JOINED_CAMPAIGNS, icon: Users },
+  ];
 
   // Extract campaign ID if we are on a campaign subroute
   const campaignMatch = pathname.match(/^\/campaigns\/(\d+)/);
@@ -38,14 +42,11 @@ export default function Sidebar() {
       return pathname === ROUTES.DASHBOARD || pathname === '/';
     }
 
-    // On a campaign detail subroute, exactly one item should be active — prioritize
-    // the page we navigated from over incidental facts like campaign ownership.
     if (campaignId) {
       if (fromJoined) return to === ROUTES.JOINED_CAMPAIGNS;
       if (fromMyCampaigns) return to === ROUTES.MY_CAMPAIGNS;
       if (fromBrowse) return to === ROUTES.CAMPAIGNS;
 
-      // Fallbacks when no history state is available (e.g. direct load, refresh)
       if (isOwnCampaignDetail) return to === ROUTES.MY_CAMPAIGNS;
       if (campaignData?.isJoined) return to === ROUTES.JOINED_CAMPAIGNS;
       return to === ROUTES.CAMPAIGNS;
@@ -66,12 +67,12 @@ export default function Sidebar() {
       <div className="h-16 flex items-center px-5 border-b border-border shrink-0">
         <Link
           to={ROUTES.DASHBOARD}
-          className="flex flex-col gap-0.5 outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-md"
+          className={`flex flex-col gap-0.5 outline-none ${activeRoleTheme.ringColor} rounded-md`}
           aria-label="Go to Dashboard"
         >
           <Logo className="h-9 w-auto" />
           <span className="text-[10px] text-gray-400 font-medium tracking-wider uppercase pl-0.5">
-            Charity Platform
+            {t('nav.charityPlatform')}
           </span>
         </Link>
       </div>
@@ -87,7 +88,7 @@ export default function Sidebar() {
                   cn(
                     'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
                     isItemActive(item.to)
-                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
+                      ? `${activeRoleTheme.sidebarActiveBg} ${activeRoleTheme.sidebarActiveShadow}`
                       : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900',
                   )
                 }
@@ -109,18 +110,18 @@ export default function Sidebar() {
           {/* Sparkle icon */}
           <div className="flex items-center gap-1.5 mb-2">
             <Sparkles className="h-4 w-4 text-white/80" aria-hidden="true" />
-            <span className="text-xs font-medium text-white/80">Make an impact today</span>
+            <span className="text-xs font-medium text-white/80">{t('cta.makeImpact')}</span>
           </div>
-          <p className="text-sm font-bold text-white mb-3 leading-snug">Start your own campaign</p>
+          <p className="text-sm font-bold text-white mb-3 leading-snug">{t('cta.startCampaign')}</p>
           <button
             id="sidebar-new-campaign-btn"
             type="button"
             onClick={() => navigate(ROUTES.CREATE_CAMPAIGN)}
             className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white text-blue-600 text-sm font-semibold hover:bg-blue-50 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 shadow-sm"
-            aria-label="Create new campaign"
+            aria-label={t('cta.newCampaign')}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            New Campaign
+            {t('cta.newCampaign')}
           </button>
         </div>
       </div>

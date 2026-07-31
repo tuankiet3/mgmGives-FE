@@ -1,5 +1,6 @@
 import { Save } from 'lucide-react';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
@@ -24,6 +25,8 @@ export default function PersonalInfoSection({
   isSaving,
   isModified,
 }: PersonalInfoSectionProps) {
+  const { t } = useTranslation('profile');
+
   return (
     <form
       onSubmit={onSave}
@@ -32,23 +35,21 @@ export default function PersonalInfoSection({
       <div>
         {/* Section header */}
         <div className="mb-6">
-          <h2 className="text-base font-semibold text-foreground">Personal information</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Update your name and contact details.
-          </p>
+          <h2 className="text-base font-semibold text-foreground">{t('personalInfoTitle')}</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('personalInfoSubtitle')}</p>
         </div>
 
         {/* Form fields */}
         <div className="space-y-5">
           <div>
             <Label htmlFor="profile-fullname" required>
-              Full name
+              {t('fullName')}
             </Label>
             <Input
               id="profile-fullname"
               type="text"
               error={!!errors.fullName}
-              placeholder="Your full name"
+              placeholder={t('fullNamePlaceholder')}
               {...register('fullName')}
             />
             {errors.fullName && (
@@ -56,7 +57,7 @@ export default function PersonalInfoSection({
             )}
           </div>
           <div>
-            <Label htmlFor="profile-email">Email</Label>
+            <Label htmlFor="profile-email">{t('email')}</Label>
             <Input
               id="profile-email"
               type="email"
@@ -66,12 +67,12 @@ export default function PersonalInfoSection({
             />
           </div>
           <div>
-            <Label htmlFor="profile-phone">Phone</Label>
+            <Label htmlFor="profile-phone">{t('phone')}</Label>
             <Input
               id="profile-phone"
               type="tel"
               error={!!errors.phone}
-              placeholder="+84 901 234 567"
+              placeholder={t('phonePlaceholder')}
               {...register('phone')}
             />
             {errors.phone && (
@@ -91,7 +92,7 @@ export default function PersonalInfoSection({
           disabled={isSaving || !isModified}
           className="cursor-pointer"
         >
-          Cancel
+          {t('cancel')}
         </Button>
         <Button
           size="default"
@@ -100,7 +101,7 @@ export default function PersonalInfoSection({
           className="cursor-pointer"
         >
           <Save className="h-4 w-4" />
-          {isSaving ? 'Saving...' : 'Save changes'}
+          {isSaving ? t('saving') : t('saveChanges')}
         </Button>
       </div>
     </form>

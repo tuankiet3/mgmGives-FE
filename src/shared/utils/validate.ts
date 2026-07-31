@@ -1,5 +1,28 @@
 import { z } from 'zod';
 
+export const passwordRequirements = [
+  {
+    label: 'At least 8 characters',
+    isMet: (value: string) => value.length >= 8,
+  },
+  {
+    label: 'At least one letter',
+    isMet: (value: string) => /[A-Za-z]/.test(value),
+  },
+  {
+    label: 'At least one number',
+    isMet: (value: string) => /\d/.test(value),
+  },
+] as const;
+
+export const isPasswordValid = (value: string) =>
+  passwordRequirements.every((requirement) => requirement.isMet(value));
+
+const passwordRequirementMessage =
+  'Password must include:\n- At least 8 characters\n- At least one letter\n- At least one number';
+
+const passwordPattern = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
 export const registerSchema = z
   .object({
     fullName: z
@@ -7,15 +30,6 @@ export const registerSchema = z
       .trim()
       .min(1, 'Full name is required')
       .min(2, 'Full name must be at least 2 characters long'),
-    phone: z
-      .string()
-      .trim()
-      .regex(
-        /^\+?[0-9\s\-()]{7,18}$/,
-        'Phone must be a valid international number (e.g., +1 234 567 890 or 0901234567)',
-      )
-      .optional()
-      .or(z.literal('')), // Allows empty since phone is nullable
     email: z
       .string()
       .trim()
@@ -25,10 +39,7 @@ export const registerSchema = z
     password: z
       .string()
       .min(1, 'Password is required')
-      .regex(
-        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
-        'Password must include:\n- At least 8 characters\n- At least one uppercase letter\n- At least one number\n- At least one special character',
-      ),
+      .regex(passwordPattern, passwordRequirementMessage),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -67,10 +78,7 @@ export const resetPasswordSchema = z
     newPassword: z
       .string()
       .min(1, 'Password is required')
-      .regex(
-        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
-        'Password must include:\n- At least 8 characters\n- At least one uppercase letter\n- At least one number\n- At least one special character',
-      ),
+      .regex(passwordPattern, passwordRequirementMessage),
     confirmNewPassword: z.string().min(1, 'Please confirm your password'),
   })
   .refine((data) => data.newPassword === data.confirmNewPassword, {
@@ -105,10 +113,7 @@ export const changePasswordSchema = z
     newPassword: z
       .string()
       .min(1, 'New password is required')
-      .regex(
-        /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
-        'Password must include:\n- At least 8 characters\n- At least one uppercase letter\n- At least one number\n- At least one special character',
-      ),
+      .regex(passwordPattern, passwordRequirementMessage),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {

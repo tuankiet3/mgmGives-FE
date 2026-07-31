@@ -43,6 +43,7 @@ export const useAnnouncementsQuery = (
     queryFn: () => getAnnouncements(campaignId, params),
     enabled: enabled && !!campaignId,
     placeholderData: keepPreviousData,
+    refetchInterval: 60000,
   });
 };
 
@@ -55,6 +56,7 @@ export const useAnnouncementQuery = (
     queryKey: announcementQueryKeys.detail(campaignId, announcementId),
     queryFn: () => getAnnouncement(campaignId, announcementId),
     enabled: enabled && !!campaignId && !!announcementId,
+    refetchInterval: 60000,
   });
 };
 

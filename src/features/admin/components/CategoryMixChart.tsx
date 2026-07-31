@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/shared/constants/routes';
 import type { CategoryMix } from '../types';
@@ -13,6 +14,8 @@ export function CategoryMixChart({
   data: CategoryMix[];
   totalCampaigns?: number;
 }) {
+  const { i18n } = useTranslation('admin');
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const [hoverInfo, setHoverInfo] = useState<{ item: CategoryMix; x: number; y: number } | null>(
     null,
@@ -31,11 +34,11 @@ export function CategoryMixChart({
           onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
           className="flex items-center gap-1.5 text-base font-bold text-gray-900 tracking-tight mb-4 hover:text-blue-600 transition-colors cursor-pointer group"
         >
-          Category mix
+          {currentLang === 'vi' ? 'Phân bổ danh mục' : 'Category mix'}
           <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
         </button>
         <div className="flex-1 flex items-center justify-center text-sm text-gray-400">
-          No category data available
+          {currentLang === 'vi' ? 'Chưa có dữ liệu danh mục' : 'No category data available'}
         </div>
       </div>
     );
@@ -53,7 +56,7 @@ export function CategoryMixChart({
         onClick={() => navigate(ROUTES.ADMIN_CATEGORIES)}
         className="flex items-center gap-1.5 text-base font-bold text-gray-900 tracking-tight mb-4 hover:text-blue-600 transition-colors cursor-pointer group"
       >
-        Category mix
+        {currentLang === 'vi' ? 'Phân bổ danh mục' : 'Category mix'}
         <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
       </button>
       <div className="flex-1 flex flex-col items-center justify-center gap-5">

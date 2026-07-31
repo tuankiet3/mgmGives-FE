@@ -3,13 +3,49 @@ import { cancelUnjoinRequest, unjoinCampaign } from '@/features/campaign/api';
 import {
   approveUnjoinRequest,
   type GetJoinedCampaignsParams,
+  getCampaignRoster,
   getJoinedCampaigns,
   getUnjoinRequests,
   rejectUnjoinRequest,
+  updateMyRosterVisibility,
+  updateRosterVisibility,
 } from '@/features/campaign_member/api/api';
+import type { MemberListVisibility } from '@/features/campaign_member/types/types';
 
 export const joinedCampaignsQueryKey = ['joined-campaigns'];
 export const unjoinRequestsQueryKey = (campaignId: number) => ['unjoin-requests', campaignId];
+export const campaignRosterQueryKey = (campaignId: number) => ['campaign-roster', campaignId];
+
+export function useCampaignRoster(campaignId: number, enabled = true) {
+  return useQuery({
+    queryKey: campaignRosterQueryKey(campaignId),
+    queryFn: () => getCampaignRoster(campaignId),
+    enabled: !!campaignId && enabled,
+  });
+}
+
+export function useUpdateRosterVisibility(campaignId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (visibility: MemberListVisibility) =>
+      updateRosterVisibility(campaignId, visibility),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: campaignRosterQueryKey(campaignId) });
+    },
+  });
+}
+
+export function useUpdateMyRosterVisibility(campaignId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (hidden: boolean) => updateMyRosterVisibility(campaignId, hidden),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: campaignRosterQueryKey(campaignId) });
+    },
+  });
+}
 
 export function useJoinedCampaigns(params: GetJoinedCampaignsParams) {
   return useQuery({

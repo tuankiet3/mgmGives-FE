@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { useAuthUser } from '@/features/auth/hooks';
@@ -9,6 +10,8 @@ import { TaskBoard } from '../components/tasks/TaskBoard';
 import type { TaskUser } from '../types/campaignTask';
 
 export default function CampaignTaskBoardPage() {
+  const { i18n } = useTranslation(['campaign', 'common']);
+  const currentLang = i18n.language;
   const { campaignId } = useParams<{ campaignId: string }>();
   const { state } = useLocation();
 
@@ -34,10 +37,14 @@ export default function CampaignTaskBoardPage() {
   if (error || !campaign) {
     return (
       <NotFoundPage
-        title="Campaign Not Found"
-        description="The requested campaign does not exist, or you do not have permission to view its tasks."
+        title={currentLang === 'vi' ? 'Không tìm thấy chiến dịch' : 'Campaign Not Found'}
+        description={
+          currentLang === 'vi'
+            ? 'Chiến dịch yêu cầu không tồn tại hoặc bạn không có quyền xem các công việc của chiến dịch này.'
+            : 'The requested campaign does not exist, or you do not have permission to view its tasks.'
+        }
         backTo={ROUTES.CAMPAIGNS}
-        backToText="Back to Campaigns"
+        backToText={currentLang === 'vi' ? 'Quay lại danh sách chiến dịch' : 'Back to Campaigns'}
       />
     );
   }
@@ -62,18 +69,27 @@ export default function CampaignTaskBoardPage() {
             to={isCampaignCreator ? ROUTES.MY_CAMPAIGNS : ROUTES.CAMPAIGNS}
             className="hover:text-primary transition-all duration-200 font-medium"
           >
-            {isCampaignCreator ? 'My Campaigns' : 'Campaigns'}
+            {isCampaignCreator
+              ? currentLang === 'vi'
+                ? 'Chiến dịch của tôi'
+                : 'My Campaigns'
+              : currentLang === 'vi'
+                ? 'Chiến dịch'
+                : 'Campaigns'}
           </Link>
           <ChevronRight className="w-4 h-4 mx-2 text-gray-400" />
           <Link
             to={ROUTES.CAMPAIGN_DETAIL.replace(':id', String(campaign.id))}
             state={state}
             className="hover:text-primary transition-all duration-200 font-medium truncate max-w-[200px]"
+            title={campaign.title}
           >
             {campaign.title}
           </Link>
           <ChevronRight className="w-4 h-4 mx-2 text-gray-400" />
-          <span className="text-gray-900 font-semibold">Task Board</span>
+          <span className="text-gray-900 font-semibold">
+            {currentLang === 'vi' ? 'Quản lý công việc' : 'Task Board'}
+          </span>
         </nav>
 
         {/* Task Board Component */}

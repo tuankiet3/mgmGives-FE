@@ -2,7 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { getCampaignDonations, hideDonationMessage } from '@/features/donations/api';
+import {
+  getCampaignDonations,
+  hideDonationMessage,
+  toggleDonationAmountVisibility,
+} from '@/features/donations/api';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 
 export const useCampaignDonations = (campaignIdStr: string | undefined, enabled = true) => {
@@ -46,6 +50,23 @@ export const useCampaignDonations = (campaignIdStr: string | undefined, enabled 
     }
   };
 
+  const handleToggleAmountVisibility = async (donationId: number, currentHiddenStatus: boolean) => {
+    try {
+      const res = await toggleDonationAmountVisibility(donationId, !currentHiddenStatus);
+      if (res.success) {
+        toast.success(`Donation amount ${!currentHiddenStatus ? 'hidden' : 'shown'} successfully.`);
+        queryClient.invalidateQueries({
+          queryKey: donationQueryKeys.campaignDonations(campaignId),
+        });
+      } else {
+        toast.error(res.message || 'Failed to update donation amount visibility.');
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error('An error occurred.');
+    }
+  };
+
   const filteredDonations = donations.filter((d) => {
     if (typeFilter === 'ALL') return true;
     return d.type === typeFilter;
@@ -74,6 +95,7 @@ export const useCampaignDonations = (campaignIdStr: string | undefined, enabled 
     setWallPage,
     itemsPerPage,
     handleToggleMessageHide,
+    handleToggleAmountVisibility,
     filteredDonations,
     totalPages,
     paginatedDonations,

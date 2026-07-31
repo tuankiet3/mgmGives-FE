@@ -1,6 +1,7 @@
 import { Eye, EyeOff, Save } from 'lucide-react';
 import { useState } from 'react';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/components/ui/Button';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
@@ -23,6 +24,7 @@ export default function PasswordSecuritySection({
   isSaving,
   isModified,
 }: PasswordSecuritySectionProps) {
+  const { t } = useTranslation('profile');
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -42,14 +44,14 @@ export default function PasswordSecuritySection({
     <form onSubmit={onSave} className="rounded-xl border border-border bg-card p-6">
       {/* Section header */}
       <div className="mb-6">
-        <h2 className="text-base font-semibold text-foreground">Password & security</h2>
+        <h2 className="text-base font-semibold text-foreground">{t('passwordSecurityTitle')}</h2>
       </div>
 
       {/* Password fields */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <Label htmlFor="profile-current-password" required>
-            Current password
+            {t('currentPassword')}
           </Label>
           <Input
             id="profile-current-password"
@@ -69,7 +71,7 @@ export default function PasswordSecuritySection({
         </div>
         <div>
           <Label htmlFor="profile-new-password" required>
-            New password
+            {t('newPassword')}
           </Label>
           <Input
             id="profile-new-password"
@@ -87,7 +89,7 @@ export default function PasswordSecuritySection({
         </div>
         <div>
           <Label htmlFor="profile-confirm-password" required>
-            Confirm
+            {t('confirmNewPassword')}
           </Label>
           <Input
             id="profile-confirm-password"
@@ -117,7 +119,7 @@ export default function PasswordSecuritySection({
           disabled={isSaving || !isModified}
           className="cursor-pointer"
         >
-          Cancel
+          {t('cancel')}
         </Button>
         <Button
           size="default"
@@ -126,7 +128,7 @@ export default function PasswordSecuritySection({
           className="cursor-pointer"
         >
           <Save className="h-4 w-4" />
-          {isSaving ? 'Updating...' : 'Update password'}
+          {isSaving ? t('saving') : t('changePassword')}
         </Button>
       </div>
     </form>

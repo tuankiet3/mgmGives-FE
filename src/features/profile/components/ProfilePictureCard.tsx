@@ -1,5 +1,6 @@
 import { Loader2, Shield, Upload } from 'lucide-react';
 import { useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { Button } from '@/shared/components/ui/Button';
 
@@ -33,6 +34,7 @@ export default function ProfilePictureCard({
   isUploading = false,
   onFileSelect,
 }: ProfilePictureCardProps) {
+  const { t } = useTranslation(['profile', 'common']);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initials = getInitials(fullName);
 
@@ -64,11 +66,18 @@ export default function ProfilePictureCard({
     }
   };
 
+  const getRoleLabel = (r?: string) => {
+    if (!r) return '';
+    if (r === 'ADMIN') return t('common:roles.admin', 'System Admin');
+    if (r === 'CAMPAIGN_ADMIN') return t('common:roles.campaignAdmin', 'Campaign Admin');
+    return t('common:roles.user', 'User');
+  };
+
   return (
     <div className="rounded-xl border border-border bg-card p-6 flex flex-col items-center">
       {/* Section title */}
       <div className="w-full mb-6">
-        <h2 className="text-base font-semibold text-foreground">Profile picture</h2>
+        <h2 className="text-base font-semibold text-foreground">{t('profilePicture')}</h2>
         <p className="text-sm text-muted-foreground mt-0.5">PNG, JPG or WEBP, max 15MB.</p>
       </div>
 
@@ -118,12 +127,12 @@ export default function ProfilePictureCard({
         {isUploading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Uploading...
+            {t('uploading')}
           </>
         ) : (
           <>
             <Upload className="h-4 w-4" />
-            Upload new photo
+            {t('uploadPhoto')}
           </>
         )}
       </Button>
@@ -138,7 +147,7 @@ export default function ProfilePictureCard({
         {role && (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground mt-1">
             <Shield className="h-3.5 w-3.5" />
-            {role.charAt(0).toUpperCase() + role.slice(1).toLowerCase()}
+            {getRoleLabel(role)}
           </span>
         )}
       </div>

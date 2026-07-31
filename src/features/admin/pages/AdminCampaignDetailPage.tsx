@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge } from '@/shared/components/ui/Badge';
@@ -26,20 +27,45 @@ import RejectCampaignDialog from '../components/RejectCampaignDialog';
 import { useAdminCampaignMutations } from '../hooks/useAdminCampaignMutations';
 import type { AdminCampaignResponse, CampaignStatus } from '../types';
 
-const STATUS_LABELS: Record<CampaignStatus, string> = {
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  IN_PROGRESS: 'In Progress',
-  REJECTED: 'Rejected',
-  COMPLETED: 'Completed',
+const getStatusLabel = (status: CampaignStatus, lang: string) => {
+  if (lang === 'vi') {
+    switch (status) {
+      case 'PENDING':
+        return 'Đang chờ duyệt';
+      case 'APPROVED':
+        return 'Đã duyệt';
+      case 'IN_PROGRESS':
+        return 'Đang diễn ra';
+      case 'REJECTED':
+        return 'Đã từ chối';
+      case 'COMPLETED':
+        return 'Hoàn thành';
+      default:
+        return status;
+    }
+  }
+  switch (status) {
+    case 'PENDING':
+      return 'Pending';
+    case 'APPROVED':
+      return 'Approved';
+    case 'IN_PROGRESS':
+      return 'In Progress';
+    case 'REJECTED':
+      return 'Rejected';
+    case 'COMPLETED':
+      return 'Completed';
+    default:
+      return status;
+  }
 };
 
 const getStatusBadgeClassName = (status: CampaignStatus) => {
   switch (status) {
     case 'APPROVED':
-      return 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-50';
+      return 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100';
     case 'PENDING':
-      return 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-50';
+      return 'bg-orange-100 text-orange-800 border-orange-300 hover:bg-orange-100';
     case 'REJECTED':
       return 'bg-red-50 text-red-700 border-red-200 hover:bg-red-50';
     case 'IN_PROGRESS':
@@ -52,22 +78,24 @@ const getStatusBadgeClassName = (status: CampaignStatus) => {
 };
 
 const formatDate = (dateString: string) => {
-  if (!dateString) return '—';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  return new Date(dateString)
+    .toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    .split('/')
+    .reverse()
+    .join('-'); // returns YYYY-MM-DD
 };
 
 const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(amount);
+  return new Intl.NumberFormat('de-DE').format(amount); // Returns 12.000.000 format
 };
 
 export default function AdminCampaignDetailPage() {
+  const { i18n } = useTranslation(['admin', 'common']);
+  const currentLang = i18n.language;
   const { id } = useParams<{ id: string }>();
 
   const [campaign, setCampaign] = useState<AdminCampaignResponse | null>(null);
@@ -115,7 +143,9 @@ export default function AdminCampaignDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <div className="h-10 w-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-gray-500 font-medium">Loading campaign details...</p>
+        <p className="text-gray-500 font-medium">
+          {currentLang === 'vi' ? 'Đang tải chi tiết chiến dịch...' : 'Loading campaign details...'}
+        </p>
       </div>
     );
   }
@@ -123,10 +153,14 @@ export default function AdminCampaignDetailPage() {
   if (!campaign) {
     return (
       <NotFoundPage
-        title="Campaign Not Found"
-        description="The campaign you are looking for does not exist, has been removed, or you do not have permission to view it."
+        title={currentLang === 'vi' ? 'Không tìm thấy chiến dịch' : 'Campaign Not Found'}
+        description={
+          currentLang === 'vi'
+            ? 'Chiến dịch bạn tìm kiếm không tồn tại, đã bị xóa hoặc bạn không có quyền xem.'
+            : 'The campaign you are looking for does not exist, has been removed, or you do not have permission to view it.'
+        }
         backTo={ROUTES.ADMIN_CAMPAIGNS}
-        backToText="Back to Campaigns"
+        backToText={currentLang === 'vi' ? 'Quay lại danh sách chiến dịch' : 'Back to Campaigns'}
       />
     );
   }
@@ -141,16 +175,20 @@ export default function AdminCampaignDetailPage() {
             className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors gap-1.5 mb-1"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to All Campaigns
+            {currentLang === 'vi' ? 'Quay lại danh sách chiến dịch' : 'Back to All Campaigns'}
           </Link>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{campaign.title}</h1>
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight break-words [overflow-wrap:anywhere]">
+              {campaign.title}
+            </h1>
             <Badge className={`text-xs px-2.5 py-0.5 ${getStatusBadgeClassName(campaign.status)}`}>
-              {STATUS_LABELS[campaign.status]}
+              {getStatusLabel(campaign.status, currentLang)}
             </Badge>
           </div>
           <p className="text-xs text-gray-400">
-            Submitted on {formatDate(campaign.createdAt)} by {campaign.creatorName}
+            {currentLang === 'vi'
+              ? `Được gửi vào ${formatDate(campaign.createdAt)} bởi ${campaign.creatorName}`
+              : `Submitted on ${formatDate(campaign.createdAt)} by ${campaign.creatorName}`}
           </p>
         </div>
       </div>
@@ -163,7 +201,7 @@ export default function AdminCampaignDetailPage() {
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
             <h2 className="text-lg font-semibold text-gray-900 border-b pb-3 flex items-center gap-2">
               <Eye className="h-5 w-5 text-blue-500" />
-              Campaign Gallery
+              {currentLang === 'vi' ? 'Thư viện ảnh/video chiến dịch' : 'Campaign Gallery'}
             </h2>
 
             {campaign.medias && campaign.medias.length > 0 ? (
@@ -215,7 +253,9 @@ export default function AdminCampaignDetailPage() {
               </Fancybox>
             ) : (
               <div className="flex items-center justify-center h-32 border border-dashed border-gray-200 rounded-xl bg-gray-50/50 text-sm text-gray-400">
-                No media uploaded for this campaign
+                {currentLang === 'vi'
+                  ? 'Chưa có hình ảnh/video nào được tải lên'
+                  : 'No media uploaded for this campaign'}
               </div>
             )}
           </div>
@@ -224,10 +264,10 @@ export default function AdminCampaignDetailPage() {
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
             <h2 className="text-lg font-semibold text-gray-900 border-b pb-3 flex items-center gap-2">
               <FileText className="h-5 w-5 text-blue-500" />
-              Campaign Description
+              {currentLang === 'vi' ? 'Mô tả chi tiết chiến dịch' : 'Campaign Description'}
             </h2>
             <div
-              className="text-sm text-gray-700 leading-relaxed prose prose-sm max-w-none"
+              className="text-sm text-gray-700 leading-relaxed prose prose-sm max-w-none break-words [overflow-wrap:anywhere]"
               // biome-ignore lint/security/noDangerouslySetInnerHtml: Need to render HTML descriptions
               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(campaign.description || '') }}
             />
@@ -237,7 +277,7 @@ export default function AdminCampaignDetailPage() {
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
             <h2 className="text-lg font-semibold text-gray-900 border-b pb-3 flex items-center gap-2">
               <User className="h-5 w-5 text-blue-500" />
-              Organizer Information
+              {currentLang === 'vi' ? 'Thông tin người tạo chiến dịch' : 'Organizer Information'}
             </h2>
             <div className="flex items-start gap-4">
               <div className="h-12 w-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold shrink-0">
@@ -246,7 +286,7 @@ export default function AdminCampaignDetailPage() {
               <div className="space-y-1">
                 <div className="text-sm font-semibold text-gray-900">{campaign.creatorName}</div>
                 <div className="text-xs text-gray-500">{campaign.creatorEmail}</div>
-                <div className="text-xs text-gray-400">User ID: {campaign.creatorId}</div>
+                <div className="text-xs text-gray-400">ID Người dùng: {campaign.creatorId}</div>
               </div>
             </div>
           </div>
@@ -256,14 +296,18 @@ export default function AdminCampaignDetailPage() {
         <div className="space-y-6">
           {/* Quick Stats Panel */}
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-5">
-            <h3 className="text-md font-semibold text-gray-900 border-b pb-2">Campaign Specs</h3>
+            <h3 className="text-md font-semibold text-gray-900 border-b pb-2">
+              {currentLang === 'vi' ? 'Thông số chiến dịch' : 'Campaign Specs'}
+            </h3>
 
             <div className="space-y-4">
               {/* Target / Goal */}
               <div className="flex items-start gap-3">
                 <PiggyBank className="h-5 w-5 text-gray-400 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <div className="text-xs text-gray-400">Funding Goal</div>
+                  <div className="text-xs text-gray-400">
+                    {currentLang === 'vi' ? 'Mục tiêu quyên góp' : 'Funding Goal'}
+                  </div>
                   <div className="text-md font-bold text-gray-900">
                     {formatCurrency(campaign.target)}
                   </div>
@@ -274,7 +318,9 @@ export default function AdminCampaignDetailPage() {
               <div className="flex items-start gap-3">
                 <Calendar className="h-5 w-5 text-gray-400 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <div className="text-xs text-gray-400">Start Date</div>
+                  <div className="text-xs text-gray-400">
+                    {currentLang === 'vi' ? 'Ngày bắt đầu' : 'Start Date'}
+                  </div>
                   <div className="text-sm font-semibold text-gray-900">
                     {formatDate(campaign.startDate)}
                   </div>
@@ -285,7 +331,9 @@ export default function AdminCampaignDetailPage() {
               <div className="flex items-start gap-3">
                 <Calendar className="h-5 w-5 text-gray-400 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <div className="text-xs text-gray-400">End Date</div>
+                  <div className="text-xs text-gray-400">
+                    {currentLang === 'vi' ? 'Ngày kết thúc' : 'End Date'}
+                  </div>
                   <div className="text-sm font-semibold text-gray-900">
                     {formatDate(campaign.endDate)}
                   </div>
@@ -296,18 +344,28 @@ export default function AdminCampaignDetailPage() {
               <div className="flex items-start gap-3">
                 <ShieldCheck className="h-5 w-5 text-gray-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <div className="text-xs text-gray-400">Priority Level</div>
+                  <div className="text-xs text-gray-400">
+                    {currentLang === 'vi' ? 'Mức độ ưu tiên' : 'Priority Level'}
+                  </div>
                   <Badge
                     variant={
                       campaign.priority === 'URGENT' || campaign.priority === 'HIGH'
                         ? 'destructive'
-                        : campaign.priority === 'MEDIUM'
-                          ? 'warning'
-                          : 'secondary'
+                        : 'secondary'
                     }
                     className="text-xs font-semibold px-2 py-0.5"
                   >
-                    {campaign.priority}
+                    {campaign.priority === 'URGENT'
+                      ? currentLang === 'vi'
+                        ? 'Khẩn cấp'
+                        : 'URGENT'
+                      : campaign.priority === 'HIGH'
+                        ? currentLang === 'vi'
+                          ? 'Cao'
+                          : 'HIGH'
+                        : currentLang === 'vi'
+                          ? 'Bình thường'
+                          : 'NORMAL'}
                   </Badge>
                 </div>
               </div>
@@ -316,7 +374,9 @@ export default function AdminCampaignDetailPage() {
               <div className="flex items-start gap-3">
                 <Tag className="h-5 w-5 text-gray-400 shrink-0 mt-0.5" />
                 <div className="space-y-1.5 flex-1">
-                  <div className="text-xs text-gray-400">Categories</div>
+                  <div className="text-xs text-gray-400">
+                    {currentLang === 'vi' ? 'Danh mục' : 'Categories'}
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {campaign.categories && campaign.categories.length > 0 ? (
                       campaign.categories.map((cat) => (
@@ -329,7 +389,9 @@ export default function AdminCampaignDetailPage() {
                         </Badge>
                       ))
                     ) : (
-                      <span className="text-xs text-gray-400">No categories selected</span>
+                      <span className="text-xs text-gray-400">
+                        {currentLang === 'vi' ? 'Chưa chọn danh mục' : 'No categories selected'}
+                      </span>
                     )}
                   </div>
                 </div>
@@ -339,13 +401,16 @@ export default function AdminCampaignDetailPage() {
 
           {/* Admin Action / Status Details Panel */}
           <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-            <h3 className="text-md font-semibold text-gray-900 border-b pb-2">Review Panel</h3>
+            <h3 className="text-md font-semibold text-gray-900 border-b pb-2">
+              {currentLang === 'vi' ? 'Bảng kiểm duyệt' : 'Review Panel'}
+            </h3>
 
             {campaign.status === 'PENDING' ? (
               <div className="space-y-4">
                 <p className="text-xs text-gray-500 leading-relaxed">
-                  Please carefully review the campaign gallery, timeline, and funding specs before
-                  taking action.
+                  {currentLang === 'vi'
+                    ? 'Vui lòng kiểm tra kỹ thư viện ảnh, mốc thời gian và thông số gây quỹ trước khi thực hiện thao tác.'
+                    : 'Please carefully review the campaign gallery, timeline, and funding specs before taking action.'}
                 </p>
                 <div className="grid grid-cols-2 gap-3 pt-2">
                   <Button
@@ -354,14 +419,14 @@ export default function AdminCampaignDetailPage() {
                     className="w-full text-rose-600 border-rose-200 hover:bg-rose-50 hover:border-rose-300 font-semibold cursor-pointer"
                   >
                     <X className="h-4 w-4 mr-1.5" />
-                    Reject
+                    {currentLang === 'vi' ? 'Từ chối' : 'Reject'}
                   </Button>
                   <Button
                     onClick={onApprove}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
                     <Check className="h-4 w-4 mr-1.5" />
-                    Approve
+                    {currentLang === 'vi' ? 'Phê duyệt' : 'Approve'}
                   </Button>
                 </div>
               </div>
@@ -369,19 +434,23 @@ export default function AdminCampaignDetailPage() {
               <div className="bg-red-50 border border-red-200 rounded-xl p-4 space-y-2">
                 <div className="flex items-center gap-1.5 text-red-800 font-semibold text-sm">
                   <AlertTriangle className="h-4 w-4" />
-                  Campaign Rejected
+                  {currentLang === 'vi' ? 'Chiến dịch bị từ chối' : 'Campaign Rejected'}
                 </div>
                 {campaign.rejectionReason ? (
                   <div>
                     <div className="text-[10px] text-red-500 uppercase tracking-wider font-semibold">
-                      Reason:
+                      {currentLang === 'vi' ? 'Lý do:' : 'Reason:'}
                     </div>
-                    <p className="text-sm text-red-700 whitespace-pre-wrap">
+                    <p className="text-sm text-red-700 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {campaign.rejectionReason}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-red-700 italic">No rejection reason specified.</p>
+                  <p className="text-xs text-red-700 italic">
+                    {currentLang === 'vi'
+                      ? 'Không có lý do từ chối cụ thể.'
+                      : 'No rejection reason specified.'}
+                  </p>
                 )}
               </div>
             ) : campaign.status === 'APPROVED' ||
@@ -390,25 +459,28 @@ export default function AdminCampaignDetailPage() {
               <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
                 <div className="flex items-center gap-1.5 text-emerald-800 font-semibold text-sm">
                   <Check className="h-4 w-4" />
-                  Campaign Active
+                  {currentLang === 'vi' ? 'Chiến dịch đang hoạt động' : 'Campaign Active'}
                 </div>
                 <div className="text-xs text-emerald-700 leading-relaxed">
                   {campaign.approvedAt && (
                     <div>
-                      Approved on{' '}
+                      {currentLang === 'vi' ? 'Đã duyệt ngày ' : 'Approved on '}
                       <span className="font-semibold">{formatDate(campaign.approvedAt)}</span>
                     </div>
                   )}
                   {campaign.approvedByName && (
                     <div>
-                      Approved by <span className="font-semibold">{campaign.approvedByName}</span>
+                      {currentLang === 'vi' ? 'Được duyệt bởi ' : 'Approved by '}
+                      <span className="font-semibold">{campaign.approvedByName}</span>
                     </div>
                   )}
                 </div>
               </div>
             ) : (
               <div className="text-sm text-gray-500 italic py-2">
-                Status history is not available for this campaign state.
+                {currentLang === 'vi'
+                  ? 'Không có thông tin lịch sử trạng thái cho chiến dịch này.'
+                  : 'Status history is not available for this campaign state.'}
               </div>
             )}
           </div>

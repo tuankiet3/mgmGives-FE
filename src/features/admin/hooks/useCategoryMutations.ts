@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { createCategory, deleteCategory, restoreCategory, updateCategory } from '../api';
+import {
+  createCategory,
+  deleteCategory,
+  permanentDeleteCategory,
+  restoreCategory,
+  updateCategory,
+} from '../api';
 import type { AdminCategoryResponse } from '../types';
 
 interface UseCategoryMutationsProps {
@@ -28,19 +34,40 @@ export function useCategoryMutations({ onSuccess }: UseCategoryMutationsProps = 
     }
   };
 
-  const handleDeleteConfirm = async (id: number) => {
+  const handleDeleteConfirm = async (
+    id: number,
+  ): Promise<{ success: boolean; message?: string }> => {
     setIsMutating(true);
     try {
       const response = await deleteCategory(id);
       if (response.success) {
-        toast.success('Category deleted successfully');
+        toast.success('Category archived successfully');
+        onSuccess?.();
+        return { success: true };
+      }
+      return { success: false, message: response.message || 'Failed to delete category' };
+    } catch (error) {
+      const err = error as { response?: { data?: { message?: string } }; message?: string };
+      const errMsg = err.response?.data?.message || err.message || 'Failed to delete category';
+      return { success: false, message: errMsg };
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const handlePermanentDeleteConfirm = async (id: number) => {
+    setIsMutating(true);
+    try {
+      const response = await permanentDeleteCategory(id);
+      if (response.success) {
+        toast.success('Category permanently deleted');
         onSuccess?.();
       } else {
-        toast.error(response.message || 'Failed to delete category');
+        toast.error(response.message || 'Failed to permanently delete category');
       }
     } catch (error) {
       const err = error as { response?: { data?: { message?: string } } };
-      toast.error(err.response?.data?.message || 'Failed to delete category');
+      toast.error(err.response?.data?.message || 'Failed to permanently delete category');
     } finally {
       setIsMutating(false);
     }
@@ -109,8 +136,7 @@ export function useCategoryMutations({ onSuccess }: UseCategoryMutationsProps = 
           name: data.name,
         };
       }
-      toast.error(errMsg || 'Failed to save category');
-      return { success: false, message: errMsg };
+      return { success: false, message: errMsg || 'Failed to save category' };
     } finally {
       setIsMutating(false);
     }
@@ -120,6 +146,7 @@ export function useCategoryMutations({ onSuccess }: UseCategoryMutationsProps = 
     isMutating,
     handleRestore,
     handleDeleteConfirm,
+    handlePermanentDeleteConfirm,
     handleSaveCategory,
   };
 }

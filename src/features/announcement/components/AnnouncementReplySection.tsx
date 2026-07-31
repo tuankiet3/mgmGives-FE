@@ -1,15 +1,24 @@
-import { Loader2, MessageSquare } from 'lucide-react';
+import { type InfiniteData, useQueryClient } from '@tanstack/react-query';
+import { ArrowUp, Loader2, MessageSquare } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Button } from '@/shared/components/ui/Button';
 import {
+  announcementReplyQueryKeys,
   REPLY_NOT_FOUND_ERROR_CODE,
   useAnnouncementRepliesQuery,
   useAnnouncementReplyContextQuery,
 } from '../hooks/useAnnouncementEngagement';
-import type { AnnouncementReplyResponse, ReplyContextDirection, ReplySort } from '../types';
+import { useAnnouncementRepliesSocket } from '../hooks/useAnnouncementRepliesSocket';
+import { announcementQueryKeys } from '../hooks/useAnnouncements';
+import type {
+  AnnouncementReplyResponse,
+  ReplyContextDirection,
+  ReplyPageResponse,
+  ReplySort,
+} from '../types';
 import { AnnouncementReplyComposer } from './AnnouncementReplyComposer';
 import { AnnouncementReplyItem } from './AnnouncementReplyItem';
 
@@ -34,6 +43,7 @@ export function AnnouncementReplySection({
   canManageCampaign,
 }: AnnouncementReplySectionProps) {
   const { data: user } = useAuthUser();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const limit = variant === 'list' ? 3 : 15;
   const [sort, setSort] = useState<ReplySort>('desc');
@@ -42,8 +52,66 @@ export function AnnouncementReplySection({
   const [replyTarget, setReplyTarget] = useState<AnnouncementReplyResponse | null>(null);
   const [contextReplies, setContextReplies] = useState<AnnouncementReplyResponse[]>([]);
   const [contextPagination, setContextPagination] = useState<ContextPaginationState | null>(null);
+  const [hasNewReplies, setHasNewReplies] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const normalScrollPositionRef = useRef<number | null>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const listHeaderRef = useRef<HTMLDivElement>(null);
+  const [isScrolledPast, setIsScrolledPast] = useState(false);
+
+  useEffect(() => {
+    if (variant !== 'detail') return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) {
+          setIsScrolledPast(!entry.isIntersecting && entry.boundingClientRect.top < 112);
+        }
+      },
+      {
+        rootMargin: '-112px 0px 0px 0px',
+        threshold: 0,
+      },
+    );
+
+    const currentSentinel = sentinelRef.current;
+    if (currentSentinel) {
+      observer.observe(currentSentinel);
+    }
+
+    return () => {
+      if (currentSentinel) {
+        observer.unobserve(currentSentinel);
+      }
+    };
+  }, [variant]);
+
+  const handleStickyClick = () => {
+    if (listHeaderRef.current) {
+      listHeaderRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    if (hasNewReplies) {
+      setHasNewReplies(false);
+      setSort('desc');
+      if (isFocused) {
+        setSearchParams((previous) => {
+          const next = new URLSearchParams(previous);
+          next.delete('reply');
+          return next;
+        });
+      }
+      void queryClient.invalidateQueries({
+        queryKey: announcementReplyQueryKeys.byAnnouncement(campaignId, announcementId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: announcementQueryKeys.lists(campaignId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: announcementQueryKeys.detail(campaignId, announcementId),
+      });
+    }
+  };
 
   const replyParam = searchParams.get('reply');
   const [replyAnnouncementId, replyId] = replyParam?.split(':') ?? [];
@@ -70,6 +138,67 @@ export function AnnouncementReplySection({
     limit,
   );
 
+  useAnnouncementRepliesSocket({
+    announcementId,
+    enabled: variant === 'detail',
+    onCreated: (event) => {
+      const isAlreadyLoaded =
+        createdReplies.some((r) => r.id === event.replyId) ||
+        normalQuery.data?.pages.some((page) => page.content.some((r) => r.id === event.replyId));
+      if (!isAlreadyLoaded) {
+        setHasNewReplies(true);
+      }
+    },
+    onEdited: (event) => {
+      if (!event.reply) return;
+      const updatedReply = event.reply;
+
+      queryClient.setQueriesData(
+        { queryKey: announcementReplyQueryKeys.byAnnouncement(campaignId, announcementId) },
+        (oldData: InfiniteData<ReplyPageResponse<AnnouncementReplyResponse>> | undefined) => {
+          if (!oldData) return oldData;
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page: ReplyPageResponse<AnnouncementReplyResponse>) => ({
+              ...page,
+              content: page.content.map((reply: AnnouncementReplyResponse) =>
+                reply.id === updatedReply.id ? updatedReply : reply,
+              ),
+            })),
+          };
+        },
+      );
+
+      handleReplyUpdated(updatedReply);
+    },
+    onDeleted: (event) => {
+      queryClient.setQueriesData(
+        { queryKey: announcementReplyQueryKeys.byAnnouncement(campaignId, announcementId) },
+        (oldData: InfiniteData<ReplyPageResponse<AnnouncementReplyResponse>> | undefined) => {
+          if (!oldData) return oldData;
+          return {
+            ...oldData,
+            pages: oldData.pages.map((page: ReplyPageResponse<AnnouncementReplyResponse>) => ({
+              ...page,
+              content: page.content.filter(
+                (reply: AnnouncementReplyResponse) => reply.id !== event.replyId,
+              ),
+            })),
+          };
+        },
+      );
+
+      handleReplyDeleted(event.replyId);
+
+      void queryClient.invalidateQueries({
+        queryKey: announcementQueryKeys.lists(campaignId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: announcementQueryKeys.detail(campaignId, announcementId),
+      });
+    },
+  });
+
   useEffect(() => {
     if (!contextQuery.data) return;
 
@@ -84,6 +213,7 @@ export function AnnouncementReplySection({
   }, [contextQuery.data]);
 
   const handleReplySuccess = (newReply: AnnouncementReplyResponse) => {
+    setHasNewReplies(false);
     setCreatedReplies((previousReplies) => {
       if (previousReplies.some((reply) => reply.id === newReply.id)) return previousReplies;
       return [...previousReplies, newReply];
@@ -246,13 +376,46 @@ export function AnnouncementReplySection({
   const isFocusedReplyNotFound =
     isFocused && contextQuery.error?.code === REPLY_NOT_FOUND_ERROR_CODE;
 
+  const showStickyButton = hasNewReplies || isScrolledPast;
+
   return (
-    <div className="mt-4 border-t border-border pt-4">
+    <div ref={listHeaderRef} className="mt-4 border-t border-border pt-4 scroll-mt-32">
       <AnnouncementReplyComposer
         campaignId={campaignId}
         announcementId={announcementId}
         onSuccess={handleReplySuccess}
       />
+
+      {/* Sentinel for scroll detection */}
+      <div ref={sentinelRef} className="h-0 w-full pointer-events-none" />
+
+      {/* Sticky morphing navigation button */}
+      {variant === 'detail' && showStickyButton && (
+        <div className="sticky top-[-1rem] z-40 w-full flex justify-center pointer-events-none h-0">
+          <div className="relative pointer-events-auto -top-3 animate-in fade-in slide-in-from-top-2 duration-200">
+            {hasNewReplies ? (
+              <Button
+                type="button"
+                onClick={handleStickyClick}
+                className="flex items-center gap-1.5 rounded-full border-primary/30 bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:scale-105"
+              >
+                <ArrowUp className="h-3.5 w-3.5 animate-bounce" />
+                New replies
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleStickyClick}
+                className="flex items-center gap-1.5 rounded-full border-border bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 shadow-md transition-all hover:bg-slate-50 hover:text-slate-900 hover:scale-105"
+              >
+                <ArrowUp className="h-3.5 w-3.5" />
+                Jump to top
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="mt-5 mb-3 flex items-center justify-between gap-3">
         <div>

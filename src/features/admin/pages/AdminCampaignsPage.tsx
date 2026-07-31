@@ -1,5 +1,6 @@
 import { Check, Clock, Eye, Megaphone, Search, TrendingUp, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useCategories } from '@/features/category/hooks/useCategories';
@@ -28,20 +29,45 @@ import type { AdminCampaignResponse, CampaignStatus, CategoryResponse } from '..
 
 const VISIBLE_CATEGORY_LIMIT = 2;
 
-const STATUS_LABELS: Record<CampaignStatus, string> = {
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  IN_PROGRESS: 'In Progress',
-  REJECTED: 'Rejected',
-  COMPLETED: 'Completed',
+const getStatusLabel = (status: CampaignStatus, lang: string) => {
+  if (lang === 'vi') {
+    switch (status) {
+      case 'PENDING':
+        return 'Đang chờ duyệt';
+      case 'APPROVED':
+        return 'Đã duyệt';
+      case 'IN_PROGRESS':
+        return 'Đang diễn ra';
+      case 'REJECTED':
+        return 'Đã từ chối';
+      case 'COMPLETED':
+        return 'Hoàn thành';
+      default:
+        return status;
+    }
+  }
+  switch (status) {
+    case 'PENDING':
+      return 'Pending';
+    case 'APPROVED':
+      return 'Approved';
+    case 'IN_PROGRESS':
+      return 'In Progress';
+    case 'REJECTED':
+      return 'Rejected';
+    case 'COMPLETED':
+      return 'Completed';
+    default:
+      return status;
+  }
 };
 
 const getStatusBadgeClassName = (status: CampaignStatus) => {
   switch (status) {
     case 'APPROVED':
-      return 'bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-50';
+      return 'bg-yellow-100 text-yellow-800 border-yellow-300 hover:bg-yellow-100';
     case 'PENDING':
-      return 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-50';
+      return 'bg-orange-100 text-orange-800 border-orange-300 hover:bg-orange-100';
     case 'REJECTED':
       return 'bg-red-50 text-red-700 border-red-200 hover:bg-red-50';
     case 'IN_PROGRESS':
@@ -72,13 +98,13 @@ const formatCurrency = (amount: number) => {
 const formatCompactCurrency = (amount: number): string => {
   if (amount >= 1_000_000_000) {
     const b = amount / 1_000_000_000;
-    return `${b % 1 === 0 ? b : Number(b.toFixed(1))}B VND`;
+    return `${b % 1 === 0 ? b : Number(b.toFixed(1))}B VNĐ`;
   }
   if (amount >= 1_000_000) {
     const m = amount / 1_000_000;
-    return `${m % 1 === 0 ? m : Number(m.toFixed(1))}M VND`;
+    return `${m % 1 === 0 ? m : Number(m.toFixed(1))}M VNĐ`;
   }
-  return `${new Intl.NumberFormat('de-DE').format(amount)} VND`;
+  return `${new Intl.NumberFormat('de-DE').format(amount)} VNĐ`;
 };
 
 const sortCategoriesByName = <T extends { name: string }>(categories: T[]) =>
@@ -140,11 +166,14 @@ function CampaignCategoryBadges({ categories }: { categories: CategoryResponse[]
 }
 
 export default function AdminCampaignsPage() {
+  const { t, i18n } = useTranslation(['admin', 'common']);
+  const currentLang = i18n.language;
   const navigate = useNavigate();
   const { data: categories = [] } = useCategories();
 
   // Stats Metrics State
   const [metrics, setMetrics] = useState({ total: 0, inProgress: 0, pending: 0 });
+  const [isMetricsLoading, setIsMetricsLoading] = useState(true);
 
   // Query / Filter State
   const [searchVal, setSearchVal] = useState('');
@@ -169,6 +198,7 @@ export default function AdminCampaignsPage() {
 
   // Fetch metrics cards
   const fetchMetrics = useCallback(async () => {
+    setIsMetricsLoading(true);
     try {
       const [totalRes, inProgressRes, pendingRes] = await Promise.all([
         getCampaignsList({ size: 1 }),
@@ -182,6 +212,8 @@ export default function AdminCampaignsPage() {
       });
     } catch (error) {
       console.error('Failed to fetch campaign metrics', error);
+    } finally {
+      setIsMetricsLoading(false);
     }
   }, []);
 
@@ -277,10 +309,10 @@ export default function AdminCampaignsPage() {
     <div className="space-y-6">
       {/* Header Section */}
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">All campaigns</h1>
-        <p className="text-sm text-gray-500 mt-1">
-          Platform-wide visibility, including drafts, rejected, and archived campaigns.
-        </p>
+        <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+          {t('campaignTable.title')}
+        </h1>
+        <p className="text-sm text-gray-500 mt-1">{t('campaignTable.subtitle')}</p>
       </div>
 
       {/* Metrics Row */}
@@ -292,9 +324,13 @@ export default function AdminCampaignsPage() {
           </div>
           <div>
             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-              Total campaigns
+              {t('stats.totalCampaigns')}
             </span>
-            <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.total}</div>
+            {isMetricsLoading ? (
+              <div className="h-8 w-16 bg-slate-100 animate-pulse rounded-md mt-1" />
+            ) : (
+              <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.total}</div>
+            )}
           </div>
         </div>
 
@@ -305,9 +341,13 @@ export default function AdminCampaignsPage() {
           </div>
           <div>
             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
-              In progress
+              {t('common:status.inProgress', 'In Progress')}
             </span>
-            <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.inProgress}</div>
+            {isMetricsLoading ? (
+              <div className="h-8 w-16 bg-slate-100 animate-pulse rounded-md mt-1" />
+            ) : (
+              <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.inProgress}</div>
+            )}
           </div>
         </div>
 
@@ -318,9 +358,13 @@ export default function AdminCampaignsPage() {
           </div>
           <div>
             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">
-              Pending
+              {t('common:status.pending', 'Pending')}
             </span>
-            <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.pending}</div>
+            {isMetricsLoading ? (
+              <div className="h-8 w-16 bg-slate-100 animate-pulse rounded-md mt-1" />
+            ) : (
+              <div className="text-3xl font-extrabold text-gray-900 mt-1">{metrics.pending}</div>
+            )}
           </div>
         </div>
       </div>
@@ -332,7 +376,7 @@ export default function AdminCampaignsPage() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <input
             type="text"
-            placeholder="Search by title or organizer..."
+            placeholder={t('campaignTable.searchPlaceholder')}
             className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder-gray-400"
             value={searchVal}
             onChange={(e) => setSearchVal(e.target.value)}
@@ -349,15 +393,17 @@ export default function AdminCampaignsPage() {
             }}
           >
             <SelectTrigger className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-sm text-gray-700 h-[38px]">
-              <SelectValue placeholder="All status" />
+              <SelectValue placeholder={t('campaignTable.allStatuses')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ANY">All status</SelectItem>
-              <SelectItem value="PENDING">Pending</SelectItem>
-              <SelectItem value="APPROVED">Approved</SelectItem>
-              <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
-              <SelectItem value="REJECTED">Rejected</SelectItem>
-              <SelectItem value="COMPLETED">Completed</SelectItem>
+              <SelectItem value="ANY">{t('campaignTable.allStatuses')}</SelectItem>
+              <SelectItem value="PENDING">{t('common:status.pending', 'Pending')}</SelectItem>
+              <SelectItem value="APPROVED">{t('common:status.approved', 'Approved')}</SelectItem>
+              <SelectItem value="IN_PROGRESS">
+                {t('common:status.inProgress', 'In Progress')}
+              </SelectItem>
+              <SelectItem value="REJECTED">{t('common:status.rejected', 'Rejected')}</SelectItem>
+              <SelectItem value="COMPLETED">{t('common:status.completed', 'Completed')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -372,10 +418,10 @@ export default function AdminCampaignsPage() {
             }}
           >
             <SelectTrigger className="w-full bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-sm text-gray-700 h-[38px]">
-              <SelectValue placeholder="All categories" />
+              <SelectValue placeholder={t('campaignTable.allCategories')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ANY">All categories</SelectItem>
+              <SelectItem value="ANY">{t('campaignTable.allCategories')}</SelectItem>
               {categories.map((cat) => (
                 <SelectItem key={cat.id} value={String(cat.id)}>
                   {cat.name}
@@ -391,19 +437,33 @@ export default function AdminCampaignsPage() {
         <Table>
           <TableHeader>
             <TableRow className="bg-gray-50/50">
-              <TableHead className="w-[25%] font-semibold text-gray-600">Campaign</TableHead>
-              <TableHead className="font-semibold text-gray-600">Category</TableHead>
-              <TableHead className="min-w-[170px] font-semibold text-gray-600">Organizer</TableHead>
-              <TableHead className="font-semibold text-gray-600">Progress</TableHead>
-              <TableHead className="font-semibold text-gray-600">Status</TableHead>
-              <TableHead className="text-right font-semibold text-gray-600 pr-6">Actions</TableHead>
+              <TableHead className="w-[25%] font-semibold text-gray-600">
+                {currentLang === 'vi' ? 'Chiến dịch' : 'Campaign'}
+              </TableHead>
+              <TableHead className="font-semibold text-gray-600">
+                {currentLang === 'vi' ? 'Danh mục' : 'Category'}
+              </TableHead>
+              <TableHead className="min-w-[170px] font-semibold text-gray-600">
+                {currentLang === 'vi' ? 'Người tạo' : 'Organizer'}
+              </TableHead>
+              <TableHead className="font-semibold text-gray-600">
+                {currentLang === 'vi' ? 'Tiến độ' : 'Progress'}
+              </TableHead>
+              <TableHead className="font-semibold text-gray-600">
+                {currentLang === 'vi' ? 'Trạng thái' : 'Status'}
+              </TableHead>
+              <TableHead className="text-right font-semibold text-gray-600 pr-6">
+                {currentLang === 'vi' ? 'Thao tác' : 'Actions'}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-64 text-center text-gray-400 text-sm">
-                  Loading campaigns...
+                  {currentLang === 'vi'
+                    ? 'Đang tải danh sách chiến dịch...'
+                    : 'Loading campaigns...'}
                 </TableCell>
               </TableRow>
             ) : campaigns.length > 0 ? (
@@ -416,7 +476,9 @@ export default function AdminCampaignsPage() {
                         {campaign.title}
                       </div>
                       <div className="text-xs text-gray-400 mt-0.5">
-                        Submitted {formatDate(campaign.createdAt)}
+                        {currentLang === 'vi'
+                          ? `Gửi ngày ${formatDate(campaign.createdAt)}`
+                          : `Submitted ${formatDate(campaign.createdAt)}`}
                       </div>
                     </div>
                   </TableCell>
@@ -448,7 +510,7 @@ export default function AdminCampaignsPage() {
                           </div>
                           <div
                             className="text-xs text-gray-500 mt-1 font-medium whitespace-nowrap"
-                            title={`${formatCurrency(currentRaised)} VND / ${formatCurrency(targetGoal)} VND`}
+                            title={`${formatCurrency(currentRaised)} VNĐ / ${formatCurrency(targetGoal)} VNĐ`}
                           >
                             {formatCompactCurrency(currentRaised)} /{' '}
                             {formatCompactCurrency(targetGoal)}
@@ -461,7 +523,7 @@ export default function AdminCampaignsPage() {
                   {/* Status Column */}
                   <TableCell>
                     <Badge className={getStatusBadgeClassName(campaign.status)}>
-                      {STATUS_LABELS[campaign.status]}
+                      {getStatusLabel(campaign.status, currentLang)}
                     </Badge>
                   </TableCell>
 
@@ -473,7 +535,7 @@ export default function AdminCampaignsPage() {
                         variant="ghost"
                         size="icon"
                         onClick={() => onViewDetails(campaign)}
-                        title="View Details"
+                        title={currentLang === 'vi' ? 'Xem chi tiết' : 'View Details'}
                         className="h-8 w-8 rounded-lg"
                       >
                         <Eye className="h-4 w-4 text-gray-500 hover:text-blue-600" />
@@ -486,7 +548,7 @@ export default function AdminCampaignsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => onApprove(campaign)}
-                            title="Approve Campaign"
+                            title={currentLang === 'vi' ? 'Phê duyệt' : 'Approve Campaign'}
                             className="h-8 w-8 rounded-lg"
                           >
                             <Check className="h-4 w-4 text-emerald-600 hover:text-emerald-700" />
@@ -495,7 +557,7 @@ export default function AdminCampaignsPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => onRejectRequest(campaign)}
-                            title="Reject Campaign"
+                            title={currentLang === 'vi' ? 'Từ chối' : 'Reject Campaign'}
                             className="h-8 w-8 rounded-lg"
                           >
                             <X className="h-4 w-4 text-rose-600 hover:text-rose-700" />
@@ -514,9 +576,15 @@ export default function AdminCampaignsPage() {
                       <Megaphone className="h-6 w-6 text-slate-400" />
                     </div>
                     <div className="space-y-1">
-                      <p className="font-semibold text-slate-900 text-base">No campaigns found</p>
+                      <p className="font-semibold text-slate-900 text-base">
+                        {currentLang === 'vi'
+                          ? 'Không tìm thấy chiến dịch nào'
+                          : 'No campaigns found'}
+                      </p>
                       <p className="text-sm text-slate-500 max-w-xs mx-auto">
-                        There are no campaigns matching the selected filters.
+                        {currentLang === 'vi'
+                          ? 'Không có chiến dịch nào phù hợp với bộ lọc đã chọn.'
+                          : 'There are no campaigns matching the selected filters.'}
                       </p>
                     </div>
                   </div>
@@ -536,7 +604,7 @@ export default function AdminCampaignsPage() {
                 variant="outline"
                 size="sm"
               >
-                Previous
+                {currentLang === 'vi' ? 'Trước' : 'Previous'}
               </Button>
               <Button
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1))}
@@ -544,18 +612,38 @@ export default function AdminCampaignsPage() {
                 variant="outline"
                 size="sm"
               >
-                Next
+                {currentLang === 'vi' ? 'Sau' : 'Next'}
               </Button>
             </div>
             <div className="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm text-gray-500">
-                  Showing{' '}
-                  <span className="font-medium text-gray-900">{currentPage * pageSize + 1}</span> to{' '}
-                  <span className="font-medium text-gray-900">
-                    {Math.min((currentPage + 1) * pageSize, totalElements)}
-                  </span>{' '}
-                  of <span className="font-medium text-gray-900">{totalElements}</span> results
+                  {currentLang === 'vi' ? (
+                    <>
+                      Hiển thị{' '}
+                      <span className="font-medium text-gray-900">
+                        {currentPage * pageSize + 1}
+                      </span>{' '}
+                      đến{' '}
+                      <span className="font-medium text-gray-900">
+                        {Math.min((currentPage + 1) * pageSize, totalElements)}
+                      </span>{' '}
+                      trong tổng số{' '}
+                      <span className="font-medium text-gray-900">{totalElements}</span> kết quả
+                    </>
+                  ) : (
+                    <>
+                      Showing{' '}
+                      <span className="font-medium text-gray-900">
+                        {currentPage * pageSize + 1}
+                      </span>{' '}
+                      to{' '}
+                      <span className="font-medium text-gray-900">
+                        {Math.min((currentPage + 1) * pageSize, totalElements)}
+                      </span>{' '}
+                      of <span className="font-medium text-gray-900">{totalElements}</span> results
+                    </>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -566,10 +654,12 @@ export default function AdminCampaignsPage() {
                   size="sm"
                   className="rounded-lg h-9"
                 >
-                  Previous
+                  {currentLang === 'vi' ? 'Trước' : 'Previous'}
                 </Button>
                 <span className="text-sm text-gray-500 font-medium px-2">
-                  Page {currentPage + 1} of {totalPages}
+                  {currentLang === 'vi'
+                    ? `Trang ${currentPage + 1} / ${totalPages}`
+                    : `Page ${currentPage + 1} of ${totalPages}`}
                 </span>
                 <Button
                   onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages - 1))}
@@ -578,7 +668,7 @@ export default function AdminCampaignsPage() {
                   size="sm"
                   className="rounded-lg h-9"
                 >
-                  Next
+                  {currentLang === 'vi' ? 'Sau' : 'Next'}
                 </Button>
               </div>
             </div>
@@ -588,7 +678,9 @@ export default function AdminCampaignsPage() {
 
       {/* Table Footer Legend / Note */}
       <p className="text-xs text-gray-400 px-1 font-normal">
-        * Note: M = Million (VND), B = Billion (VND)
+        {currentLang === 'vi'
+          ? '* Ghi chú: M = Triệu (VNĐ), B = Tỷ (VNĐ)'
+          : '* Note: M = Million (VND), B = Billion (VND)'}
       </p>
 
       {/* Reject Confirmation Dialog */}
