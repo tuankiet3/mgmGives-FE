@@ -18,7 +18,7 @@ export default {
     totalUsers: 'Tổng người dùng',
     totalCampaigns: 'Tổng chiến dịch',
     totalDonated: 'Tổng tiền đã vận động',
-    activeUsers: 'Người dùng hoạt động',
+    activeUsers: 'Chiến dịch đang diễn ra',
   },
   userTable: {
     title: 'Quản lý người dùng',

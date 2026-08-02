@@ -18,7 +18,7 @@ export default {
     totalUsers: 'Total Users',
     totalCampaigns: 'Total Campaigns',
     totalDonated: 'Total Raised',
-    activeUsers: 'Active Users',
+    activeUsers: 'Active Campaigns',
   },
   userTable: {
     title: 'User Management',

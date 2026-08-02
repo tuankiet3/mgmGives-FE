@@ -10,6 +10,7 @@ import type {
 
 export const MEETING_TIME_CONFLICT_MESSAGE =
   'This campaign already has a meeting scheduled during this time.';
+const MEETING_STATUS_REFETCH_INTERVAL_MS = 30_000;
 
 type ApiErrorLike = {
   code?: unknown;
@@ -137,6 +138,7 @@ export const useCampaignMeetings = (
     queryKey: campaignMeetingKeys.list(campaignId ?? 0, view),
     queryFn: () => campaignApi.getCampaignMeetings(campaignId as number, view),
     enabled: !!campaignId,
+    refetchInterval: MEETING_STATUS_REFETCH_INTERVAL_MS,
   });
 };
 
@@ -149,6 +151,7 @@ export const useCampaignMeeting = (
     queryKey: campaignMeetingKeys.detail(campaignId ?? 0, meetingId ?? 0),
     queryFn: () => campaignApi.getCampaignMeeting(campaignId as number, meetingId as number),
     enabled: !!campaignId && !!meetingId && enabled,
+    refetchInterval: enabled ? MEETING_STATUS_REFETCH_INTERVAL_MS : false,
   });
 };
 

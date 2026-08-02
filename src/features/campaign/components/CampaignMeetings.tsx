@@ -1,7 +1,9 @@
 import DOMPurify from 'dompurify';
 import {
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   ExternalLink,
@@ -9,6 +11,7 @@ import {
   FileVideo,
   Link as LinkIcon,
   Loader2,
+  MapPin,
   Pencil,
   Plus,
   Trash2,
@@ -29,11 +32,19 @@ import {
 import { useConnectWebex, useWebexStatus } from '@/features/integrations/useWebexIntegration.ts';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Button } from '@/shared/components/ui/Button';
+import { Calendar } from '@/shared/components/ui/Calendar';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Dialog } from '@/shared/components/ui/Dialog';
 import { Input } from '@/shared/components/ui/Input';
-import { Label } from '@/shared/components/ui/Label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/Popover';
 import { RichTextEditor } from '@/shared/components/ui/RichTextEditor';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/components/ui/Select';
 import { API_URL } from '@/shared/env';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -61,10 +72,14 @@ import type {
 } from '../types';
 
 type RecipientMode = 'all' | 'selected';
+type MeetingType = 'ONLINE' | 'OFFLINE' | 'HYBRID';
 type MeetingDetailTab = 'overview' | 'invited' | 'notes' | 'attachments';
 type MeetingForm = {
   title: string;
   description: string;
+  meetingType: MeetingType;
+  location: string;
+  meetingUrl: string;
   startTime: string;
   endTime: string;
 };
@@ -79,6 +94,9 @@ interface CampaignMeetingsProps {
 const initialForm: MeetingForm = {
   title: '',
   description: '',
+  meetingType: 'ONLINE',
+  location: '',
+  meetingUrl: '',
   startTime: '',
   endTime: '',
 };
@@ -92,7 +110,19 @@ const detailTabs: Array<{ label: string; value: MeetingDetailTab }> = [
 
 const WEBEX_SIGNUP_URL = 'https://signup.webex.com/sign-up';
 const MIN_MEETING_DURATION_MINUTES = 10;
+const MEETING_TYPES: Array<{ value: MeetingType; label: string }> = [
+  { value: 'ONLINE', label: 'ONLINE' },
+  { value: 'OFFLINE', label: 'OFFLINE' },
+  { value: 'HYBRID', label: 'HYBRID' },
+];
+const TIME_OPTIONS = Array.from({ length: 24 * 2 }, (_, index) => {
+  const totalMinutes = index * 30;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 
+  return { value, label: value };
+});
 const toBackendLocalDateTime = (value: string) => {
   if (!value) return value;
   return value.length === 16 ? `${value}:00` : value;
@@ -101,6 +131,64 @@ const toBackendLocalDateTime = (value: string) => {
 const toDateTimeInputValue = (value: string) => {
   if (!value) return '';
   return value.slice(0, 16);
+};
+
+const toDateInputValue = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseDateInputValue = (value: string) => {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return undefined;
+  return new Date(year, month - 1, day);
+};
+
+const formatDatePickerValue = (value: string) => {
+  const date = parseDateInputValue(value);
+  if (!date) return '';
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'numeric',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+const formatTimePickerValue = (value: string) => {
+  return TIME_OPTIONS.find((option) => option.value === value)?.label ?? value;
+};
+
+const getDefaultCreateMeetingForm = (): MeetingForm => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const meetingDate = toDateInputValue(tomorrow);
+
+  return {
+    ...initialForm,
+    startTime: `${meetingDate}T08:00`,
+    endTime: `${meetingDate}T08:30`,
+  };
+};
+
+const splitDateTimeInputValue = (value: string) => {
+  const [date = '', time = ''] = value.split('T');
+  return { date, time: time.slice(0, 5) };
+};
+
+const combineDateTimeInputValue = (
+  currentValue: string,
+  changedPart: 'date' | 'time',
+  nextValue: string,
+) => {
+  const current = splitDateTimeInputValue(currentValue);
+  const date = changedPart === 'date' ? nextValue : current.date;
+  const time = changedPart === 'time' ? nextValue : current.time;
+
+  if (!date && !time) return '';
+  return `${date}T${time}`;
 };
 
 const formatMeetingDate = (value: string) => {
@@ -119,6 +207,20 @@ const formatLabel = (value?: string | null, fallback = 'Unknown') =>
 
 const formatStatus = (status?: string | null) => formatLabel(status);
 
+const requiresOnlineDetails = (type: MeetingType) => type === 'ONLINE' || type === 'HYBRID';
+
+const requiresRoom = (type: MeetingType) => type === 'OFFLINE' || type === 'HYBRID';
+
+const isValidMeetingUrl = (value: string) => {
+  if (!value.trim()) return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 const getStatusBadgeVariant = (status: string) => {
   switch (status) {
     case 'UPCOMING':
@@ -133,6 +235,17 @@ const getStatusBadgeVariant = (status: string) => {
       return 'warning';
     default:
       return 'secondary';
+  }
+};
+
+const getMeetingTypeLabel = (type?: string | null) => {
+  switch (type) {
+    case 'OFFLINE':
+      return 'Offline';
+    case 'HYBRID':
+      return 'Hybrid';
+    default:
+      return 'Online';
   }
 };
 
@@ -198,6 +311,18 @@ const getMeetingFormErrors = (form: MeetingForm, showRequired = false): MeetingF
     errors.title = 'Title is required.';
   }
 
+  if (showRequired && !form.meetingType) {
+    errors.meetingType = 'Meeting type is required.';
+  }
+
+  if (showRequired && requiresRoom(form.meetingType) && !form.location.trim()) {
+    errors.location = 'Enter a location.';
+  }
+
+  if (form.meetingUrl.trim() && !isValidMeetingUrl(form.meetingUrl)) {
+    errors.meetingUrl = 'Enter a valid HTTP or HTTPS meeting link.';
+  }
+
   if (showRequired && !form.startTime) {
     errors.startTime = 'Start time is required.';
   } else if (form.startTime && Number.isNaN(startTime)) {
@@ -230,7 +355,15 @@ const getMeetingFormErrors = (form: MeetingForm, showRequired = false): MeetingF
 };
 
 const getFirstMeetingFormError = (errors: MeetingFormErrors) => {
-  return errors.title || errors.startTime || errors.endTime || null;
+  return (
+    errors.title ||
+    errors.meetingType ||
+    errors.location ||
+    errors.meetingUrl ||
+    errors.startTime ||
+    errors.endTime ||
+    null
+  );
 };
 
 const validateAttachmentFile = (file: File) => {
@@ -305,89 +438,374 @@ function RecipientChecklist({
   );
 }
 
+function MeetingDatePicker({
+  value,
+  placeholder,
+  ariaLabel,
+  error,
+  describedBy,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  error?: boolean;
+  describedBy?: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedDate = parseDateInputValue(value);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={ariaLabel}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          className={cn(
+            'relative h-10 w-full justify-start rounded-md bg-white px-3 pr-10 text-left font-normal shadow-none hover:bg-white',
+            !value && 'text-gray-400',
+            error
+              ? 'border-red-500 text-red-900 focus-visible:ring-red-500/20'
+              : 'border-gray-200 text-gray-900 focus-visible:ring-primary/20',
+          )}
+        >
+          <span className="truncate">{value ? formatDatePickerValue(value) : placeholder}</span>
+          <CalendarDays className="absolute right-3 h-4 w-4 text-gray-400" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        className="w-auto overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-xl"
+      >
+        <Calendar
+          initialFocus
+          mode="single"
+          selected={selectedDate}
+          defaultMonth={selectedDate}
+          onSelect={(date) => {
+            if (!date) return;
+            onChange(toDateInputValue(date));
+            setOpen(false);
+          }}
+          className="rounded-xl p-3"
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MeetingTimePicker({
+  value,
+  placeholder,
+  ariaLabel,
+  error,
+  describedBy,
+  onChange,
+}: {
+  value: string;
+  placeholder: string;
+  ariaLabel: string;
+  error?: boolean;
+  describedBy?: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={ariaLabel}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          className={cn(
+            'flex h-10 w-full items-center justify-between rounded-md bg-white px-3 text-left font-normal shadow-none hover:bg-white',
+            !value && 'text-gray-400',
+            error
+              ? 'border-red-500 text-red-900 focus-visible:ring-red-500/20'
+              : 'border-gray-200 text-gray-900 focus-visible:ring-primary/20',
+          )}
+        >
+          <span className="truncate">{value ? formatTimePickerValue(value) : placeholder}</span>
+          <Clock className="ml-3 h-4 w-4 shrink-0 text-gray-500" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-xl"
+      >
+        {TIME_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => {
+              onChange(option.value);
+              setOpen(false);
+            }}
+            className={cn(
+              'flex h-8 w-full items-center rounded-md px-3 text-left text-sm transition-colors hover:bg-gray-100 focus:bg-gray-100 focus:outline-none',
+              value === option.value &&
+                'bg-primary/10 font-medium text-primary hover:bg-primary/10',
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function MeetingFormFields({
   form,
   errors,
   timeRangeError,
+  showTypeSelector = false,
+  allowMeetingUrl = true,
   onChange,
   currentLang = 'en',
 }: {
   form: MeetingForm;
   errors?: MeetingFormErrors;
   timeRangeError?: string | null;
+  showTypeSelector?: boolean;
+  allowMeetingUrl?: boolean;
   onChange: (field: keyof MeetingForm, value: string) => void;
   currentLang?: string;
 }) {
+  const showOnlineLocation = requiresOnlineDetails(form.meetingType);
+  const showRoomLocation = requiresRoom(form.meetingType);
+  const showWhere = showRoomLocation || showOnlineLocation;
+  const start = splitDateTimeInputValue(form.startTime);
+  const end = splitDateTimeInputValue(form.endTime);
+  const titleErrorId = errors?.title ? 'meeting-title-error' : undefined;
+  const typeErrorId = errors?.meetingType ? 'meeting-type-error' : undefined;
+  const locationErrorId = errors?.location ? 'meeting-location-error' : undefined;
+  const meetingUrlErrorId = errors?.meetingUrl ? 'meeting-url-error' : undefined;
+  const startErrorId = errors?.startTime ? 'meeting-start-error' : undefined;
+  const endErrorId = errors?.endTime ? 'meeting-end-error' : undefined;
+
   return (
-    <>
-      <div>
-        <Label htmlFor="meeting-title" required>
-          {currentLang === 'vi' ? 'Tiêu đề' : 'Title'}
-        </Label>
+    <div className="space-y-3">
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem]">
         <Input
           id="meeting-title"
           value={form.title}
           onChange={(event) => onChange('title', event.target.value)}
-          placeholder={currentLang === 'vi' ? 'Họp khởi động chiến dịch' : 'Campaign Kickoff'}
+          placeholder={currentLang === 'vi' ? 'Thêm tiêu đề' : 'Add a title'}
+          aria-label="Meeting title"
+          aria-invalid={!!errors?.title}
+          aria-describedby={titleErrorId}
+          className="h-10 rounded-md"
           error={!!errors?.title}
         />
-        {errors?.title && <p className="mt-1 text-xs font-medium text-red-600">{errors.title}</p>}
+        <Select
+          value={form.meetingType}
+          disabled={!showTypeSelector}
+          onValueChange={(value) => onChange('meetingType', value as MeetingType)}
+        >
+          <SelectTrigger
+            aria-label="Meeting type"
+            aria-invalid={!!errors?.meetingType}
+            aria-describedby={typeErrorId}
+            className={cn(
+              'h-10 rounded-md bg-white',
+              errors?.meetingType && 'border-red-300 focus:ring-red-500/30',
+            )}
+          >
+            <SelectValue placeholder="Type" />
+          </SelectTrigger>
+          <SelectContent>
+            {MEETING_TYPES.map((type) => (
+              <SelectItem key={type.value} value={type.value}>
+                {type.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+      {(errors?.title || errors?.meetingType) && (
+        <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_9.5rem]">
+          {errors?.title ? (
+            <p id="meeting-title-error" className="text-xs font-medium text-red-600">
+              {errors.title}
+            </p>
+          ) : (
+            <span />
+          )}
+          {errors?.meetingType && (
+            <p id="meeting-type-error" className="text-xs font-medium text-red-600">
+              {errors.meetingType}
+            </p>
+          )}
+        </div>
+      )}
 
-      <div>
-        <Label htmlFor="meeting-description">
-          {currentLang === 'vi' ? 'Mô tả' : 'Description'}
-        </Label>
-        <textarea
-          id="meeting-description"
-          value={form.description}
-          onChange={(event) => onChange('description', event.target.value)}
-          rows={3}
-          className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          placeholder={
-            currentLang === 'vi' ? 'Thảo luận kế hoạch chiến dịch' : 'Discuss campaign plan'
-          }
-        />
-      </div>
+      {showWhere && (
+        <div className="space-y-1.5">
+          {showRoomLocation ? (
+            <div className="space-y-2">
+              <Input
+                id="meeting-location"
+                value={form.location}
+                onChange={(event) => onChange('location', event.target.value)}
+                placeholder={currentLang === 'vi' ? 'Địa điểm' : 'Where'}
+                aria-label="Where"
+                aria-invalid={!!errors?.location}
+                aria-describedby={locationErrorId}
+                className="h-10 rounded-md"
+                error={!!errors?.location}
+              />
+              {allowMeetingUrl && showOnlineLocation && (
+                <Input
+                  id="meeting-url"
+                  value={form.meetingUrl}
+                  onChange={(event) => onChange('meetingUrl', event.target.value)}
+                  placeholder={
+                    currentLang === 'vi' ? 'Link online (không bắt buộc)' : 'Online link (optional)'
+                  }
+                  aria-label="Online meeting link"
+                  aria-invalid={!!errors?.meetingUrl}
+                  aria-describedby={meetingUrlErrorId}
+                  className="h-10 rounded-md"
+                  error={!!errors?.meetingUrl}
+                />
+              )}
+            </div>
+          ) : (
+            <Input
+              id="meeting-url"
+              value={form.meetingUrl}
+              onChange={(event) => onChange('meetingUrl', event.target.value)}
+              placeholder={currentLang === 'vi' ? 'Địa điểm hoặc link' : 'Where'}
+              aria-label="Where"
+              aria-invalid={!!errors?.meetingUrl}
+              aria-describedby={meetingUrlErrorId}
+              disabled={!allowMeetingUrl}
+              className="h-10 rounded-md"
+              error={!!errors?.meetingUrl}
+            />
+          )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="meeting-start" required>
-            {currentLang === 'vi' ? 'Thời gian bắt đầu' : 'Start time'}
-          </Label>
-          <Input
-            id="meeting-start"
-            type="datetime-local"
-            value={form.startTime}
-            onChange={(event) => onChange('startTime', event.target.value)}
+          {allowMeetingUrl && showOnlineLocation && (
+            <p className="text-xs text-gray-500">
+              {currentLang === 'vi'
+                ? 'Để trống link online để tạo cuộc họp Webex bằng tài khoản đã kết nối.'
+                : 'Leave the online link blank to create a Webex meeting with your connected account.'}
+            </p>
+          )}
+          {errors?.location && (
+            <p id="meeting-location-error" className="text-xs font-medium text-red-600">
+              {errors.location}
+            </p>
+          )}
+          {errors?.meetingUrl && (
+            <p id="meeting-url-error" className="text-xs font-medium text-red-600">
+              {errors.meetingUrl}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <MeetingDatePicker
+            value={start.date}
+            placeholder={currentLang === 'vi' ? 'Ngày bắt đầu' : 'Start date'}
+            ariaLabel="Start date"
             error={!!errors?.startTime}
+            describedBy={startErrorId}
+            onChange={(value) =>
+              onChange('startTime', combineDateTimeInputValue(form.startTime, 'date', value))
+            }
           />
-          {errors?.startTime && (
-            <p className="mt-1 text-xs font-medium text-red-600">{errors.startTime}</p>
-          )}
+          <MeetingTimePicker
+            value={start.time}
+            placeholder={currentLang === 'vi' ? 'Giờ bắt đầu' : 'Start time'}
+            ariaLabel="Start time"
+            error={!!errors?.startTime}
+            describedBy={startErrorId}
+            onChange={(value) =>
+              onChange('startTime', combineDateTimeInputValue(form.startTime, 'time', value))
+            }
+          />
         </div>
-        <div>
-          <Label htmlFor="meeting-end" required>
-            {currentLang === 'vi' ? 'Thời gian kết thúc' : 'End time'}
-          </Label>
-          <Input
-            id="meeting-end"
-            type="datetime-local"
-            value={form.endTime}
-            onChange={(event) => onChange('endTime', event.target.value)}
+        {errors?.startTime && (
+          <p id="meeting-start-error" className="text-xs font-medium text-red-600">
+            {errors.startTime}
+          </p>
+        )}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <MeetingDatePicker
+            value={end.date}
+            placeholder={currentLang === 'vi' ? 'Ngày kết thúc' : 'End date'}
+            ariaLabel="End date"
             error={!!errors?.endTime}
+            describedBy={endErrorId}
+            onChange={(value) =>
+              onChange('endTime', combineDateTimeInputValue(form.endTime, 'date', value))
+            }
           />
-          {errors?.endTime && (
-            <p className="mt-1 text-xs font-medium text-red-600">{errors.endTime}</p>
-          )}
+          <MeetingTimePicker
+            value={end.time}
+            placeholder={currentLang === 'vi' ? 'Giờ kết thúc' : 'End time'}
+            ariaLabel="End time"
+            error={!!errors?.endTime}
+            describedBy={endErrorId}
+            onChange={(value) =>
+              onChange('endTime', combineDateTimeInputValue(form.endTime, 'time', value))
+            }
+          />
         </div>
+        {errors?.endTime && (
+          <p id="meeting-end-error" className="text-xs font-medium text-red-600">
+            {errors.endTime}
+          </p>
+        )}
       </div>
+
       {timeRangeError && (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+        <p className="rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
           {timeRangeError}
         </p>
       )}
-    </>
+
+      <div className="[&_.ProseMirror]:min-h-[210px] [&_.tiptap]:min-h-[210px]">
+        <RichTextEditor
+          value={form.description}
+          onChange={(value) => onChange('description', value)}
+          placeholder={
+            currentLang === 'vi'
+              ? 'Thêm mô tả, agenda hoặc hướng dẫn tham gia'
+              : 'Add a description, agenda, or joining instructions'
+          }
+          ariaLabel="Meeting description"
+          contentClassName="max-h-[280px] overflow-y-auto"
+        />
+      </div>
+    </div>
+  );
+}
+
+function MeetingDescription({ html, compact = false }: { html: string; compact?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'break-words text-sm leading-6 text-gray-600 prose prose-sm max-w-none',
+        '[&_a]:text-primary [&_a]:underline [&_p]:my-1.5 [&_ul]:my-2 [&_ol]:my-2',
+        compact ? 'max-h-24 overflow-hidden' : 'max-h-80 overflow-y-auto rounded-md pr-2',
+      )}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: Meeting descriptions are sanitized before rendering.
+      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }}
+    />
   );
 }
 
@@ -407,13 +825,15 @@ function MeetingCard({
             <Badge variant={getStatusBadgeVariant(meeting.displayStatus)}>
               {formatStatus(meeting.displayStatus)}
             </Badge>
+            <Badge variant="secondary">{getMeetingTypeLabel(meeting.meetingType)}</Badge>
           </div>
-          {meeting.description && (
-            <p className="break-words text-sm leading-6 text-gray-600">{meeting.description}</p>
-          )}
+          {meeting.description && <MeetingDescription html={meeting.description} compact />}
           <div className="grid gap-1 text-sm text-gray-600">
             <span>Start: {formatMeetingDate(meeting.startTime)}</span>
             <span>End: {formatMeetingDate(meeting.endTime)}</span>
+            {requiresRoom(meeting.meetingType as MeetingType) && meeting.location && (
+              <span>Location: {meeting.location}</span>
+            )}
             <span>Created by: {meeting.createdByName || 'Unknown'}</span>
             <span>{getInvitedText(meeting)}</span>
           </div>
@@ -422,7 +842,7 @@ function MeetingCard({
         <div className="flex shrink-0 flex-wrap gap-2">
           {canJoinMeeting(meeting) && (
             <Button asChild size="sm" variant="outline">
-              <a href={meeting.meetingUrl} target="_blank" rel="noreferrer">
+              <a href={meeting.meetingUrl ?? undefined} target="_blank" rel="noreferrer">
                 <LinkIcon className="h-4 w-4" />
                 Join
               </a>
@@ -450,6 +870,10 @@ function MeetingDetailRows({
       {campaignName && <div>Campaign: {campaignName}</div>}
       <div>Start: {formatMeetingDate(meeting.startTime)}</div>
       <div>End: {formatMeetingDate(meeting.endTime)}</div>
+      <div>Type: {getMeetingTypeLabel(meeting.meetingType)}</div>
+      {requiresRoom(meeting.meetingType as MeetingType) && meeting.location && (
+        <div className="break-words">Location: {meeting.location}</div>
+      )}
       <div>Created by: {meeting.createdByName || 'Unknown'}</div>
       <div>{getInvitedText(meeting)}</div>
       {meeting.meetingUrl && (
@@ -828,7 +1252,7 @@ export function CampaignMeetings({
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
   const [notesContent, setNotesContent] = useState('');
-  const [createForm, setCreateForm] = useState(initialForm);
+  const [createForm, setCreateForm] = useState<MeetingForm>(() => getDefaultCreateMeetingForm());
   const [editForm, setEditForm] = useState(initialForm);
   const [createSubmitted, setCreateSubmitted] = useState(false);
   const [editSubmitted, setEditSubmitted] = useState(false);
@@ -898,7 +1322,7 @@ export function CampaignMeetings({
 
   useEffect(() => {
     if (!isCreateOpen) return;
-    setCreateForm(initialForm);
+    setCreateForm(getDefaultCreateMeetingForm());
     setCreateSubmitted(false);
     setCreateConflictError(null);
     setRecipientMode('all');
@@ -926,6 +1350,9 @@ export function CampaignMeetings({
     setEditForm({
       title: selectedMeeting.title,
       description: selectedMeeting.description ?? '',
+      meetingType: selectedMeeting.meetingType ?? 'ONLINE',
+      location: selectedMeeting.location ?? '',
+      meetingUrl: selectedMeeting.meetingUrl ?? '',
       startTime: toDateTimeInputValue(selectedMeeting.startTime),
       endTime: toDateTimeInputValue(selectedMeeting.endTime),
     });
@@ -937,14 +1364,36 @@ export function CampaignMeetings({
     if (field === 'startTime' || field === 'endTime') {
       setCreateConflictError(null);
     }
-    setCreateForm((current) => ({ ...current, [field]: value }));
+    setCreateForm((current) => {
+      if (field !== 'meetingType') {
+        return { ...current, [field]: value };
+      }
+      const meetingType = value as MeetingType;
+      return {
+        ...current,
+        meetingType,
+        location: requiresRoom(meetingType) ? current.location : '',
+        meetingUrl: requiresOnlineDetails(meetingType) ? current.meetingUrl : '',
+      };
+    });
   };
 
   const handleEditFormChange = (field: keyof MeetingForm, value: string) => {
     if (field === 'startTime' || field === 'endTime') {
       setEditConflictError(null);
     }
-    setEditForm((current) => ({ ...current, [field]: value }));
+    setEditForm((current) => {
+      if (field !== 'meetingType') {
+        return { ...current, [field]: value };
+      }
+      const meetingType = value as MeetingType;
+      return {
+        ...current,
+        meetingType,
+        location: requiresRoom(meetingType) ? current.location : '',
+        meetingUrl: requiresOnlineDetails(meetingType) ? current.meetingUrl : '',
+      };
+    });
   };
 
   const toggleRecipient = (userId: number, checked: boolean) => {
@@ -956,18 +1405,20 @@ export function CampaignMeetings({
   const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateSubmitted(true);
-    if (!webexStatus.data?.connected) {
-      toast.error(
-        currentLang === 'vi'
-          ? 'Vui lòng kết nối tài khoản Webex trước khi tạo cuộc họp.'
-          : 'Please connect your Webex account before creating a meeting.',
-      );
-      return;
-    }
 
     const validationError = getFirstMeetingFormError(getMeetingFormErrors(createForm, true));
     if (validationError) {
       toast.error(validationError);
+      return;
+    }
+    const needsAutoWebex =
+      requiresOnlineDetails(createForm.meetingType) && !createForm.meetingUrl.trim();
+    if (needsAutoWebex && !webexStatus.data?.connected) {
+      toast.error(
+        currentLang === 'vi'
+          ? 'Vui lòng kết nối tài khoản Webex hoặc nhập link cuộc họp hợp lệ.'
+          : 'Please connect your Webex account or provide a valid meeting link.',
+      );
       return;
     }
     if (recipientMode === 'selected' && selectedRecipientIds.length === 0) {
@@ -984,6 +1435,11 @@ export function CampaignMeetings({
       await createMeeting.mutateAsync({
         title: createForm.title.trim(),
         description: createForm.description.trim() || null,
+        meetingType: createForm.meetingType,
+        location: requiresRoom(createForm.meetingType) ? createForm.location.trim() : null,
+        meetingUrl: requiresOnlineDetails(createForm.meetingType)
+          ? createForm.meetingUrl.trim() || null
+          : null,
         startTime: toBackendLocalDateTime(createForm.startTime),
         endTime: toBackendLocalDateTime(createForm.endTime),
         notifyAll: recipientMode === 'all',
@@ -1018,6 +1474,8 @@ export function CampaignMeetings({
         payload: {
           title: editForm.title.trim(),
           description: editForm.description.trim() || null,
+          meetingType: editForm.meetingType,
+          location: requiresRoom(editForm.meetingType) ? editForm.location.trim() : null,
           startTime: toBackendLocalDateTime(editForm.startTime),
           endTime: toBackendLocalDateTime(editForm.endTime),
         },
@@ -1037,6 +1495,8 @@ export function CampaignMeetings({
       return;
     try {
       await cancelMeeting.mutateAsync(meeting.id);
+      setIsEditOpen(false);
+      setIsDetailOpen(false);
     } catch {
       return;
     }
@@ -1067,6 +1527,7 @@ export function CampaignMeetings({
   };
 
   const handleOpenCreateMeeting = () => {
+    setCreateForm(getDefaultCreateMeetingForm());
     webexStatus.refetch();
     setIsCreateOpen(true);
   };
@@ -1101,6 +1562,11 @@ export function CampaignMeetings({
       return;
     }
   };
+
+  const isCreateOnlineMeeting = requiresOnlineDetails(createForm.meetingType);
+  const createNeedsAutoWebex = isCreateOnlineMeeting && !createForm.meetingUrl.trim();
+  const isCreateFormDisabled =
+    createNeedsAutoWebex && (webexStatus.isLoading || !webexStatus.data?.connected);
 
   return (
     <div className="space-y-6">
@@ -1187,23 +1653,23 @@ export function CampaignMeetings({
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         title={currentLang === 'vi' ? 'Tạo cuộc họp' : 'Create Meeting'}
-        className="max-w-2xl"
+        className="max-w-3xl"
       >
-        <form onSubmit={handleCreateSubmit} className="space-y-4">
-          {webexStatus.isLoading ? (
+        <form onSubmit={handleCreateSubmit} className="space-y-3">
+          {isCreateOnlineMeeting && webexStatus.isLoading ? (
             <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-600">
               <Loader2 className="h-4 w-4 animate-spin" />
               {currentLang === 'vi'
                 ? 'Đang kiểm tra kết nối Webex...'
                 : 'Checking Webex connection...'}
             </div>
-          ) : webexStatus.data?.connected ? (
+          ) : isCreateOnlineMeeting && webexStatus.data?.connected ? (
             <div className="flex items-center gap-2 text-sm text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
               <span className="font-medium">{currentLang === 'vi' ? 'Chủ trì:' : 'Host:'}</span>
               <span className="truncate">{webexStatus.data.webexEmail}</span>
             </div>
-          ) : (
+          ) : isCreateOnlineMeeting ? (
             <div className="space-y-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">
               <div className="space-y-2">
                 <div className="font-semibold">
@@ -1252,34 +1718,36 @@ export function CampaignMeetings({
                   : 'After signing up, come back to this modal and click Connect Webex.'}
               </div>
             </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-3 text-sm text-blue-800">
+              <MapPin className="h-4 w-4" />
+              Offline meetings only need a location. Webex is not required.
+            </div>
           )}
 
-          <fieldset
-            disabled={webexStatus.isLoading || !webexStatus.data?.connected}
-            className={cn(
-              'space-y-4',
-              (webexStatus.isLoading || !webexStatus.data?.connected) &&
-                'pointer-events-none opacity-60',
-            )}
-          >
+          <fieldset className="space-y-3">
             <MeetingFormFields
               form={createForm}
               errors={createFormErrors}
               timeRangeError={createConflictError}
+              showTypeSelector
               onChange={handleCreateFormChange}
               currentLang={currentLang}
             />
 
-            <div>
-              <Label required>{currentLang === 'vi' ? 'Người nhận thông báo' : 'Recipients'}</Label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-900">
+                {currentLang === 'vi' ? 'Người nhận thông báo' : 'Recipients'}
+              </legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {(['all', 'selected'] as const).map((mode) => (
                   <button
                     key={mode}
                     type="button"
                     onClick={() => setRecipientMode(mode)}
+                    aria-pressed={recipientMode === mode}
                     className={cn(
-                      'flex items-center gap-3 rounded-lg border px-3 py-3 text-left text-sm transition-colors cursor-pointer',
+                      'flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors',
                       recipientMode === mode
                         ? 'border-primary bg-primary/5 text-gray-900'
                         : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300',
@@ -1302,7 +1770,7 @@ export function CampaignMeetings({
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {recipientMode === 'selected' && (
               <RecipientChecklist
@@ -1314,21 +1782,20 @@ export function CampaignMeetings({
             )}
           </fieldset>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsCreateOpen(false)}
               className="cursor-pointer"
             >
-              {currentLang === 'vi' ? 'Đóng' : 'Close'}
+              {currentLang === 'vi' ? 'Hủy' : 'Cancel'}
             </Button>
             <Button
               type="submit"
               disabled={
                 createMeeting.isPending ||
-                webexStatus.isLoading ||
-                !webexStatus.data?.connected ||
+                isCreateFormDisabled ||
                 !!getFirstMeetingFormError(createFormErrors)
               }
               className="cursor-pointer"
@@ -1361,7 +1828,7 @@ export function CampaignMeetings({
                 </Badge>
               </div>
               {selectedMeeting.description && (
-                <p className="text-sm leading-6 text-gray-600">{selectedMeeting.description}</p>
+                <MeetingDescription html={selectedMeeting.description} />
               )}
             </div>
 
@@ -1392,7 +1859,7 @@ export function CampaignMeetings({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => handleCopyLink(selectedMeeting.meetingUrl)}
+                      onClick={() => handleCopyLink(selectedMeeting.meetingUrl ?? '')}
                     >
                       <Copy className="h-4 w-4" />
                       Copy Link
@@ -1400,7 +1867,11 @@ export function CampaignMeetings({
                   )}
                   {canJoinMeeting(selectedMeeting) && (
                     <Button asChild variant="outline">
-                      <a href={selectedMeeting.meetingUrl} target="_blank" rel="noreferrer">
+                      <a
+                        href={selectedMeeting.meetingUrl ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         <LinkIcon className="h-4 w-4" />
                         Join Meeting
                       </a>
@@ -1469,18 +1940,21 @@ export function CampaignMeetings({
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
         title="Edit Meeting"
-        className="max-w-2xl"
+        className="max-w-3xl"
       >
-        <form onSubmit={handleEditSubmit} className="space-y-4">
+        <form onSubmit={handleEditSubmit} className="space-y-3">
           <MeetingFormFields
             form={editForm}
             errors={editFormErrors}
             timeRangeError={editConflictError}
+            showTypeSelector
+            allowMeetingUrl={false}
             onChange={handleEditFormChange}
+            currentLang={currentLang}
           />
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setIsEditOpen(false)}>
-              Close
+              Cancel
             </Button>
             <Button
               type="submit"

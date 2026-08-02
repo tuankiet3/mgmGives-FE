@@ -166,10 +166,12 @@ export interface CampaignMeeting {
   campaignId: number;
   createdById: number;
   createdByName: string;
-  webexMeetingId: string;
+  webexMeetingId: string | null;
   title: string;
   description: string | null;
-  meetingUrl: string;
+  meetingUrl: string | null;
+  meetingType: 'ONLINE' | 'OFFLINE' | 'HYBRID';
+  location: string | null;
   startTime: string;
   endTime: string;
   status: string;
@@ -195,6 +197,9 @@ export interface CampaignMeetingRecipient {
 export interface CreateCampaignMeetingRequest {
   title: string;
   description?: string | null;
+  meetingType?: 'ONLINE' | 'OFFLINE' | 'HYBRID';
+  location?: string | null;
+  meetingUrl?: string | null;
   startTime: string;
   endTime: string;
   notifyAll: boolean;
@@ -206,6 +211,8 @@ export type CampaignMeetingView = 'upcoming' | 'in-progress' | 'past' | 'all';
 export interface UpdateCampaignMeetingRequest {
   title: string;
   description?: string | null;
+  meetingType?: 'ONLINE' | 'OFFLINE' | 'HYBRID';
+  location?: string | null;
   startTime: string;
   endTime: string;
 }

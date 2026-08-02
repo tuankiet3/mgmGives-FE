@@ -39,6 +39,8 @@ export interface RichTextEditorProps {
   disabled?: boolean;
   readOnly?: boolean;
   error?: boolean;
+  ariaLabel?: string;
+  contentClassName?: string;
 }
 
 function ToolbarDropdown({
@@ -113,6 +115,8 @@ export function RichTextEditor({
   disabled = false,
   readOnly = false,
   error = false,
+  ariaLabel,
+  contentClassName,
 }: RichTextEditorProps) {
   const isReadOnly = disabled || readOnly;
 
@@ -374,13 +378,16 @@ export function RichTextEditor({
       )}
 
       {/* Editor Content Area */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Click handler delegates focus to editor */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Click handler delegates focus to the keyboard-accessible editor */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Click handler delegates focus to editor */}
       <div
         onClick={() => !isReadOnly && editor?.commands.focus()}
-        className="min-h-[150px] px-3 py-2 text-sm leading-relaxed prose prose-sm max-w-none cursor-text"
+        className={cn(
+          'min-h-[150px] px-3 py-2 text-sm leading-relaxed prose prose-sm max-w-none cursor-text',
+          contentClassName,
+        )}
       >
-        <EditorContent editor={editor} className="min-h-[140px]" />
+        <EditorContent editor={editor} className="min-h-[140px]" aria-label={ariaLabel} />
       </div>
     </div>
   );
