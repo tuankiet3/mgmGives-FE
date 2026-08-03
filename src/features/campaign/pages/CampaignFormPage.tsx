@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import React from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { CampaignFormWizard } from '../components/CampaignFormWizard';
 import { useCampaignQuery } from '../hooks/useCampaigns';
 

@@ -1,8 +1,8 @@
 import * as React from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { Header } from '@/shared/components/ui';
+import Header from '@/shared/components/ui/Header';
 import { ROLES } from '@/shared/constants/role';
 import { ROUTES } from '@/shared/constants/routes';
 import AdminSidebar from './AdminSidebar';

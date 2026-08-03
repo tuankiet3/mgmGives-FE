@@ -1,4 +1,26 @@
-import type { NavigateOptions } from 'react-router-dom';
+import type { NavigateOptions } from 'react-router';
+
+export function toSafeInternalPath(value: string | null | undefined): string | null {
+  if (!value?.startsWith('/') || value.startsWith('//')) return null;
+
+  try {
+    const parsedUrl = new URL(value, window.location.origin);
+    if (parsedUrl.origin !== window.location.origin) return null;
+
+    return `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+export function firstSafeInternalPath(...values: Array<string | null | undefined>): string | null {
+  for (const value of values) {
+    const safePath = toSafeInternalPath(value);
+    if (safePath) return safePath;
+  }
+
+  return null;
+}
 
 /**
  * Safely navigates to a URL. If the URL contains `rejectedDonationId`,

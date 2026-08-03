@@ -1,6 +1,8 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import { BACKEND_ORIGIN } from '@/shared/env';
+import { setShortLivedCookie } from '@/shared/utils/cookie';
+import { toSafeInternalPath } from '@/shared/utils/navigation';
 import type {
   AuthUser,
   ForgotPasswordPayload,
@@ -23,11 +25,10 @@ export const loginUser = async (payload: LoginPayload): Promise<void> => {
 export const getGoogleOAuthLoginUrl = () => `${BACKEND_ORIGIN}/${API_ENDPOINTS.AUTH.OAUTH2_GOOGLE}`;
 
 export const setGoogleOAuthRedirectCookie = (redirectPath: string | null) => {
-  if (!redirectPath?.startsWith('/') || redirectPath.startsWith('//')) return;
+  const safeRedirectPath = toSafeInternalPath(redirectPath);
+  if (!safeRedirectPath) return;
 
-  document.cookie = `mgm_gives_oauth_redirect=${encodeURIComponent(
-    redirectPath,
-  )}; Max-Age=600; Path=/; SameSite=Lax`;
+  setShortLivedCookie('mgm_gives_oauth_redirect', safeRedirectPath, 600);
 };
 
 type ApiResponse<T> = {

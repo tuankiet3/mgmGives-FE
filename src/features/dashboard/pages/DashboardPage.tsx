@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import heroImg1 from '@/assets/portfolio/charity-hero.svg';
 import heroImg2 from '@/assets/portfolio/community-support.svg';

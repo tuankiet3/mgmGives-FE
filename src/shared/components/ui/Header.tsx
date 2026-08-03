@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, Compass, Gift, LayoutDashboard, LogOut, Settings, Star, User } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router';
 import { useAuthUser, useLogoutMutation } from '@/features/auth/hooks';
 import { NotificationDropdown } from '@/features/notification/components/NotificationDropdown';
 import { useUnreadNotificationsCountQuery } from '@/features/notification/hooks';

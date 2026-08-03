@@ -50,6 +50,19 @@ pipeline {
             }
         }
 
+        stage('Unit Test and Coverage') {
+            steps {
+                sh 'npm run test:coverage'
+            }
+        }
+
+        stage('Dependency Audit') {
+            steps {
+                // Keep high and critical production dependency vulnerabilities out of the build.
+                sh 'npm run audit:ci'
+            }
+        }
+
         stage('Verify') {
             steps {
                 sh 'npm run build'
@@ -62,17 +75,11 @@ pipeline {
             }
             steps {
                 script {
-                    def viteMode = getDeployEnvironment()
                     def latestTag = "${IMAGE_REPOSITORY}:${getStableTagPrefix()}-latest"
                     env.LATEST_TAG = latestTag
-                    sh """
-                        docker build \
-                        -f Dockerfile \
-                        --build-arg VITE_MODE=${viteMode} \
-                        -t ${DOCKER_IMAGE_NAME} \
-                        -t ${latestTag} \
-                        .
-                    """
+                    sh 'pack version'
+                    sh "pack build ${DOCKER_IMAGE_NAME}"
+                    sh "docker tag ${DOCKER_IMAGE_NAME} ${latestTag}"
                     sh "docker images | grep ${IMAGE_NAME}"
                 }
             }

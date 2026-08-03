@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { ROLES } from '@/shared/constants/role';
 import { getAvatarUrl } from '@/shared/utils/media';
 import {

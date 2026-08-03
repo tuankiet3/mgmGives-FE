@@ -1,5 +1,5 @@
 import { Mail } from 'lucide-react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router';
 import { ROUTES } from '@/shared/constants/routes';
 import { AuthLayout } from '../components/AuthLayout';
 

@@ -25,7 +25,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import heroImage from '@/assets/portfolio/charity-hero.svg';
 import causeImageOne from '@/assets/portfolio/charity-hero.svg';
 import storyImage from '@/assets/portfolio/community-support.svg';

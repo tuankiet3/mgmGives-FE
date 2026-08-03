@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Badge } from '@/shared/components/ui/Badge';
 import { ROUTES } from '@/shared/constants/routes';
 import type { RecentCampaignItem } from '../types';

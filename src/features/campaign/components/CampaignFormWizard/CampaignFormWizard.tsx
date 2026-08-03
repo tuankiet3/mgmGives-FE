@@ -1,6 +1,6 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Lock, Save, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type NavigateFunction, useBlocker, useLocation } from 'react-router-dom';
+import { type NavigateFunction, useBlocker, useLocation } from 'react-router';
 import { toast } from 'sonner';
 
 import { Button } from '@/shared/components/ui/Button';

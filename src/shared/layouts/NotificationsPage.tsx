@@ -2,7 +2,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Bell, Check, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import {
   useDeleteNotificationMutation,
   useInfiniteNotificationsQuery,

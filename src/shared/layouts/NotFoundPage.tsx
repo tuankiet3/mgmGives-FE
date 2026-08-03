@@ -1,5 +1,5 @@
 import { ArrowLeft, FileQuestion, Home } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Button } from '@/shared/components/ui/Button';
 import { ROUTES } from '@/shared/constants/routes';
 
