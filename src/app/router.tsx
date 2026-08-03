@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { adminRoutes } from '@/features/admin/router';
 import { AnnouncementDetailPage } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Check, Circle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui/';
 import { ROUTES } from '@/shared/constants/routes';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';

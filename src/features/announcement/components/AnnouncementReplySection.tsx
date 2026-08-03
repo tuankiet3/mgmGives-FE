@@ -1,6 +1,6 @@
 import { Loader2, MessageSquare } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Button } from '@/shared/components/ui/Button';

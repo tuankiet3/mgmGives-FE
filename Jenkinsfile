@@ -50,6 +50,19 @@ pipeline {
             }
         }
 
+        stage('Unit Test and Coverage') {
+            steps {
+                sh 'npm run test:coverage'
+            }
+        }
+
+        stage('Dependency Audit') {
+            steps {
+                // Keep high and critical production dependency vulnerabilities out of the build.
+                sh 'npm run audit:ci'
+            }
+        }
+
         stage('Verify') {
             steps {
                 sh 'npm run build'

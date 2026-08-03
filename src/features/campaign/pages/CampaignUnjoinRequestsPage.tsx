@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Hourglass, Loader2, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';

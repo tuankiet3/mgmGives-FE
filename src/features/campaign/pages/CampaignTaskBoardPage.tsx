@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';

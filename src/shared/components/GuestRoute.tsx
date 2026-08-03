@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuthUser } from '@/features/auth/hooks';
 import { ROUTES } from '@/shared/constants/routes';
 

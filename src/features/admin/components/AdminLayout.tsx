@@ -9,7 +9,7 @@ import {
   // Search,
   Users,
 } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router';
 // import { Input } from '@/shared/components/ui/Input';
 import { Toaster } from 'sonner';
 import { useDashboardSocket } from '@/features/dashboard/hooks/useDashboardSocket';

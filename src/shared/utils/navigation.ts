@@ -1,4 +1,4 @@
-import type { NavigateOptions } from 'react-router-dom';
+import type { NavigateOptions } from 'react-router';
 
 /**
  * Safely navigates to a URL. If the URL contains `rejectedDonationId`,

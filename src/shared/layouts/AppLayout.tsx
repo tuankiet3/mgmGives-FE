@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
 import { Header } from '@/shared/components/ui';

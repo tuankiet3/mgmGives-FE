@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { NumericFormat } from 'react-number-format';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { getCampaign, uploadTransactionProof } from '@/features/campaign/api';
 import type { CampaignResponse as Campaign } from '@/features/campaign/types';
