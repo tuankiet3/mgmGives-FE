@@ -1,6 +1,7 @@
 import { apiClient } from '@/lib/apiClient';
 import { API_ENDPOINTS } from '@/shared/constants/api';
 import { BACKEND_ORIGIN } from '@/shared/env';
+import { setShortLivedCookie } from '@/shared/utils/cookie';
 import type {
   AuthUser,
   ForgotPasswordPayload,
@@ -25,9 +26,7 @@ export const getGoogleOAuthLoginUrl = () => `${BACKEND_ORIGIN}/${API_ENDPOINTS.A
 export const setGoogleOAuthRedirectCookie = (redirectPath: string | null) => {
   if (!redirectPath?.startsWith('/') || redirectPath.startsWith('//')) return;
 
-  document.cookie = `mgm_gives_oauth_redirect=${encodeURIComponent(
-    redirectPath,
-  )}; Max-Age=600; Path=/; SameSite=Lax`;
+  setShortLivedCookie('mgm_gives_oauth_redirect', redirectPath, 600);
 };
 
 type ApiResponse<T> = {

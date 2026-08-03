@@ -1,35 +1,47 @@
+import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { adminRoutes } from '@/features/admin/router';
-import { AnnouncementDetailPage } from '@/features/announcement';
 import { useAuthUser } from '@/features/auth/hooks';
-import VerifyEmailPage from '@/features/auth/pages/VerifyEmailPage';
-import VerifyEmailSentPage from '@/features/auth/pages/VerifyEmailSentPage';
 import { authRoutes } from '@/features/auth/routes';
-import {
-  BrowseCampaignPage,
-  CampaignDetailApprovalsPage,
-  CampaignDetailPage,
-  CampaignDonationPage,
-  CampaignTaskBoardPage,
-  CampaignUnjoinRequestsPage,
-} from '@/features/campaign';
-import CampaignFinalReportPage from '@/features/campaign/pages/CampaignFinalReportPage';
-import CampaignFormPage from '@/features/campaign/pages/CampaignFormPage';
-import MyCampaignsPage from '@/features/campaign/pages/MyCampaignsPage';
-import { JoinedCampaignsPage } from '@/features/campaign_member/pages/JoinedCampaignsPage';
-import { DashboardPage } from '@/features/dashboard';
-import MyDonationsPage from '@/features/donations/pages/MyDonationsPage';
-import LandingPage from '@/features/landing/pages/LandingPage';
-import { ProfilePage } from '@/features/profile';
 import GuestRoute from '@/shared/components/GuestRoute';
 import ProtectedRoute from '@/shared/components/ProtectedRoute';
 import PublicRoute from '@/shared/components/PublicRoute';
 import RootNotFoundRedirect from '@/shared/components/RootNotFoundRedirect';
 import { ROUTES } from '@/shared/constants/routes';
-import { AppLayout } from '@/shared/layouts';
+import AppLayout from '@/shared/layouts/AppLayout';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
-import NotificationsPage from '@/shared/layouts/NotificationsPage';
-import SettingsPage from '@/shared/layouts/SettingsPage';
+
+const AnnouncementDetailPage = lazy(
+  () => import('@/features/announcement/pages/AnnouncementDetailPage'),
+);
+const VerifyEmailPage = lazy(() => import('@/features/auth/pages/VerifyEmailPage'));
+const VerifyEmailSentPage = lazy(() => import('@/features/auth/pages/VerifyEmailSentPage'));
+const BrowseCampaignPage = lazy(() => import('@/features/campaign/pages/BrowseCampaignPage'));
+const CampaignDetailApprovalsPage = lazy(
+  () => import('@/features/campaign/pages/CampaignDetailApprovalsPage'),
+);
+const CampaignDetailPage = lazy(() => import('@/features/campaign/pages/CampaignDetailPage'));
+const CampaignDonationPage = lazy(() => import('@/features/campaign/pages/CampaignDonationPage'));
+const CampaignTaskBoardPage = lazy(() => import('@/features/campaign/pages/CampaignTaskBoardPage'));
+const CampaignUnjoinRequestsPage = lazy(
+  () => import('@/features/campaign/pages/CampaignUnjoinRequestsPage'),
+);
+const CampaignFinalReportPage = lazy(
+  () => import('@/features/campaign/pages/CampaignFinalReportPage'),
+);
+const CampaignFormPage = lazy(() => import('@/features/campaign/pages/CampaignFormPage'));
+const MyCampaignsPage = lazy(() => import('@/features/campaign/pages/MyCampaignsPage'));
+const JoinedCampaignsPage = lazy(() =>
+  import('@/features/campaign_member/pages/JoinedCampaignsPage').then((module) => ({
+    default: module.JoinedCampaignsPage,
+  })),
+);
+const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
+const MyDonationsPage = lazy(() => import('@/features/donations/pages/MyDonationsPage'));
+const LandingPage = lazy(() => import('@/features/landing/pages/LandingPage'));
+const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'));
+const NotificationsPage = lazy(() => import('@/shared/layouts/NotificationsPage'));
+const SettingsPage = lazy(() => import('@/shared/layouts/SettingsPage'));
 
 const AuthAwareLandingPage = () => {
   const { data: user } = useAuthUser();
