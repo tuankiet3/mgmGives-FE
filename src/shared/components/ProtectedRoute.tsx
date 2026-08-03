@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuthUser } from '@/features/auth/hooks';
 import { NotificationSocketProvider } from '@/features/notification/components/NotificationSocketProvider.tsx';
 import { ROUTES } from '@/shared/constants/routes';
+import { toSafeInternalPath } from '@/shared/utils/navigation';
 
 type ProtectedRouteProps = {
   adminOnly?: boolean;
@@ -11,8 +12,7 @@ const ProtectedRoute = ({ adminOnly = false }: ProtectedRouteProps) => {
   const { data: user, isLoading } = useAuthUser();
   const location = useLocation();
   const storedRedirect = window.localStorage.getItem('mgmGivesAuthRedirect');
-  const safeStoredRedirect =
-    storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//') ? storedRedirect : null;
+  const safeStoredRedirect = toSafeInternalPath(storedRedirect);
 
   if (isLoading) {
     return (

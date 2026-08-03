@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { webexIntegrationApi } from '@/features/integrations/webexIntegrationApi.ts';
+import { toSafeInternalPath } from '@/shared/utils/navigation';
 
 export const webexIntegrationKeys = {
   status: ['webexIntegrationStatus'] as const,
@@ -12,17 +13,11 @@ interface ConnectWebexOptions {
   returnTo?: string;
 }
 
-const isSafeLocalPath = (value: string) => {
-  return value.startsWith('/') && !value.startsWith('//') && !value.includes('://');
-};
-
 export const getStoredWebexReturnTo = () => {
   const returnTo = window.sessionStorage.getItem(WEBEX_RETURN_TO_STORAGE_KEY);
   window.sessionStorage.removeItem(WEBEX_RETURN_TO_STORAGE_KEY);
 
-  if (!returnTo || !isSafeLocalPath(returnTo)) return null;
-
-  return returnTo;
+  return toSafeInternalPath(returnTo);
 };
 
 const getErrorMessage = (error: unknown, fallback: string) => {
@@ -57,8 +52,9 @@ export const useConnectWebex = () => {
     mutationFn: (options?: ConnectWebexOptions) =>
       webexIntegrationApi.getWebexAuthorizeUrl(options),
     onSuccess: ({ authorizeUrl }, options) => {
-      if (options?.returnTo && isSafeLocalPath(options.returnTo)) {
-        window.sessionStorage.setItem(WEBEX_RETURN_TO_STORAGE_KEY, options.returnTo);
+      const safeReturnTo = toSafeInternalPath(options?.returnTo);
+      if (safeReturnTo) {
+        window.sessionStorage.setItem(WEBEX_RETURN_TO_STORAGE_KEY, safeReturnTo);
       } else {
         window.sessionStorage.removeItem(WEBEX_RETURN_TO_STORAGE_KEY);
       }

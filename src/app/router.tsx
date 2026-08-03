@@ -10,6 +10,7 @@ import RootNotFoundRedirect from '@/shared/components/RootNotFoundRedirect';
 import { ROUTES } from '@/shared/constants/routes';
 import AppLayout from '@/shared/layouts/AppLayout';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
+import { toSafeInternalPath } from '@/shared/utils/navigation';
 
 const AnnouncementDetailPage = lazy(
   () => import('@/features/announcement/pages/AnnouncementDetailPage'),
@@ -46,8 +47,7 @@ const SettingsPage = lazy(() => import('@/shared/layouts/SettingsPage'));
 const AuthAwareLandingPage = () => {
   const { data: user } = useAuthUser();
   const storedRedirect = window.localStorage.getItem('mgmGivesAuthRedirect');
-  const safeStoredRedirect =
-    storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//') ? storedRedirect : null;
+  const safeStoredRedirect = toSafeInternalPath(storedRedirect);
 
   if (user) {
     if (safeStoredRedirect && user.role !== 'ADMIN') {

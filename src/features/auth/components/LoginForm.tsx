@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui';
 import { ROUTES } from '@/shared/constants/routes';
+import { firstSafeInternalPath } from '@/shared/utils/navigation';
 import { type LoginInput, loginSchema } from '@/shared/utils/validate';
 import { getGoogleOAuthLoginUrl, setGoogleOAuthRedirectCookie } from '../api';
 import { useAuthUser } from '../hooks';
@@ -16,12 +17,7 @@ export function LoginForm() {
   const loginMutation = useLoginMutation();
   const redirectParam = searchParams.get('redirect');
   const storedRedirect = window.localStorage.getItem('mgmGivesAuthRedirect');
-  const safeRedirect =
-    redirectParam?.startsWith('/') && !redirectParam.startsWith('//')
-      ? redirectParam
-      : storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//')
-        ? storedRedirect
-        : null;
+  const safeRedirect = firstSafeInternalPath(redirectParam, storedRedirect);
 
   const {
     register,

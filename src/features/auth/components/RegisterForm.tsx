@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Button, GoogleIcon, Input, Label } from '@/shared/components/ui/';
 import { ROUTES } from '@/shared/constants/routes';
+import { firstSafeInternalPath } from '@/shared/utils/navigation';
 import { type RegisterInput, registerSchema } from '@/shared/utils/validate';
 import { getGoogleOAuthLoginUrl, setGoogleOAuthRedirectCookie } from '../api';
 import { useRegisterMutation } from '../hooks/useRegisterMutation';
@@ -15,12 +16,7 @@ export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const redirectParam = searchParams.get('redirect');
   const storedRedirect = window.localStorage.getItem('mgmGivesAuthRedirect');
-  const safeRedirect =
-    redirectParam?.startsWith('/') && !redirectParam.startsWith('//')
-      ? redirectParam
-      : storedRedirect?.startsWith('/') && !storedRedirect.startsWith('//')
-        ? storedRedirect
-        : null;
+  const safeRedirect = firstSafeInternalPath(redirectParam, storedRedirect);
 
   const { mutate, isPending } = useRegisterMutation({
     onSuccess: (_data, variables) => {
