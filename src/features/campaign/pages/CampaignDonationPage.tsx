@@ -7,7 +7,6 @@ import {
   Clock,
   Coins,
   Copy,
-  Download,
   Gift,
   Loader2,
   MapPin,
@@ -41,108 +40,18 @@ import { Button } from '@/shared/components/ui/Button';
 import { Checkbox } from '@/shared/components/ui/Checkbox';
 import { Input } from '@/shared/components/ui/Input';
 import { Label } from '@/shared/components/ui/Label';
-import { parseUTCDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 import { generateUUID } from '@/shared/utils/uuid';
-
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: 'Draft',
-  PENDING: 'Pending',
-  APPROVED: 'Approved',
-  IN_PROGRESS: 'In Progress',
-  REJECTED: 'Rejected',
-  COMPLETED: 'Completed',
-};
-
-const getStatusBadgeClass = (status: string) => {
-  switch (status) {
-    case 'DRAFT':
-      return 'bg-gray-100 text-gray-700 border-gray-200';
-    case 'PENDING':
-      return 'bg-orange-50 text-orange-700 border-orange-200';
-    case 'APPROVED':
-      return 'bg-yellow-50 text-yellow-700 border-yellow-200';
-    case 'IN_PROGRESS':
-      return 'bg-sky-50 text-sky-700 border-sky-200';
-    case 'COMPLETED':
-      return 'bg-green-50 text-green-700 border-green-200';
-    case 'REJECTED':
-      return 'bg-red-50 text-red-700 border-red-200';
-    default:
-      return 'bg-gray-100 text-gray-700 border-gray-200';
-  }
-};
-
-const QUICK_AMOUNTS = [
-  100000, 200000, 300000, 500000, 800000, 1300000, 2100000, 3400000, 5500000, 8900000,
-];
-
-const getErrorMessage = (error: unknown, fallback: string) => {
-  if (typeof error === 'object' && error !== null && 'message' in error) {
-    const apiError = error as {
-      errors?: Record<string, unknown>;
-      message?: unknown;
-      result?: Record<string, unknown>;
-    };
-
-    const fieldErrors = apiError.errors ?? apiError.result;
-    const fieldError = fieldErrors
-      ? Object.values(fieldErrors).find((value) => typeof value === 'string' && value.trim())
-      : undefined;
-
-    if (typeof fieldError === 'string') {
-      return fieldError;
-    }
-
-    const message = apiError.message;
-
-    if (typeof message === 'string' && message.trim()) {
-      return message;
-    }
-  }
-
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-
-  return fallback;
-};
-
-interface QrCodeBoxProps {
-  qrUrl?: string;
-  onDownload?: () => void;
-  loadingText?: string;
-}
-
-function QrCodeBox({ qrUrl, onDownload, loadingText = 'Generating QR...' }: QrCodeBoxProps) {
-  return (
-    <div className="relative group w-full bg-white p-1 rounded-xl border border-gray-200/60 shadow-sm flex items-center justify-center shrink-0 mx-auto max-w-[340px] h-full min-h-[360px] overflow-hidden">
-      {qrUrl ? (
-        <>
-          <img
-            src={qrUrl}
-            alt="VietQR Payment Code"
-            className="w-full h-full object-contain select-none transition-all duration-300 group-hover:scale-[1.02]"
-          />
-          {onDownload && (
-            <button
-              type="button"
-              onClick={onDownload}
-              className="absolute top-3 right-3 bg-white/90 hover:bg-white border border-gray-200/60 p-2 rounded-lg text-gray-650 hover:text-blue-600 shadow-sm transition-all hover:scale-105 z-10 cursor-pointer duration-200"
-              title="Download QR Code"
-            >
-              <Download className="h-4 w-4" />
-            </button>
-          )}
-        </>
-      ) : (
-        <div className="w-full aspect-square bg-gray-50 flex items-center justify-center text-xs text-gray-400 rounded-lg">
-          {loadingText}
-        </div>
-      )}
-    </div>
-  );
-}
+import { DonationQrCodeBox } from '../components/DonationQrCodeBox';
+import {
+  buildManualDonationQrUrl,
+  buildPayOsDonationQrUrl,
+  CAMPAIGN_STATUS_LABELS,
+  formatCampaignDonationDate,
+  getCampaignStatusBadgeClass,
+  getDonationPageErrorMessage,
+  QUICK_DONATION_AMOUNTS,
+} from '../utils/donationPage';
 
 export default function CampaignDonationPage() {
   const { id } = useParams<{ id: string }>();
@@ -200,30 +109,6 @@ export default function CampaignDonationPage() {
   const [message, setMessage] = useState('');
   const [goodsCategories, setGoodsCategories] = useState<string[]>(['FOOD']);
   const [deliveryMethod, setDeliveryMethod] = useState('COURIER');
-
-  const getManualQrUrl = () => {
-    if (!campaign) return '';
-    const bankId = campaign.bankBin || campaign.bankCode;
-    const accountNo = campaign.bankAccountNumber;
-    const accountName = campaign.bankAccountHolderName;
-    if (bankId && accountNo) {
-      let url = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?accountName=${encodeURIComponent(accountName || '')}`;
-      if (amount && amount > 0) {
-        url += `&amount=${amount}`;
-      }
-      if (transactionDescription) {
-        url += `&addInfo=${encodeURIComponent(transactionDescription)}`;
-      }
-      return url;
-    }
-    return campaign.qrImageUrl || '';
-  };
-
-  const getPayOsQrUrl = () => {
-    if (!payOSInfo?.bin || !payOSInfo?.accountNumber) return '';
-    console.log('getPayOsQrUrl - payOSInfo:', payOSInfo);
-    return `https://img.vietqr.io/image/${payOSInfo.bin}-${payOSInfo.accountNumber}-compact2.png?amount=${payOSInfo.amount}&addInfo=${encodeURIComponent(payOSInfo.description || '')}&accountName=${encodeURIComponent(payOSInfo.accountName || '')}`;
-  };
 
   const handleDownloadQR = async (url: string, suffix: string = 'payment') => {
     if (!url) return;
@@ -371,14 +256,6 @@ export default function CampaignDonationPage() {
     return () => clearInterval(interval);
   }, [paymentSuccess, campaignId, navigate, refreshAfterConfirmedDonation]);
 
-  const formatDate = (dateStr: string) => {
-    return parseUTCDate(dateStr).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-  };
-
   const handleManualQRSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -451,7 +328,7 @@ export default function CampaignDonationPage() {
       }
     } catch (err) {
       console.error(err);
-      toast.error(getErrorMessage(err, 'Failed to initiate donation.'));
+      toast.error(getDonationPageErrorMessage(err, 'Failed to initiate donation.'));
     } finally {
       setIsSubmittingManualQR(false);
     }
@@ -489,7 +366,7 @@ export default function CampaignDonationPage() {
       toast.error(res.message || 'Failed to create payment link.');
     } catch (err) {
       console.error(err);
-      toast.error(getErrorMessage(err, 'Failed to create payment link.'));
+      toast.error(getDonationPageErrorMessage(err, 'Failed to create payment link.'));
     } finally {
       setIsSubmittingPayOS(false);
     }
@@ -656,6 +533,9 @@ export default function CampaignDonationPage() {
     );
   }
 
+  const payOsQrUrl = buildPayOsDonationQrUrl(payOSInfo);
+  const manualQrUrl = buildManualDonationQrUrl(campaign, amount, transactionDescription);
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
@@ -687,10 +567,10 @@ export default function CampaignDonationPage() {
               </h1>
             </div>
             <Badge
-              className={`text-[10px] uppercase font-bold border ${getStatusBadgeClass(campaign.status)}`}
+              className={`text-[10px] uppercase font-bold border ${getCampaignStatusBadgeClass(campaign.status)}`}
               variant="secondary"
             >
-              {STATUS_LABELS[campaign.status] || campaign.status}
+              {CAMPAIGN_STATUS_LABELS[campaign.status] || campaign.status}
             </Badge>
           </div>
 
@@ -707,7 +587,7 @@ export default function CampaignDonationPage() {
               <span>
                 Ends on:{' '}
                 <span className="font-semibold text-gray-700">
-                  {campaign.endDate ? formatDate(campaign.endDate) : 'N/A'}
+                  {campaign.endDate ? formatCampaignDonationDate(campaign.endDate) : 'N/A'}
                 </span>
               </span>
             </div>
@@ -794,10 +674,10 @@ export default function CampaignDonationPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
                   {/* QR Code Column */}
-                  <QrCodeBox
-                    qrUrl={getPayOsQrUrl()}
+                  <DonationQrCodeBox
+                    qrUrl={payOsQrUrl}
                     onDownload={() =>
-                      handleDownloadQR(getPayOsQrUrl(), payOSInfo?.accountNumber || 'payos-payment')
+                      handleDownloadQR(payOsQrUrl, payOSInfo?.accountNumber || 'payos-payment')
                     }
                     loadingText="Generating QR..."
                   />
@@ -976,7 +856,7 @@ export default function CampaignDonationPage() {
                       />
 
                       <div className="flex flex-wrap gap-2 mt-2">
-                        {QUICK_AMOUNTS.map((amt) => (
+                        {QUICK_DONATION_AMOUNTS.map((amt) => (
                           <button
                             key={amt}
                             type="button"
@@ -1059,12 +939,12 @@ export default function CampaignDonationPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50/50 p-6 rounded-2xl border border-gray-100 max-w-4xl mx-auto text-left items-stretch">
                     {/* QR Code Column */}
-                    <QrCodeBox
-                      qrUrl={getManualQrUrl() || undefined}
+                    <DonationQrCodeBox
+                      qrUrl={manualQrUrl || undefined}
                       onDownload={() =>
                         handleDownloadQR(
-                          getManualQrUrl(),
-                          campaign?.bankAccountNumber || 'manual-payment',
+                          manualQrUrl,
+                          campaign.bankAccountNumber || 'manual-payment',
                         )
                       }
                       loadingText="No QR Code configured"
@@ -1275,7 +1155,7 @@ export default function CampaignDonationPage() {
                     />
 
                     <div className="flex flex-wrap gap-2 mt-2">
-                      {QUICK_AMOUNTS.map((amt) => (
+                      {QUICK_DONATION_AMOUNTS.map((amt) => (
                         <button
                           key={amt}
                           type="button"
