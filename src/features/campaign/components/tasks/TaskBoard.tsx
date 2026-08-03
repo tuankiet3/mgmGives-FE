@@ -59,6 +59,13 @@ import {
 } from '../../hooks/useCampaignTasks';
 import type { BoardLabel, Task, TaskStatus, TaskUser, TaskView } from '../../types/campaignTask';
 import { toBackendDueDate } from '../../types/campaignTask';
+import {
+  type ColumnSort,
+  getColorblindStorageKey,
+  groupVisibleTasksByStatus,
+  isTaskUpdateConflict,
+  type TaskSortOption,
+} from '../../utils/taskBoard';
 import { deduplicateTasks, optimisticallyMoveTask } from '../../utils/taskCache';
 import { removeTaskAcrossViews, syncTaskAcrossViews } from '../../utils/taskQueryCache';
 import { TaskActivityPanel } from './TaskActivityPanel';
@@ -79,52 +86,6 @@ const TRELLO_COLORS = [
   '#55B5CC', // sky
   '#5C6F8E', // dark
 ];
-
-const getColorblindStorageKey = (userId?: number) =>
-  `campaign-task-colorblind-mode:${userId ?? 'anonymous'}`;
-
-type TaskSortOption = 'date-newest' | 'date-oldest' | 'label';
-
-interface ColumnSort {
-  sortBy: TaskSortOption;
-  priorityLabelId?: number;
-}
-
-const sortColumnTasks = (tasks: Task[], sort?: ColumnSort): Task[] => {
-  const byBoardPosition = (a: Task, b: Task) => a.position - b.position || a.id - b.id;
-  return [...tasks].sort((a, b) => {
-    if (!sort) return byBoardPosition(a, b);
-    if (sort.sortBy === 'date-newest') {
-      const firstDueDate = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
-      const secondDueDate = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
-      return firstDueDate - secondDueDate || byBoardPosition(a, b);
-    }
-    if (sort.sortBy === 'date-oldest') {
-      const firstDueDate = a.dueDate ? new Date(a.dueDate).getTime() : 0;
-      const secondDueDate = b.dueDate ? new Date(b.dueDate).getTime() : 0;
-      return secondDueDate - firstDueDate || byBoardPosition(a, b);
-    }
-    if (sort.sortBy === 'label' && sort.priorityLabelId) {
-      const firstHasLabel = a.labels.includes(sort.priorityLabelId);
-      const secondHasLabel = b.labels.includes(sort.priorityLabelId);
-      return firstHasLabel === secondHasLabel ? byBoardPosition(a, b) : firstHasLabel ? -1 : 1;
-    }
-    return byBoardPosition(a, b);
-  });
-};
-
-const isTaskUpdateConflict = (error: unknown): boolean => {
-  if (!error || typeof error !== 'object') return false;
-  const payload = error as {
-    code?: number;
-    response?: { status?: number; data?: { code?: number } };
-  };
-  return (
-    payload.code === 5014 ||
-    payload.response?.status === 409 ||
-    payload.response?.data?.code === 5014
-  );
-};
 
 const useDismissPickerOnOutsideInteraction = (
   isOpen: boolean,
@@ -1246,20 +1207,7 @@ export function TaskBoard({
       filterType === 'my-tasks' && currentUser
         ? tasks.filter((task) => task.assignees.some((user) => user.id === currentUser.id))
         : tasks;
-    return {
-      TODO: sortColumnTasks(
-        filteredTasks.filter((task) => task.status === 'TODO'),
-        columnSorts.TODO,
-      ),
-      IN_PROGRESS: sortColumnTasks(
-        filteredTasks.filter((task) => task.status === 'IN_PROGRESS'),
-        columnSorts.IN_PROGRESS,
-      ),
-      DONE: sortColumnTasks(
-        filteredTasks.filter((task) => task.status === 'DONE'),
-        columnSorts.DONE,
-      ),
-    };
+    return groupVisibleTasksByStatus(filteredTasks, ['TODO', 'IN_PROGRESS', 'DONE'], columnSorts);
   }, [columnSorts, currentUser, filterType, tasks]);
 
   const todoTasks = tasksByStatus.TODO;
