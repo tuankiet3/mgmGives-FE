@@ -1,5 +1,7 @@
 # mgmGives Frontend
 
+[![Frontend CI](https://github.com/tuankiet3/mgmGives-FE/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/tuankiet3/mgmGives-FE/actions/workflows/ci.yml)
+
 React frontend for the mgmGives charity campaign management platform.
 
 ## Stack
