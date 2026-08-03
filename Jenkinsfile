@@ -75,17 +75,11 @@ pipeline {
             }
             steps {
                 script {
-                    def viteMode = getDeployEnvironment()
                     def latestTag = "${IMAGE_REPOSITORY}:${getStableTagPrefix()}-latest"
                     env.LATEST_TAG = latestTag
-                    sh """
-                        docker build \
-                        -f Dockerfile \
-                        --build-arg VITE_MODE=${viteMode} \
-                        -t ${DOCKER_IMAGE_NAME} \
-                        -t ${latestTag} \
-                        .
-                    """
+                    sh 'pack version'
+                    sh "pack build ${DOCKER_IMAGE_NAME}"
+                    sh "docker tag ${DOCKER_IMAGE_NAME} ${latestTag}"
                     sh "docker images | grep ${IMAGE_NAME}"
                 }
             }
