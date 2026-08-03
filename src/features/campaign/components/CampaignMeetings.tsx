@@ -17,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { toast } from 'sonner';
 import {
   CAMPAIGN_IMAGE_TYPES,

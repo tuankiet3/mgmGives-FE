@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom';
+import type { RouteObject } from 'react-router';
 import { ProfilePage } from '@/features/profile';
 import { AdminAppLayout } from '@/shared/layouts';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';

@@ -1,5 +1,5 @@
 import { Compass, LayoutDashboard, Plus, Sparkles, Star, Users } from 'lucide-react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignDetails } from '@/features/campaign/hooks';
 import { Logo } from '@/shared/components/ui/Logo';

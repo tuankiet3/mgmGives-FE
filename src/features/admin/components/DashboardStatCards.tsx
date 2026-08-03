@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Tooltip } from '@/shared/components/ui/Tooltip';
 import { ROUTES } from '@/shared/constants/routes';

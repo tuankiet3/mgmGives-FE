@@ -1,6 +1,6 @@
 import { Check, Clock, Eye, Megaphone, Search, TrendingUp, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCategories } from '@/features/category/hooks/useCategories';
 import { Badge } from '@/shared/components/ui/Badge';

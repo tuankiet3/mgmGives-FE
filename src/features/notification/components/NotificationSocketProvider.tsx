@@ -1,6 +1,6 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { donationQueryKeys } from '@/features/donations/constants/queryKeys';
 import { useNotificationSocket } from '@/features/notification/hooks/useNotificationSocket.ts';

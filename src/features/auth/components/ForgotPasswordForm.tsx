@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckCircle2, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { Button, Input, Label } from '@/shared/components/ui/';
 import { type ForgotPasswordInput, forgotPasswordSchema } from '@/shared/utils/validate';

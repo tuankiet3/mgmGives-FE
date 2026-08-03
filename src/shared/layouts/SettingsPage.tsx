@@ -1,6 +1,6 @@
 import { CheckCircle2, Loader2, PlugZap, RefreshCw, Settings, Unplug } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   useConnectPayOS,

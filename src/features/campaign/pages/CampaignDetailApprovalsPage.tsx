@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { useAuthUser } from '@/features/auth/hooks';

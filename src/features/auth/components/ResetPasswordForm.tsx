@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Check, CheckCircle2, Circle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 
 import { Button, Input, Label } from '@/shared/components/ui/';
 import { type ResetPasswordInput, resetPasswordSchema } from '@/shared/utils/validate';

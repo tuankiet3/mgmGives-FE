@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAuthUser } from '@/features/auth/hooks';
 import { useCampaignQuery } from '@/features/campaign/hooks/useCampaigns';
 import { Button } from '@/shared/components/ui/Button';

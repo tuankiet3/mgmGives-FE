@@ -1,5 +1,5 @@
 import { FolderHeart, HandCoins, LayoutGrid, ShieldCheck, Tag, Users } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router';
 import { Badge } from '@/shared/components/ui/Badge';
 import { Logo } from '@/shared/components/ui/Logo';
 import { ROUTES } from '@/shared/constants/routes';
