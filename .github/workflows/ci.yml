@@ -1,0 +1,121 @@
+name: Frontend CI
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, types, tests, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check formatting and lint rules
+        run: npm run biome:check
+
+      - name: Check TypeScript
+        run: npm run type-check
+
+      - name: Run tests with coverage
+        run: npm run test:coverage
+
+      - name: Audit all dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build production assets
+        run: npm run build
+        env:
+          VITE_API_URL: /api
+          VITE_WS_URL: /ws
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: frontend-coverage-${{ github.run_id }}
+          path: coverage
+          if-no-files-found: ignore
+          retention-days: 7
+
+  paketo-image:
+    name: Paketo image and smoke test
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pack CLI
+        uses: buildpacks/github-actions/setup-pack@96703334b4d689ea01dce353220c651e294e3261 # v6.0.1
+
+      - name: Build OCI image with Paketo
+        run: pack build mgm-gives-fe:ci --path . --trust-builder --pull-policy if-not-present
+
+      - name: Smoke test non-root image
+        shell: bash
+        run: |
+          test "$(docker image inspect mgm-gives-fe:ci --format '{{.Config.User}}')" = '1002:1001'
+          test -n "$(docker image inspect mgm-gives-fe:ci --format '{{index .Config.Labels "io.buildpacks.lifecycle.metadata"}}')"
+
+          docker run -d --name mgm-gives-fe-ci -p 18080:8080 \
+            -e PORT=8080 \
+            -e BACKEND_HOST=127.0.0.1 \
+            mgm-gives-fe:ci
+          trap 'docker rm -f mgm-gives-fe-ci >/dev/null 2>&1 || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent --show-error http://127.0.0.1:18080/ >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl --fail --silent --show-error http://127.0.0.1:18080/ >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:18080/campaigns/ci >/dev/null
+
+          script_path="$(curl --fail --silent --show-error http://127.0.0.1:18080/ \
+            | grep -oE 'src="[^"]+\.js"' \
+            | head -n 1 \
+            | cut -d '"' -f 2)"
+          test -n "$script_path"
+          curl --fail --silent --show-error --head "http://127.0.0.1:18080${script_path}" \
+            | grep --ignore-case '^content-type: application/javascript'
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out complete history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan commits with Gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
