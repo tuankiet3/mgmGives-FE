@@ -2,6 +2,8 @@
 
 This Vite SPA is ready for Vercel. `vercel.json` provides the history fallback required by React Router, so direct visits to nested routes load `index.html` instead of returning 404.
 
+Container deployments use the Paketo configuration in `project.toml`; the repository no longer maintains a hand-written Dockerfile.
+
 ## Vercel project settings
 
 1. Import this GitHub repository and select the `develop` branch for production.
