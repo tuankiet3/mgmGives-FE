@@ -43,5 +43,30 @@ export default defineConfig(({ mode }) => {
     define: {
       global: 'window',
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](?:react|react-dom|react-router|scheduler)(?:[\\/]|$)/,
+                priority: 30,
+              },
+              {
+                name: 'data-vendor',
+                test: /node_modules[\\/](?:@tanstack|axios)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'ui-vendor',
+                test: /node_modules[\\/](?:@radix-ui|lucide-react|sonner)[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
+      },
+    },
   };
 });

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Outlet, useLocation } from 'react-router';
 import { Toaster } from 'sonner';
 import { useAuthUser } from '@/features/auth/hooks';
-import { Header } from '@/shared/components/ui';
+import Header from '@/shared/components/ui/Header';
 
 export default function AppLayout() {
   const { data: user } = useAuthUser();

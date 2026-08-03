@@ -1,16 +1,16 @@
+import { lazy } from 'react';
 import type { RouteObject } from 'react-router';
-import { ProfilePage } from '@/features/profile';
-import { AdminAppLayout } from '@/shared/layouts';
+import AdminAppLayout from '@/shared/layouts/AdminAppLayout';
 import NotFoundPage from '@/shared/layouts/NotFoundPage';
-import {
-  AdminCampaignDetailPage,
-  AdminCampaignsPage,
-  AdminDashboardPage,
-  AdminReportsPage,
-  AdminUsersPage,
-  CategoriesPage,
-} from './pages';
-import AdminDonationManagement from './pages/AdminDonationManagement';
+
+const AdminCampaignDetailPage = lazy(() => import('./pages/AdminCampaignDetailPage'));
+const AdminCampaignsPage = lazy(() => import('./pages/AdminCampaignsPage'));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage'));
+const AdminDonationManagement = lazy(() => import('./pages/AdminDonationManagement'));
+const AdminReportsPage = lazy(() => import('./pages/AdminReportsPage'));
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const ProfilePage = lazy(() => import('@/features/profile/pages/ProfilePage'));
 
 export const adminRoutes: RouteObject[] = [
   {
