@@ -12,6 +12,7 @@ import {
 } from '../components';
 import { useCampaignDetails } from '../hooks';
 import { useCampaignResult } from '../hooks/useFinalPost';
+import { canManageFinalReport } from '../utils/finalReport';
 
 export default function CampaignFinalReportPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,10 +24,7 @@ export default function CampaignFinalReportPage() {
     { enabled: !!campaign?.id },
   );
 
-  // Matches CampaignDetailPage's derivation: campaign-team CAMPAIGN_ADMIN members, not just
-  // the org-level campaignAdmin flag, must keep the same moderation/edit capabilities here.
-  const isCampaignMemberAdmin = campaign?.roleInCampaign === 'CAMPAIGN_ADMIN';
-  const isCampaignAdmin = isCampaignMemberAdmin || !!campaign?.campaignAdmin;
+  const isCampaignAdmin = canManageFinalReport(campaign);
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
 
