@@ -23,6 +23,7 @@ import { formatDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
 import { getMediaKind } from '../constants/media';
 import { useCampaignDonations } from '../hooks';
+import { getFinalReportGalleryMedia } from '../utils/finalReport';
 import { CampaignDetailSupporters } from './CampaignDetailSupporters';
 
 interface CampaignFinalReportBodyProps {
@@ -66,7 +67,7 @@ export function CampaignFinalReportBody({
 
   const pdfUrl = `${API_URL}/${API_ENDPOINTS.CAMPAIGN.RESULT_PDF(campaign.id)}`;
 
-  const galleryMedia = (campaignResult.media ?? []).filter((m) => !m.isCover && !!m.url);
+  const galleryMedia = getFinalReportGalleryMedia(campaignResult);
 
   return (
     <div className="space-y-6">

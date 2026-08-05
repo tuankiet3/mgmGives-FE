@@ -4,6 +4,11 @@ import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { formatCurrency } from '@/shared/utils/currency';
 import { parseUTCDate } from '@/shared/utils/format';
 import { getMediaUrl } from '@/shared/utils/media';
+import {
+  getAuthorInitials,
+  getFinalReportFundingSummary,
+  getFinalReportPublisherName,
+} from '../utils/finalReport';
 
 interface CampaignFinalReportHeaderProps {
   campaign: CampaignResponse;
@@ -30,21 +35,10 @@ export function CampaignFinalReportHeader({
       })
     : null;
 
-  const goalPct = Math.round(campaignResult.goalPercent);
-  // The bar's width can never visually exceed its track, but the number next to it must always
-  // show the true percent — clamping both would silently hide overfunding from the reader.
-  const barWidthPct = Math.min(100, goalPct);
-  const raisedAmount = campaignResult.finalAmountRaised ?? campaignResult.totalRaised;
-
-  const publisherName = campaignResult.publishedByName || campaign.creatorName;
-
-  const authorInitials = publisherName
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.charAt(0))
-    .join('')
-    .toUpperCase();
+  const { goalPercent, barWidthPercent, raisedAmount } =
+    getFinalReportFundingSummary(campaignResult);
+  const publisherName = getFinalReportPublisherName(campaign, campaignResult);
+  const authorInitials = getAuthorInitials(publisherName);
 
   const coverUrl = campaign.coverImageUrl ? getMediaUrl(campaign.coverImageUrl) : null;
 
@@ -142,14 +136,14 @@ export function CampaignFinalReportHeader({
                 </p>
               </div>
               <span className="bg-white/15 backdrop-blur-md text-white text-sm font-bold px-4 py-1.5 rounded-full border border-white/20 shrink-0">
-                {goalPct}% of goal
+                {goalPercent}% of goal
               </span>
             </div>
             <div className="w-full bg-white/20 rounded-full h-2.5 overflow-hidden backdrop-blur-sm">
               <div
                 className="h-2.5 rounded-full bg-gradient-to-r from-emerald-400 to-emerald-300 shadow-[0_0_8px_rgba(52,211,153,0.6)]"
                 style={{
-                  width: `${barWidthPct}%`,
+                  width: `${barWidthPercent}%`,
                   animation: 'finalReportBarFill 1.2s cubic-bezier(0.4, 0, 0.2, 1) both',
                   animationDelay: '0.3s',
                 }}

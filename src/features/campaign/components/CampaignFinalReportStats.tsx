@@ -1,14 +1,14 @@
 import { CircleDollarSign, ClipboardCheck, Heart, Target, Users } from 'lucide-react';
 import type { CampaignResult } from '@/features/campaign/types/finalPost';
 import { formatCurrency } from '@/shared/utils/currency';
+import { getFinalReportFundingSummary } from '../utils/finalReport';
 
 interface CampaignFinalReportStatsProps {
   campaignResult: CampaignResult;
 }
 
 export function CampaignFinalReportStats({ campaignResult }: CampaignFinalReportStatsProps) {
-  const goalPct = Math.round(campaignResult.goalPercent);
-  const raisedAmount = campaignResult.finalAmountRaised ?? campaignResult.totalRaised;
+  const { goalPercent, raisedAmount } = getFinalReportFundingSummary(campaignResult);
 
   const stats = [
     {
@@ -32,7 +32,7 @@ export function CampaignFinalReportStats({ campaignResult }: CampaignFinalReport
     {
       icon: <Target className="h-5.5 w-5.5" />,
       accent: 'bg-emerald-50 text-emerald-600 border-emerald-100/60 group-hover:bg-emerald-500',
-      value: `${goalPct}%`,
+      value: `${goalPercent}%`,
       label: 'Goal reached',
     },
     // Omitted entirely (not shown as "0/0") when no tasks were tracked — consistent with how
